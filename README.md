@@ -249,6 +249,13 @@ Notes: the free Firebase plan is plenty for cash books. Anyone with your databas
 
 - Update progress: leftover differences up to 0.01 (for example 0.005) are treated as rounding noise and hidden.
 
+## 2.25.0
+
+- **Final payment.** Tick *Final certificate* on a certificate: the retention held to date becomes half of the project's retention (e.g. 5% → 2.5%) of all work including VAT, so the difference is released, and the whole unrecovered advance is deducted automatically. The Excel/print certificate is titled *INTERIM PAYMENT CERTIFICATE FINAL* and is exported with the full set (Certificate, Summary, BOQ, Variation Order).
+- **Retention release** (the second half, after the defects period) is a payment of its own with VAT, withholding tax and VAT withheld: *Receive retention* records it in the linked book, tax receipts settle it, and it has its own print and one-sheet Excel.
+- **Completed status** with practical completion and end-of-defects dates (default +12 months). A completed project hides its reminders except the retention release, which reminds you 14 days before the end date and on the day (with a phone notification).
+- Withholding tax and VAT withheld on certificates are now charged on the part that is paid; the held retention carries them when it is released.
+
 ## 2.24.3
 
 - **Advance Excel matches the app**: the advance on the Advance Payment Certificate is worked out from the main contract with VAT (variation orders and rebate no longer change it), so the sheet and the app always show the same amount.

@@ -271,7 +271,7 @@
     var cumAdv = r2(upto.reduce(function (a, c) { return a + c.advanceRecovery; }, 0));
 
     // title
-    put(3, B, { v: 'INTERIM PAYMENT CERTIFICATE' + (cert.no ? ' No. ' + cert.no : ''), s: st({ b: true, sz: 18, h: 'center', border: 'thick', fill: HEAD_FILL }, base) });
+    put(3, B, { v: 'INTERIM PAYMENT CERTIFICATE' + (cert.final ? ' FINAL' : cert.no ? ' No. ' + cert.no : ''), s: st({ b: true, sz: 18, h: 'center', border: 'thick', fill: HEAD_FILL }, base) });
     for (var k = 2; k <= 7; k++) put(3, k, { s: st({ border: 'thick', fill: HEAD_FILL }, base) });
     merges.push('B3:H3'); heights[3] = 30;
     var lab = st({ b: true, sz: 14, h: 'right' }, base), val = st({ b: true, sz: 14, h: 'left' }, base);
@@ -359,7 +359,8 @@
     var cumPen = r2(upto.reduce(function (a, c) { return a + (c.penalty || 0); }, 0));
     var ds = st({ h: 'left', border: 'thin' }, base);
     put(26, F, { v: '1.Previous payments (net paid)', s: ds }); put(26, G, { v: prevNet, s: boxN });
-    put(27, F, { v: '2.Retention ' + p.retention + '%', s: ds }); put(27, G, { f: p.retention / 100 + '*H25', v: ret, s: boxN });
+    var retPct = upto.some(function (c) { return c.final; }) ? p.retention / 2 : p.retention;   // a final certificate lowers the retention held to half
+    put(27, F, { v: '2.Retention ' + retPct + '%', s: ds }); put(27, G, { f: retPct / 100 + '*H25', v: ret, s: boxN });
     put(28, F, { v: '3.Advance Repayment', s: ds }); put(28, G, { f: 'C' + aEnd, v: cumAdv, s: boxN });
     put(29, F, { v: '4.Penalty', s: ds }); put(29, G, cumPen > 0 ? { v: cumPen, s: boxN } : { s: boxN });
     var B2 = prevNet + ret + cumAdv + cumPen;
@@ -467,6 +468,49 @@
     put(sg + 2, B, { v: 'Date_______________', s: bold }); put(sg + 2, F, { v: 'Date :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 2, G, { v: '_____________________________', s: bold });
     return { name: 'Certificate', cols: [2.6, 24.7, 16, 17.3, 9.1, 34.4, 26.9, 21.6], rows: rows, merges: merges, heights: heights, hideGrid: true };
   }
+  /* Retention release certificate: one sheet, certificate layout; the retention held (work + VAT) is paid after the defects period. */
+  function retentionSheet(p) {
+    var rows = [], merges = [], heights = {};
+    function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
+    var B = 1, Cc = 2, F = 5, G = 6, H = 7;
+    var base = { font: C, sz: 12 };
+    var bold = st({ b: true }, base);
+    var box = st({ border: 'medium', h: 'center' }, base), boxB = st({ b: true }, box);
+    var boxN = st({ fmt: MONEY, h: 'right', border: 'medium' }, base), boxNB = st({ b: true }, boxN);
+    var head = st({ fill: HEAD_FILL }, boxB);
+    var vat = p.vat / 100, a = L.retentionCalc(p);
+    put(3, B, { v: 'RETENTION RELEASE CERTIFICATE', s: st({ b: true, sz: 18, h: 'center', border: 'thick', fill: HEAD_FILL }, base) });
+    for (var k = 2; k <= 7; k++) put(3, k, { s: st({ border: 'thick', fill: HEAD_FILL }, base) });
+    merges.push('B3:H3'); heights[3] = 30;
+    var lab = st({ b: true, sz: 14, h: 'right' }, base), val = st({ b: true, sz: 14, h: 'left' }, base);
+    [['Project :', p.name], ['Client :', p.client], ['Contractor :', p.contractor], ['Location :', p.location]].forEach(function (x, i) {
+      put(5 + i, B, { v: x[0], s: lab }); put(5 + i, Cc, { v: x[1], s: val }); merges.push('C' + (5 + i) + ':F' + (5 + i));
+    });
+    var dl = st({ h: 'right', border: 'medium' }, base);
+    put(5, G, { v: 'Retention', s: head }); put(5, H, { v: 'Date / Amount', s: head });
+    put(6, G, { v: 'Practical completion :', s: dl }); put(6, H, { v: p.completionDate || '-', s: st({ h: 'center' }, boxN) });
+    put(7, G, { v: 'End of defects period :', s: dl }); put(7, H, { v: p.defectsEnd || '-', s: st({ h: 'center' }, boxN) });
+    put(8, G, { v: 'Retention held (incl. VAT) :', s: dl }); put(8, H, { v: a.held, s: boxNB });
+
+    put(14, G, { v: 'A) Retention Release ', s: head }); put(14, H, { s: head }); merges.push('G14:H14');
+    put(15, G, { v: 'Retention (excl. VAT)', s: st({ b: true, fill: HEAD_FILL }, box) }); put(15, H, { f: 'H8/' + (1 + vat), v: a.base, s: st({ fill: HEAD_FILL }, boxNB) });
+    put(16, G, { v: 'Vat (' + p.vat + '%)', s: box }); put(16, H, { f: vat + '*H15', v: a.vat, s: boxN });
+    put(17, G, { v: 'Net retention release', s: box }); put(17, H, { f: 'SUM(H15:H16)', v: a.base + a.vat, s: boxN });
+    put(19, F, { v: 'G=Net pay to the contractor ©', s: st({ b: true, h: 'right' }, base) }); put(19, G, { s: boxN });
+    put(19, H, { f: 'H17', v: a.payable, s: st({ fill: HEAD_FILL }, boxNB) });
+    var endRow = 22;
+    put(endRow, B, { v: 'We certify that the contractor' + (p.contractor ? ' (' + p.contractor + ')' : '') + ' is now entitled to the sum of Birr (' + L.amountWords(a.payable) + ') as release of the retention.', s: st({ b: true, sz: 12, wrap: true, v: 'top' }, base) });
+    merges.push('B' + endRow + ':H' + endRow); heights[endRow] = 32;
+    var sg = endRow + 3;
+    put(sg, B, { v: p.contractor ? 'Certified by: ' + p.contractor : 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) }); put(sg, G, { v: '_____________________________', s: bold });
+    put(sg + 1, B, { v: 'Signature:____________', s: bold }); put(sg + 1, F, { v: 'Signature :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 1, G, { v: '_____________________________', s: bold });
+    put(sg + 2, B, { v: 'Date_______________', s: bold }); put(sg + 2, F, { v: 'Date :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 2, G, { v: '_____________________________', s: bold });
+    return { name: 'Certificate', cols: [2.6, 24.7, 16, 17.3, 9.1, 34.4, 26.9, 21.6], rows: rows, merges: merges, heights: heights, hideGrid: true };
+  }
+  function retentionWorkbook(project) {
+    var p = prep(project);
+    return { sheets: [retentionSheet(p)] };
+  }
   function advanceWorkbook(project) {
     var p = prep(project);
     return { sheets: [advanceSheet(p)] };
@@ -564,6 +608,6 @@
   function toBytes(wb) { return X.build(wb); }
 
   return {
-    certificateWorkbook: certificateWorkbook, advanceWorkbook: advanceWorkbook, boqWorkbook: boqWorkbook, reportWorkbook: reportWorkbook, toBytes: toBytes
+    certificateWorkbook: certificateWorkbook, advanceWorkbook: advanceWorkbook, retentionWorkbook: retentionWorkbook, boqWorkbook: boqWorkbook, reportWorkbook: reportWorkbook, toBytes: toBytes
   };
 });

@@ -875,7 +875,8 @@
       var card = el('div', 'pcard');
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
-      card.appendChild(el('h3', null, (window.__projIcon ? window.__projIcon(p) : '') + p.name));
+      card.appendChild(el('h3', null, (window.__projIcon ? window.__projIcon(p) : '') + p.name + (p.status === 'completed' ? ' ✔' : '')));
+      if (p.status === 'completed') card.appendChild(el('div', 'muted small', t('proj_completed') + (p.defectsEnd ? ' · ' + t('defects_end') + ' ' + fmtDate(p.defectsEnd) : '')));
       if (p.client || p.location) card.appendChild(el('div', 'muted small', [p.client, p.location].filter(Boolean).join(' · ')));
       card.appendChild(kv(t('contract_sum'), money(s.contractSum)));
       card.appendChild(kv(t('due_from_client'), money(s.clientOutstanding)));
@@ -1922,12 +1923,13 @@
     info.appendChild(btn(t('edit_project'), 'block', function () { editProject(p); }));
     body.appendChild(info);
 
+    completionCard(body, p);
     if (p.advance > 0) advanceCard(body, p);
     if (!p.certs.length) body.appendChild(el('p', 'empty', t('no_certs')));
     p.certs.slice().sort(function (a, c) { return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id; }).forEach(function (cert) {
       var c = L.certCalc(p, cert);
       var card = panel(null);
-      card.appendChild(el('h3', null, cert.no || t('client')));
+      card.appendChild(el('h3', null, (cert.no || t('client')) + (cert.final ? ' · ' + t('final_cert') : '')));
       card.appendChild(el('div', 'muted small', fmtDate(cert.date)));
       var stKey = L.certStatus(cert, c);
       var stRow = el('div', 'statusrow');
@@ -1946,7 +1948,7 @@
       if (c.variationOrder > 0) card.appendChild(kv('   ' + t('of_which') + ' ' + t('variation_order_n', { n: L.variationOrderNo(p, cert.id) }), money(c.variationOrder)));
       card.appendChild(kv('+ ' + t('vat_amt') + ' (' + pct(p.vat) + ')', money(c.vat)));
       card.appendChild(kv(t('work_incl_vat'), money(L.round2(c.gross + c.vat))));
-      card.appendChild(kv('− ' + t('retention_amt') + ' (' + pct(p.retention) + ')', money(c.retention)));
+      card.appendChild(kv((c.retention < 0 ? '+ ' + t('ret_released') : '− ' + t('retention_amt')) + ' (' + pct(cert.final ? p.retention / 2 : p.retention) + (cert.final ? ' ' + t('ret_held_total') : '') + ')', money(Math.abs(c.retention))));
       card.appendChild(kv('− ' + t('advance_recovery'), money(c.advanceRecovery)));
       if (c.penalty > 0) card.appendChild(kv('− ' + t('penalty'), money(c.penalty)));
       card.appendChild(kv(t('payable'), money(c.payable), 'total'));
@@ -1982,6 +1984,117 @@
       card.appendChild(row);
       body.appendChild(card);
     });
+  }
+
+  /* --- completion and retention release --- */
+  function completionCard(body, p) {
+    var card = panel(t('completion_title'));
+    if (p.status === 'completed') {
+      card.appendChild(kv(t('ps_status'), t('proj_completed')));
+      card.appendChild(kv(t('practical_completion'), p.completionDate ? fmtDate(p.completionDate) : '—'));
+      card.appendChild(kv(t('defects_end'), p.defectsEnd ? fmtDate(p.defectsEnd) : '—'));
+    } else card.appendChild(el('p', 'note', t('completion_note')));
+    var row = el('div', 'btnrow');
+    row.appendChild(btn(p.status === 'completed' ? t('edit_dates') : t('mark_completed'), 'primary', function () { markCompleted(p); }));
+    if (p.status === 'completed') row.appendChild(btn(t('reopen_project'), '', function () { p.status = 'active'; save(); renderAll(); }));
+    card.appendChild(row);
+    body.appendChild(card);
+    var r = L.retentionCalc(p);
+    if (r.held > 0) retentionCard(body, p, r);
+  }
+  function markCompleted(p) {
+    var today = L.todayStr();
+    openForm({
+      title: t('mark_completed'),
+      fields: [
+        { key: 'done', label: t('practical_completion'), type: 'date', value: p.completionDate || today, required: true },
+        { key: 'end', label: t('defects_end') + ' (+12 ' + t('ret_months') + ')', type: 'date', value: p.defectsEnd || L.addMonthsStr(p.completionDate || today, 12), required: true }
+      ],
+      onSubmit: function (v) {
+        var done = L.isDate(v.done) ? v.done : today;
+        p.status = 'completed'; p.completionDate = done;
+        p.defectsEnd = L.isDate(v.end) ? v.end : L.addMonthsStr(done, 12);
+        save(); renderAll();
+        return null;
+      }
+    });
+  }
+  function retentionCard(body, p, r) {
+    var card = panel(null);
+    card.appendChild(el('h3', null, t('ret_title')));
+    card.appendChild(kv(t('ret_held'), money(r.held)));
+    if (!r.open) { card.appendChild(el('p', 'note', t('ret_not_open'))); body.appendChild(card); return; }
+    card.appendChild(kv(t('ret_work_part'), money(r.base)));
+    card.appendChild(kv('+ ' + t('vat_amt') + ' (' + pct(p.vat) + ')', money(r.vat)));
+    card.appendChild(kv(t('payable'), money(r.payable), 'total'));
+    card.appendChild(el('h4', 'subhead', t('pay_to_contractor')));
+    card.appendChild(kv('− ' + t('wht_amt') + ' (' + pct(p.wht) + ')', money(r.wht)));
+    card.appendChild(kv('− ' + t('vat_wht_amt') + ' (' + pct(p.vatWhtPct) + ' ' + t('of_vat') + ')', money(r.vatWht)));
+    card.appendChild(kv(t('cash_due'), money(r.cashDue), 'total'));
+    card.appendChild(kv(t('wht_receipt'), p.retRecv.wht || t('receipt_missing'), p.retRecv.wht || !(r.wht > 0) ? '' : 'neg'));
+    card.appendChild(kv(t('vat_wht_receipt'), p.retRecv.vatWht || t('receipt_missing'), p.retRecv.vatWht || !(r.vatWht > 0) ? '' : 'neg'));
+    if (p.defectsEnd) card.appendChild(kv(t('defects_end'), fmtDate(p.defectsEnd)));
+    card.appendChild(kv(t('cash_received'), money(r.received)));
+    card.appendChild(kv(t('tax_settled'), money(r.taxSettled)));
+    card.appendChild(kv(t('balance_due'), money(r.balance), r.balance > 0 ? 'pos' : ''));
+    p.retRecv.receipts.forEach(function (rc) {
+      var rw = el('div', 'pay');
+      rw.appendChild(el('span', null, fmtDate(rc.date) + ' · ' + money(rc.amount)));
+      rw.appendChild(btn('✕', '', function () {
+        if (!window.confirm(t('confirm_remove_payment'))) return;
+        if (rc.entryId && rc.bookId) removeEntryFromBook(rc.bookId, rc.entryId);
+        p.retRecv.receipts = p.retRecv.receipts.filter(function (x) { return x.id !== rc.id; });
+        save(); renderAll();
+      }));
+      card.appendChild(rw);
+    });
+    var row = el('div', 'btnrow');
+    if (r.balance > 0) row.appendChild(btn(t('ret_receive'), 'primary', function () { receiveRetention(p); }));
+    row.appendChild(btn(t('print'), '', function () { printRetention(p); }));
+    row.appendChild(btn(t('export_cert_xlsx'), '', function () { saveWorkbook('Retention-' + safeName(p.name), window.CBExcel.retentionWorkbook(p)); }));
+    row.appendChild(btn(t('tax_receipts'), '', function () {
+      openForm({
+        title: t('tax_receipts'),
+        fields: [
+          { key: 'wht', label: t('wht_receipt'), type: 'text', value: p.retRecv.wht, max: 30 },
+          { key: 'vatWht', label: t('vat_wht_receipt'), type: 'text', value: p.retRecv.vatWht, max: 30 }
+        ],
+        onSubmit: function (v) { p.retRecv.wht = v.wht.slice(0, 30); p.retRecv.vatWht = v.vatWht.slice(0, 30); save(); renderAll(); return null; }
+      });
+    }));
+    card.appendChild(row);
+    body.appendChild(card);
+  }
+  function receiveRetention(p) {
+    var r = L.retentionCalc(p), books = linkedBookOptions(p, true);
+    openForm({
+      title: t('ret_receive'),
+      fields: [
+        { key: 'date', label: t('payment_date'), type: 'date', value: L.todayStr(), required: true },
+        { key: 'amount', label: t('pay_amount'), type: 'number', min: 0.01, value: r.balance, required: true },
+        { key: 'bookId', label: t('record_in_book'), type: 'select', options: books, value: books.length > 1 ? books[1].value : '' }
+      ],
+      onSubmit: function (v) {
+        var date = L.isDate(v.date) ? v.date : L.todayStr(), amount = L.round2(v.amount);
+        if (!window.confirm(t('cf_receive', { amount: money(amount), name: t('ret_title') }))) return ' ';
+        var rc = { id: L.newId(), date: date, amount: amount, entryId: 0, bookId: '' };
+        var target = v.bookId ? bookById(v.bookId) : null;
+        if (target) {
+          var e = L.sanitizeEntry({ id: L.newId(), type: 'in', amount: amount, date: date, category: t('ret_title'), note: '', party: p.client });
+          target.entries.push(e);
+          rc.entryId = e.id; rc.bookId = target.id;
+        }
+        p.retRecv.receipts.push(L.sanitizePayment(rc));
+        save(); renderAll();
+        return null;
+      }
+    });
+  }
+  function printRetention(p) {
+    printDoc(t('ret_cert_title'), window.CBPrint.retentionHtml({
+      t: t, money: money, lang: state.settings.lang, project: p, calc: L.retentionCalc(p), date: L.todayStr(),
+      fmt: function (d) { return fmtDate(d, true); }
+    }));
   }
 
   /* --- advance payment (paid once, with VAT and the two tax deductions, no retention) --- */
@@ -2127,6 +2240,7 @@
         { key: 'no', label: t('cert_no'), type: 'text', value: c.no, max: 20 },
         { key: 'date', label: t('date'), type: 'date', value: c.date, required: true },
         { key: 'gross', label: cert && L.certVariation(cert) > 0 ? t('work_excl_var') : t('gross'), type: 'number', min: 0.01, value: cert ? L.round2(c.gross - L.certVariation(cert)) : c.gross, required: true },
+        { key: 'final', label: t('final_cert'), type: 'select', options: [{ value: '0', label: t('final_no') }, { value: '1', label: t('final_yes') }], value: c.final ? '1' : '0' },
         { key: 'advMode', label: t('advance_recovery'), type: 'select', options: advModes, value: isNew ? 'auto' : 'manual' },
         { key: 'advanceRecovery', label: t('adv_manual_amount'), type: 'number', min: 0, value: c.advanceRecovery || '' },
         { key: 'penalty', label: t('penalty'), type: 'number', min: 0, value: c.penalty || '' }
@@ -2136,16 +2250,18 @@
         var varTotal = cert ? L.certVariation(cert) : 0;
         var gross = L.round2(v.gross + varTotal);
         // automatic = the project's repayment % of the work including VAT, never more than the advance still unrecovered
-        var adv = v.advMode === 'auto' ? L.suggestAdvanceRecovery(p, gross, cert ? cert.id : 0) : Math.max(0, L.round2(v.advanceRecovery));
+        var isFinal = v.final === '1';
+        var adv = v.advMode === 'auto' || isFinal ? L.suggestAdvanceRecovery(p, gross, cert ? cert.id : 0, isFinal) : Math.max(0, L.round2(v.advanceRecovery));
         var pen = Math.max(0, L.round2(v.penalty));
         if (isNew) {
-          var nc = L.sanitizeCert({ no: v.no, date: date, gross: v.gross, advanceRecovery: adv, penalty: pen, snap: L.boqSnapshot(p) });
+          var nc = L.sanitizeCert({ no: v.no, date: date, gross: v.gross, advanceRecovery: adv, penalty: pen, final: isFinal, snap: L.boqSnapshot(p) });
           if (!nc) return t('required');
           p.certs.push(nc);
         } else {
           cert.no = v.no.slice(0, 20); cert.date = date; cert.gross = gross;
-          cert.advanceRecovery = adv; cert.penalty = pen;
+          cert.advanceRecovery = adv; cert.penalty = pen; cert.final = isFinal;
         }
+        if (isFinal) p.certs.forEach(function (x) { if (x.id !== (cert ? cert.id : nc && nc.id)) x.final = false; });
         save(); renderAll();
         return null;
       },
@@ -2850,7 +2966,7 @@
 
   function openReminderTarget(r) {
     ui.projectId = r.projectId;
-    ui.section = r.kind === 'cert' || r.kind === 'advance' ? 'client' : r.kind === 'wages' ? 'labour' : 'bills';
+    ui.section = r.kind === 'cert' || r.kind === 'advance' || r.kind === 'retention' ? 'client' : r.kind === 'wages' ? 'labour' : 'bills';
     showView('projects'); renderProjects(); renderReminders(); window.scrollTo(0, 0);
   }
   function reminderActions(r) {
@@ -2865,6 +2981,7 @@
       if (cert) items.push({ label: t('rem_received'), run: function () { receiveCert(p, cert); } });
     }
     if (p && r.kind === 'advance') items.push({ label: t('rem_received'), run: function () { receiveAdvance(p); } });
+    if (p && r.kind === 'retention') items.push({ label: t('rem_received'), run: function () { receiveRetention(p); } });
     [1, 3, 7].forEach(function (n) {
       items.push({ label: t('rem_snooze', { n: n }), run: function () { var m = remMap(); m[key] = L.addDaysStr(L.todayStr(), n); remSave(m); toast(t('rem_snoozed', { n: n })); } });
     });
@@ -2888,10 +3005,10 @@
           var title, text;
           if (e.kind === 'summary') {
             title = t('nt_summary_title', { n: e.n });
-            text = (e.overdue ? t('nt_overdue', { n: e.overdue }) + '. ' : '') + e.items.map(function (r) { return (r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.who || r.desc || '') + ' ' + money(r.amount); }).join(', ');
+            text = (e.overdue ? t('nt_overdue', { n: e.overdue }) + '. ' : '') + e.items.map(function (r) { return (r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : r.who || r.desc || '') + ' ' + money(r.amount); }).join(', ');
           } else {
             var r = e.item;
-            title = (r.kind === 'cert' ? t('nt_due_cert') : r.kind === 'wages' ? t('nt_due_wages') : t('nt_due_bill')) + (r.kind === 'wages' ? '' : ': ' + (r.who || r.desc || ''));
+            title = (r.kind === 'cert' ? t('nt_due_cert') : r.kind === 'wages' ? t('nt_due_wages') : r.kind === 'retention' ? t('nt_due_ret') : t('nt_due_bill')) + (r.kind === 'wages' || r.kind === 'retention' ? '' : ': ' + (r.who || r.desc || ''));
             text = [r.project, r.desc, money(r.amount)].filter(Boolean).join(' · ');
           }
           seq++;
@@ -2941,7 +3058,7 @@
       var row = el('button', 'remrow ' + r.level);
       row.type = 'button';
       var tx = el('span', 'stext');
-      tx.appendChild(el('b', null, r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '—')));
+      tx.appendChild(el('b', null, r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '—')));
       var cnote = r.note ? t('cn_' + r.note.split(':')[0], { n: r.note.split(':')[1] }) : '';
       tx.appendChild(el('small', 'muted', [r.project, r.desc, cnote, r.due ? t('due_label') + ' ' + fmtDate(r.due) : ''].filter(Boolean).join(' · ')));
       row.appendChild(tx);
@@ -3119,7 +3236,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.24.3', APP_BUILD = 49;
+  var APP_VERSION = '2.25.0', APP_BUILD = 50;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });

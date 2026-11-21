@@ -210,6 +210,25 @@
     };
   }
 
+  /* The retention that is still held and released after the defects period, as a payment of its own:
+     the held amount includes VAT, so it is split back into work + VAT, and withholding tax and VAT withheld are charged on it. */
+  function retentionCalc(p) {
+    var r = p.retRecv || { receipts: [], wht: '', vatWht: '' };
+    var held = Math.max(0, round2(sum(p.certs, function (c) { return certCalc(p, c).retention; })));
+    var vp = num(p.vat, 0, 100);
+    var base = round2(held / (1 + vp / 100)), vat = round2(held - base);
+    var wht = round2(base * num(p.wht, 0, 100) / 100);
+    var vatWht = round2(vat * (p.vatWhtPct == null ? 50 : p.vatWhtPct) / 100);
+    var received = sum(r.receipts, function (x) { return x.amount; });
+    var settled = round2((r.wht ? wht : 0) + (r.vatWht ? vatWht : 0));
+    var open = held > 0 && (p.status === 'completed' || p.certs.some(function (c) { return c.final; }));
+    return {
+      held: held, base: base, vat: vat, payable: held, wht: wht, vatWht: vatWht, cashDue: round2(held - wht - vatWht),
+      received: received, taxSettled: settled, open: open,
+      balance: open ? round2(held - settled - received) : 0
+    };
+  }
+
   function sanitizeVariation(v) {
     if (!v || typeof v !== 'object') return null;
     var desc = str(v.desc, 120);
@@ -236,6 +255,7 @@
       date: isDate(c.date) ? c.date : todayStr(),
       gross: round2(g),
       advanceRecovery: num(c.advanceRecovery, 0),
+      final: !!c.final,
       penalty: num(c.penalty, 0),
       whtReceipt: str(c.whtReceipt, 30),
       vatWhtReceipt: str(c.vatWhtReceipt, 30),
@@ -343,6 +363,10 @@
       advance: adv.amount,
       advancePct: adv.pct,
       advRecv: sanitizeAdvRecv(p.advRecv, adv.amount > 0),
+      retRecv: sanitizeAdvRecv(p.retRecv, false),
+      status: p.status === 'completed' ? 'completed' : 'active',
+      completionDate: isDate(p.completionDate) ? p.completionDate : '',
+      defectsEnd: isDate(p.defectsEnd) ? p.defectsEnd : '',
       recoveryPct: num(p.recoveryPct == null ? 20 : p.recoveryPct, 0, 100),
       vatWhtPct: num(p.vatWhtPct == null ? 50 : p.vatWhtPct, 0, 100),
       variation: num(p.variation, 0),
@@ -749,6 +773,13 @@
     var out = [];
     var soon = new Date(today + 'T00:00:00Z').getTime() + (days == null ? 7 : days) * 86400000;
     state.projects.forEach(function (p) {
+      var rc = retentionCalc(p);
+      if (rc.balance > 0 && p.defectsEnd) {
+        var rt = new Date(p.defectsEnd + 'T00:00:00Z').getTime();
+        out.push({ kind: 'retention', projectId: p.id, project: p.name, id: 0, who: '', desc: '', note: 'retention', due: p.defectsEnd, amount: rc.balance,
+          level: p.defectsEnd < today ? 'overdue' : rt <= new Date(today + 'T00:00:00Z').getTime() + 14 * 86400000 ? 'soon' : 'later' });
+      }
+      if (p.status === 'completed') return;   // a completed project only keeps the retention reminder
       p.bills.forEach(function (b) {
         var bal = billBalance(b);
         if (bal <= 0) return;
@@ -838,11 +869,29 @@
      Withholding tax (on the gross work) and the withheld share of VAT (50% of VAT, e.g. 7.5%) are NOT part of
      the certificate. They come off the net payable afterwards, and the client gives a receipt for each, so the
      cash to receive = net payable - withholding - VAT withheld. */
+  /* Retention is held on the work including VAT. A FINAL certificate recalculates it: the total held to date becomes
+     half of the project's retention (e.g. 5% -> 2.5%) of all the work including VAT, so the difference with what the
+     earlier certificates held is released (a negative number). The other half is released after the defects period. */
+  function certRetention(project, cert, vatAmt) {
+    if (!cert.final) return round2((cert.gross + vatAmt) * project.retention / 100);
+    var list = sortedCerts(project), cumInc = 0, held = 0, found = false;
+    for (var i = 0; i < list.length && !found; i++) {
+      var c = list[i], v = round2(c.gross * project.vat / 100);
+      if (c.id === cert.id) { found = true; cumInc += c.gross + v; break; }
+      cumInc += c.gross + v;
+      held += certRetention(project, c, v);
+    }
+    if (!found) cumInc += cert.gross + vatAmt;
+    return round2(cumInc * (project.retention / 2) / 100 - held);
+  }
   function certCalc(project, cert) {
     var vat = round2(cert.gross * project.vat / 100);
-    var retention = round2((cert.gross + vat) * project.retention / 100);   // retention is held on the work including VAT
-    var wht = round2(cert.gross * project.wht / 100);
-    var vatWht = round2(vat * (project.vatWhtPct == null ? 50 : project.vatWhtPct) / 100);
+    var retention = certRetention(project, cert, vat);
+    // withholding tax and VAT withheld are charged on the part that is paid; the held (retained) part carries them when it is released
+    var vp = project.vat || 0;
+    var retBase = round2(retention / (1 + vp / 100)), retVat = round2(retention - retBase);
+    var wht = round2((cert.gross - retBase) * project.wht / 100);
+    var vatWht = round2((vat - retVat) * (project.vatWhtPct == null ? 50 : project.vatWhtPct) / 100);
     var penalty = cert.penalty || 0;
     var payable = round2(cert.gross - retention - cert.advanceRecovery + vat - penalty);
     var cashDue = round2(payable - wht - vatWht);
@@ -859,9 +908,11 @@
 
   /* Advance repayment to suggest for a certificate: the project's % of the work including VAT,
      never more than the advance that is still unrecovered. */
-  function suggestAdvanceRecovery(project, gross, exceptCertId) {
+  function suggestAdvanceRecovery(project, gross, exceptCertId, isFinal) {
     var recovered = sum(project.certs, function (c) { return c.id === exceptCertId ? 0 : c.advanceRecovery; });
     var left = Math.max(0, round2(project.advance - recovered));
+    var own = project.certs.filter(function (c) { return c.id === exceptCertId; })[0];
+    if (isFinal || (own && own.final)) return left;   // the final certificate recovers the whole unrecovered advance
     var want = round2(gross * (1 + project.vat / 100) * (project.recoveryPct == null ? 20 : project.recoveryPct) / 100);
     return Math.min(left, want);
   }
@@ -897,6 +948,7 @@
     var receivedCerts = sum(calcs, function (c) { return c.received; });
     var advanceRecovered = sum(calcs, function (c) { return c.advanceRecovery; });
     var ac = advanceCalc(p);
+    var rt = retentionCalc(p), rtOn = rt.received > 0 ? 1 : 0;   // the release counts in the totals once it has been received
     var wagesUnpaid = sum(p.attendance, function (a) { return a.paid ? 0 : a.days * a.rate; });
     var bq = boqSummary(p);
 
@@ -908,10 +960,10 @@
       advance: p.advance, advanceRecovered: advanceRecovered, advanceBalance: round2(p.advance - advanceRecovered),
       payableTotal: payableTotal,
       received: round2(p.advance + payableTotal),
-      advCalc: ac,
-      vatTotal: round2(sum(calcs, function (c) { return c.vat; }) + ac.vat), whtTotal: round2(sum(calcs, function (c) { return c.wht; }) + ac.wht), vatWhtTotal: round2(sum(calcs, function (c) { return c.vatWht; }) + ac.vatWht),
+      advCalc: ac, retCalc: rt,
+      vatTotal: round2(sum(calcs, function (c) { return c.vat; }) + ac.vat), whtTotal: round2(sum(calcs, function (c) { return c.wht; }) + ac.wht + rtOn * rt.wht), vatWhtTotal: round2(sum(calcs, function (c) { return c.vatWht; }) + ac.vatWht + rtOn * rt.vatWht),
       variationTotal: variationTotal(p),
-      taxWithheld: round2(sum(calcs, function (c) { return c.wht + c.vatWht; }) + ac.wht + ac.vatWht),
+      taxWithheld: round2(sum(calcs, function (c) { return c.wht + c.vatWht; }) + ac.wht + ac.vatWht + rtOn * (rt.wht + rt.vatWht)),
       clientOutstanding: round2(sum(calcs, function (c) { return c.balance; }) + ac.balance),
       costByCode: costByCode, costTotal: costTotal,
       budgetTotal: budgetTotal, budgetRemaining: round2(budgetTotal - costTotal),
@@ -1549,6 +1601,13 @@
     return out;
   }
 
+  function addMonthsStr(date, n) {
+    var d = new Date(date + 'T00:00:00Z'), day = d.getUTCDate();
+    d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+    var last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+    return d.toISOString().slice(0, 10);
+  }
   function addDaysStr(date, n) {
     var d = new Date(date + 'T00:00:00Z');
     d.setUTCDate(d.getUTCDate() + n);
@@ -1592,7 +1651,7 @@
   }
 
   return {
-    addDaysStr: addDaysStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, WEATHER: WEATHER,
+    addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, WEATHER: WEATHER,
     cashForecast: cashForecast, profitOutlook: profitOutlook,
     calcEval: calcEval,
     MODES: MODES, KINDS: KINDS, STAFF_ROLES: STAFF_ROLES,
@@ -1607,7 +1666,7 @@
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,
     totals: totals, filterEntries: filterEntries, monthOf: monthOf,
     monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
-    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc,
+    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, retentionCalc: retentionCalc,
     projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals,
