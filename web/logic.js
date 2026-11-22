@@ -41,6 +41,22 @@
   function validId(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
   function round3(n) { return Math.round(n * 1000) / 1000; }
   function round6(n) { return Math.round(n * 1e6) / 1e6; }
+  /* Units are written one way everywhere: M², M³, PCS, Nº, and other units in capitals (M, KG, SET ...). */
+  var UNIT_MAP = {
+    'M2': 'M²', 'M²': 'M²', 'M^2': 'M²', 'SQM': 'M²', 'SQ.M': 'M²', 'SQ M': 'M²', 'SQM.': 'M²', 'M.SQ': 'M²', 'M.SQ.': 'M²',
+    'M3': 'M³', 'M³': 'M³', 'M^3': 'M³', 'CUM': 'M³', 'CU.M': 'M³', 'CU M': 'M³', 'M.CU': 'M³', 'M.CU.': 'M³',
+    'PCS': 'PCS', 'PCS.': 'PCS', 'PC': 'PCS', 'PC.': 'PCS', 'PIECE': 'PCS', 'PIECES': 'PCS',
+    'NO': 'Nº', 'NO.': 'Nº', 'NR': 'Nº', 'NR.': 'Nº', 'NUMBER': 'Nº', 'NOS': 'Nº', 'NOS.': 'Nº', 'N\u00BA': 'Nº', 'N°': 'Nº', 'NO\u00BA': 'Nº',
+    'LM': 'M', 'L.M': 'M', 'M.': 'M', 'MTR': 'M', 'ML': 'M', 'M1': 'M',
+    'L.S': 'LS', 'L.S.': 'LS', 'LUMPSUM': 'LS', 'LUMP SUM': 'LS'
+  };
+  function normalizeUnit(u) {
+    var t = String(u == null ? '' : u).replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    var k = t.toUpperCase();
+    return (UNIT_MAP[k] || k).slice(0, 12);
+  }
+
   /* BoQ quantities and unit rates keep up to 6 decimals (rates from a rate analysis are often like 515.58522);
      rounding them to 2 decimals shifts the totals. */
   function num6(v, min) { var n = Number(v); if (!isFinite(n) || n < min) n = min; return round6(n); }
@@ -233,7 +249,7 @@
     if (!v || typeof v !== 'object') return null;
     var desc = str(v.desc, 120);
     if (!desc) return null;
-    return { id: validId(v.id) ? v.id : newId(), desc: desc, unit: str(v.unit, 12), qty: num6(v.qty, 0), rate: num6(v.rate, 0) };
+    return { id: validId(v.id) ? v.id : newId(), desc: desc, unit: normalizeUnit(v.unit), qty: num6(v.qty, 0), rate: num6(v.rate, 0) };
   }
   /* Variation orders added to one certificate (they are part of its gross work, before VAT). */
   function certVariation(cert) {
@@ -320,7 +336,7 @@
       id: validId(i.id) ? i.id : newId(),
       no: str(i.no, 20),
       desc: desc,
-      unit: str(i.unit, 12),
+      unit: normalizeUnit(i.unit),
       qty: num6(i.qty, 0),
       rate: num6(i.rate, 0),
       done: num6(i.done, 0)
@@ -1666,7 +1682,7 @@
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,
     totals: totals, filterEntries: filterEntries, monthOf: monthOf,
     monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
-    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, retentionCalc: retentionCalc,
+    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, retentionCalc: retentionCalc,
     projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals,

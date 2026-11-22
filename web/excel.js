@@ -309,20 +309,20 @@
 
     // payments table (left): previous payments
     var nPay = Math.max(3, prev.length);
-    put(16, B, { v: 'Payment', s: st({ fill: HEAD_FILL }, boxB) }); put(16, Cc, { s: box }); put(16, D, { s: box }); merges.push('B16:D16');
+    put(16, B, { v: 'Previous Payments', s: st({ fill: HEAD_FILL }, boxB) }); put(16, Cc, { s: box }); put(16, D, { s: box }); merges.push('B16:D16');
     put(17, B, { v: 'Payment No.', s: box }); put(17, Cc, { v: 'Without VAT', s: box }); put(17, D, { v: 'With VAT', s: box });
     function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
     for (var i = 0; i < nPay; i++) {
       var rr = 18 + i, c = prev[i];
       put(rr, B, { v: c ? (c.no || ordinal(i + 1)) : '', s: box });
-      put(rr, Cc, c ? { v: c.gross, s: boxN } : { s: boxN });
-      put(rr, D, c ? { f: 'C' + rr + '*' + vat + '+C' + rr, v: c.gross * (1 + vat), s: boxN } : { s: boxN });
+      var cn = c ? r2(L.certCalc(p, c).payable) : 0;   // net payment of that certificate (with VAT)
+      put(rr, Cc, c ? { f: 'D' + rr + '/' + (1 + vat), v: cn / (1 + vat), s: boxN } : { s: boxN });
+      put(rr, D, c ? { v: cn, s: boxN } : { s: boxN });
     }
     var payTot = 18 + nPay;
-    var prevWithVat = prevGross * (1 + vat);
+    var prevNet = r2(prev.reduce(function (a, c) { return a + r2(L.certCalc(p, c).payable); }, 0));
     put(payTot, B, { v: 'Total', s: boxB }); put(payTot, Cc, { s: boxN });
-    put(payTot, D, { f: 'SUM(D18:D' + (payTot - 1) + ')', v: prevWithVat, s: boxNB });
-    var prevNet = r2(prev.reduce(function (a, c) { return a + L.certCalc(p, c).payable; }, 0));
+    put(payTot, D, { f: 'SUM(D18:D' + (payTot - 1) + ')', v: prevNet, s: boxNB });
 
     // advance block (left)
     var a0 = payTot + 3;
@@ -358,7 +358,7 @@
     var ret = r2(upto.reduce(function (a, c) { return a + L.certCalc(p, c).retention; }, 0));
     var cumPen = r2(upto.reduce(function (a, c) { return a + (c.penalty || 0); }, 0));
     var ds = st({ h: 'left', border: 'thin' }, base);
-    put(26, F, { v: '1.Previous payments (net paid)', s: ds }); put(26, G, { v: prevNet, s: boxN });
+    put(26, F, { v: '1.Previous payments (net paid)', s: ds }); put(26, G, { f: 'D' + payTot, v: prevNet, s: boxN });
     var retPct = upto.some(function (c) { return c.final; }) ? p.retention / 2 : p.retention;   // a final certificate lowers the retention held to half
     put(27, F, { v: '2.Retention ' + retPct + '%', s: ds }); put(27, G, { f: retPct / 100 + '*H25', v: ret, s: boxN });
     put(28, F, { v: '3.Advance Repayment', s: ds }); put(28, G, { f: 'C' + aEnd, v: cumAdv, s: boxN });
@@ -375,7 +375,7 @@
     put(endRow, B, { v: 'We certify that the contractor' + (p.contractor ? ' (' + p.contractor + ')' : '') + ' is now entitled to the sum of Birr (' + L.amountWords(cc.payable) + ').', s: st({ sz: 11, b: true, h: 'center', wrap: true }, base) });
     merges.push('B' + endRow + ':H' + endRow); heights[endRow] = 32;
     var sg = endRow + 3;
-    put(sg, B, { v: p.contractor ? 'Certified by: ' + p.contractor : 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) });
+    put(sg, B, { v: 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) });
     put(sg + 1, B, { v: 'Signature:____________', s: bold }); put(sg + 1, F, { v: 'Signature :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 1, G, { v: '_____________________________', s: base });
     put(sg + 2, B, { v: 'Date_______________', s: bold }); put(sg + 2, F, { v: 'Date :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 2, G, { v: '_____________________________', s: base });
     return { name: 'Certificate', cols: [2.6, 24.7, 16, 17.3, 9.1, 34.4, 26.9, 21.6], rows: rows, merges: merges, heights: heights, hideGrid: true };
@@ -427,7 +427,7 @@
     cv(12, 'Total :', { f: 'H10+H11', v: afterRebate * (1 + vat) }, true);
 
     // payments table (left): none yet before the advance
-    put(16, B, { v: 'Payment', s: head }); put(16, Cc, { s: box }); put(16, D, { s: box }); merges.push('B16:D16');
+    put(16, B, { v: 'Previous Payments', s: head }); put(16, Cc, { s: box }); put(16, D, { s: box }); merges.push('B16:D16');
     put(17, B, { v: 'Payment No.', s: box }); put(17, Cc, { v: 'Without VAT', s: box }); put(17, D, { v: 'With VAT', s: box });
     function ordinal(n) { var s2 = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s2[(v - 20) % 10] || s2[v] || s2[0]); }
     for (var i = 0; i < 3; i++) { put(18 + i, B, { s: box }); put(18 + i, Cc, { s: boxN }); put(18 + i, D, { s: boxN }); }
@@ -437,7 +437,9 @@
     var a0 = 24;
     put(a0 - 1, B, { v: 'Advance Payment', s: head }); put(a0 - 1, Cc, { s: box }); put(a0 - 1, D, { s: box }); merges.push('B' + (a0 - 1) + ':D' + (a0 - 1));
     put(a0, B, { v: 'Description', s: box }); put(a0, Cc, { v: 'Amount (Birr)', s: box }); put(a0, D, { s: box }); merges.push('C' + a0 + ':D' + a0);
-    put(a0 + 1, B, { v: 'Advance paid (' + p.advancePct + '%)', s: box }); put(a0 + 1, Cc, p.contractSum > 0 ? { f: 'H6*' + (1 + vat) + '*' + (p.advancePct / 100), v: a.payable, s: boxNB } : { v: a.payable, s: boxNB });   // % of the main contract with VAT (variations and rebate do not change the advance) put(a0 + 1, D, { s: box }); merges.push('C' + (a0 + 1) + ':D' + (a0 + 1));
+    put(a0 + 1, B, { v: 'Advance paid (' + p.advancePct + '%)', s: box }); put(a0 + 1, Cc, p.contractSum > 0 ? { f: 'H6*' + (1 + vat) + '*' + (p.advancePct / 100), v: a.payable, s: boxNB } : { v: a.payable, s: boxNB });
+    // % of the main contract with VAT (variations and rebate do not change the advance)
+    put(a0 + 1, D, { s: box }); merges.push('C' + (a0 + 1) + ':D' + (a0 + 1));
     put(a0 + 2, B, { v: 'Advance Repaid', s: box }); put(a0 + 2, Cc, { s: box }); put(a0 + 2, D, { s: box }); merges.push('C' + (a0 + 2) + ':D' + (a0 + 2));
     for (var j = 0; j < 3; j++) { var ar = a0 + 3 + j; put(ar, B, { s: box }); put(ar, Cc, { s: boxN }); put(ar, D, { s: box }); merges.push('C' + ar + ':D' + ar); }
     put(a0 + 6, B, { v: 'Adva. Repaid to date', s: box }); put(a0 + 6, Cc, { f: 'SUM(C' + (a0 + 3) + ':C' + (a0 + 5) + ')', v: 0, s: boxNB }); put(a0 + 6, D, { s: box }); merges.push('C' + (a0 + 6) + ':D' + (a0 + 6));
@@ -463,7 +465,7 @@
     put(endRow, B, { v: 'We certify that the contractor' + (p.contractor ? ' (' + p.contractor + ')' : '') + ' is now entitled to the sum of Birr (' + L.amountWords(a.payable) + ').', s: st({ b: true, sz: 12, wrap: true, v: 'top' }, base) });
     merges.push('B' + endRow + ':H' + endRow); heights[endRow] = 32;
     var sg = endRow + 3;
-    put(sg, B, { v: p.contractor ? 'Certified by: ' + p.contractor : 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) }); put(sg, G, { v: '_____________________________', s: bold });
+    put(sg, B, { v: 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) }); put(sg, G, { v: '_____________________________', s: bold });
     put(sg + 1, B, { v: 'Signature:____________', s: bold }); put(sg + 1, F, { v: 'Signature :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 1, G, { v: '_____________________________', s: bold });
     put(sg + 2, B, { v: 'Date_______________', s: bold }); put(sg + 2, F, { v: 'Date :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 2, G, { v: '_____________________________', s: bold });
     return { name: 'Certificate', cols: [2.6, 24.7, 16, 17.3, 9.1, 34.4, 26.9, 21.6], rows: rows, merges: merges, heights: heights, hideGrid: true };
@@ -502,7 +504,7 @@
     put(endRow, B, { v: 'We certify that the contractor' + (p.contractor ? ' (' + p.contractor + ')' : '') + ' is now entitled to the sum of Birr (' + L.amountWords(a.payable) + ') as release of the retention.', s: st({ b: true, sz: 12, wrap: true, v: 'top' }, base) });
     merges.push('B' + endRow + ':H' + endRow); heights[endRow] = 32;
     var sg = endRow + 3;
-    put(sg, B, { v: p.contractor ? 'Certified by: ' + p.contractor : 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) }); put(sg, G, { v: '_____________________________', s: bold });
+    put(sg, B, { v: 'Certified by:______________________', s: bold }); put(sg, F, { v: 'Approved by', s: st({ b: true, h: 'right' }, base) }); put(sg, G, { v: '_____________________________', s: bold });
     put(sg + 1, B, { v: 'Signature:____________', s: bold }); put(sg + 1, F, { v: 'Signature :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 1, G, { v: '_____________________________', s: bold });
     put(sg + 2, B, { v: 'Date_______________', s: bold }); put(sg + 2, F, { v: 'Date :  ', s: st({ b: true, h: 'right' }, base) }); put(sg + 2, G, { v: '_____________________________', s: bold });
     return { name: 'Certificate', cols: [2.6, 24.7, 16, 17.3, 9.1, 34.4, 26.9, 21.6], rows: rows, merges: merges, heights: heights, hideGrid: true };
