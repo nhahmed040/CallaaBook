@@ -512,7 +512,7 @@
   }
 
   function printCertificate(p, cert) {
-    var title = (t('cert_title') + ' ' + (cert.no || '')).trim();
+    var title = (t('cert_title') + ' ' + (L.certLabel(cert) || '')).trim();
     printDoc(title, window.CBPrint.certificateHtml({
       t: t, money: money, lang: state.settings.lang, project: p, cert: cert,
       calc: L.certCalc(p, cert), varRows: L.boqVariation(p, cert.id).rows, varNo: L.variationOrderNo(p, cert.id), seq: L.certCumulative(p, cert.id), boq: p.boq.length ? p.boq : null, date: L.todayStr(),
@@ -1235,7 +1235,7 @@
       group(t('bills'), r.bills.length);
       r.bills.forEach(function (x) { line((x.bill.supplier || '') + (x.bill.desc ? ' – ' + x.bill.desc : ''), x.project + ' · ' + fmtDate(x.bill.date), money(x.bill.amount), function () { goProject(x.projectId, 'bills'); }); });
       group(t('client'), r.certs.length);
-      r.certs.forEach(function (x) { line((x.cert.no || '') + ' ' + (x.cert.title || ''), x.project + ' · ' + fmtDate(x.cert.date), '', function () { goProject(x.projectId, 'client'); }); });
+      r.certs.forEach(function (x) { line((L.certLabel(x.cert) || '') + ' ' + (x.cert.title || ''), x.project + ' · ' + fmtDate(x.cert.date), '', function () { goProject(x.projectId, 'client'); }); });
       group(t('boq'), r.boq.length);
       r.boq.forEach(function (x) { line((x.item.no || '') + ' ' + x.item.desc, x.project, '', function () { goProject(x.projectId, 'boq'); }); });
       group(t('diary'), r.diary.length);
@@ -1929,7 +1929,7 @@
     p.certs.slice().sort(function (a, c) { return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id; }).forEach(function (cert) {
       var c = L.certCalc(p, cert);
       var card = panel(null);
-      card.appendChild(el('h3', null, (cert.no || t('client')) + (cert.final ? ' · ' + t('final_cert') : '')));
+      card.appendChild(el('h3', null, (L.certLabel(cert) || t('client'))));
       card.appendChild(el('div', 'muted small', fmtDate(cert.date)));
       var stKey = L.certStatus(cert, c);
       var stRow = el('div', 'statusrow');
@@ -1976,7 +1976,7 @@
       if (c.balance > 0) row.appendChild(btn(t('receive'), 'primary', function () { receiveCert(p, cert); }));
       row.appendChild(btn(t('print'), '', function () { printCertificate(p, cert); }));
       row.appendChild(btn(t('export_cert_xlsx'), '', function () {
-        saveWorkbook('Certificate-' + safeName(p.name) + '-' + safeName(cert.no || cert.date), window.CBExcel.certificateWorkbook(p, cert.id));
+        saveWorkbook('Certificate-' + safeName(p.name) + '-' + safeName(L.certLabel(cert) || cert.date), window.CBExcel.certificateWorkbook(p, cert.id));
       }));
       row.appendChild(btn(t('variation_orders') + (cert.variations.length ? ' (' + cert.variations.length + ')' : ''), '', function () { variationList(p, cert); }));
       row.appendChild(btn(t('tax_receipts'), '', function () { editTaxReceipts(cert); }));
@@ -2185,13 +2185,13 @@
     function go() {
       var g = L.refreshDraft(p, cert);
       save(); renderAll();
-      toast(g > 0 ? t('cert_refreshed', { no: cert.no || '', gross: money(g) }) : t('nothing_to_certify'));
+      toast(g > 0 ? t('cert_refreshed', { no: L.certLabel(cert) || '', gross: money(g) }) : t('nothing_to_certify'));
     }
     if (quiet) go(); else if (window.confirm(t('cert_refresh_confirm'))) go();
   }
   function changeCertStatus(p, cert) {
     var cur = L.certStatus(cert, L.certCalc(p, cert));
-    actionSheet(t('cs_change') + ' – ' + (cert.no || ''), L.CERT_STATUSES.map(function (k) {
+    actionSheet(t('cs_change') + ' – ' + (L.certLabel(cert) || ''), L.CERT_STATUSES.map(function (k) {
       return { label: (k === cur ? '✓ ' : '') + t('cs_' + k), run: function () {
         if (k === cur) return;
         if (k === 'draft') {
@@ -2215,7 +2215,7 @@
       save(); renderAll(); return;
     }
     openForm({
-      title: t('cs_' + k) + ' – ' + (cert.no || ''),
+      title: t('cs_' + k) + ' – ' + (L.certLabel(cert) || ''),
       fields: [{ key: 'date', label: t('cs_date_' + k), type: 'date', value: cert[field] || L.todayStr(), required: true }],
       onSubmit: function (v) {
         cert.status = k;
@@ -2290,7 +2290,7 @@
       return { label: v.desc + ' · ' + money(L.itemAmount(v)), run: function () { editVariation(p, cert, v); } };
     });
     items.push({ label: '➕ ' + t('add_variation'), run: function () { editVariation(p, cert, null); } });
-    actionSheet(t('variation_orders') + ' – ' + (cert.no || '') + (cert.variations.length ? ' (' + money(L.certVariation(cert)) + ')' : ''), items);
+    actionSheet(t('variation_orders') + ' – ' + (L.certLabel(cert) || '') + (cert.variations.length ? ' (' + money(L.certVariation(cert)) + ')' : ''), items);
   }
   function editVariation(p, cert, v) {
     var isNew = !v;
@@ -2337,7 +2337,7 @@
     var c = L.certCalc(p, cert);
     var books = linkedBookOptions(p, true);
     openForm({
-      title: t('receive') + ': ' + (cert.no || ''),
+      title: t('receive') + ': ' + (L.certLabel(cert) || ''),
       fields: [
         { key: 'date', label: t('payment_date'), type: 'date', value: L.todayStr(), required: true },
         { key: 'amount', label: t('pay_amount'), type: 'number', min: 0.01, value: c.balance, required: true },
@@ -2346,13 +2346,13 @@
       onSubmit: function (v) {
         var date = L.isDate(v.date) ? v.date : L.todayStr();
         var amount = L.round2(v.amount);
-        if (!window.confirm(t('cf_receive', { amount: money(amount), name: cert.no || t('client') }))) return '\u00a0';
+        if (!window.confirm(t('cf_receive', { amount: money(amount), name: L.certLabel(cert) || t('client') }))) return '\u00a0';
         var rc = { id: L.newId(), date: date, amount: amount, entryId: 0, bookId: '' };
         var target = v.bookId ? bookById(v.bookId) : null;
         if (target) {
           var e = L.sanitizeEntry({
             id: L.newId(), type: 'in', amount: amount, date: date,
-            category: cert.no || t('client'), note: '', party: p.client, certId: cert.id
+            category: L.certLabel(cert) || t('client'), note: '', party: p.client, certId: cert.id
           });
           target.entries.push(e);
           rc.entryId = e.id; rc.bookId = target.id;
@@ -2579,7 +2579,7 @@
       project.certs.forEach(function (c) {
         var bal = L.certCalc(project, c).balance;
         if (bal > 0 || (current && current.certId === c.id)) {
-          opts.push(option(String(c.id), (c.no || t('client')) + ' (' + money(bal) + ')'));
+          opts.push(option(String(c.id), (L.certLabel(c) || t('client')) + ' (' + money(bal) + ')'));
         }
       });
     }
@@ -2706,7 +2706,7 @@
       if (!cert) return;
       $('party').value = proj.client;
       if (!$('amount').value) $('amount').value = Math.max(0, L.certCalc(proj, cert).balance);
-      if (!$('category').value) $('category').value = cert.no || '';
+      if (!$('category').value) $('category').value = L.certLabel(cert) || '';
     }
   });
 
@@ -3236,7 +3236,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.25.1', APP_BUILD = 51;
+  var APP_VERSION = '2.25.2', APP_BUILD = 52;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });

@@ -249,6 +249,9 @@ Notes: the free Firebase plan is plenty for cash books. Anyone with your databas
 
 - Update progress: leftover differences up to 0.01 (for example 0.005) are treated as rounding noise and hidden.
 
+## 2.25.2
+- The final certificate is always labelled "IPC - Final" (app, print and Excel), whatever number was typed.
+
 ## 2.25.1
 - Certificate Excel: the "Advance paid" row is now merged across the amount columns like the rows below it.
 - Certificate Excel: the table is now "Previous Payments" and lists each certificate's net payment; the "Previous payments" deduction links to its total.

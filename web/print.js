@@ -6,6 +6,8 @@
 })(this, function () {
   'use strict';
 
+  function certLabelP(c) { return c && c.final ? 'IPC - Final' : (c && c.no) || ''; }
+
   function esc(v) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -70,7 +72,7 @@
   function certificateHtml(d) {
     var p = d.project, c = d.cert, k = d.calc, t = d.t, m = d.money;
     var fd = d.fmt || function (x) { return x; };
-    var title = t('cert_title') + ' ' + (c.no || '');
+    var title = t('cert_title') + ' ' + (certLabelP(c) || '');
     var h = '<h1>' + esc(title) + '</h1><p class="sub">' + esc(p.name) + '</p>';
     h += metaRows([
       [t('client_name'), p.client], [t('contractor_name'), p.contractor], [t('location'), p.location], [t('date'), fd(c.date)],
@@ -215,7 +217,7 @@
         '</th><th class="n">' + esc(t('gross')) + '</th><th class="n">' + esc(t('payable')) + '</th><th class="n">' + esc(t('received')) +
         '</th><th class="n">' + esc(t('balance_due')) + '</th></tr>';
       d.certCalcs.forEach(function (x) {
-        h += '<tr><td>' + esc(x.cert.no) + '</td><td>' + esc(fd(x.cert.date)) + '</td><td class="n">' + esc(m(x.calc.gross)) + '</td><td class="n">' +
+        h += '<tr><td>' + esc(certLabelP(x.cert)) + '</td><td>' + esc(fd(x.cert.date)) + '</td><td class="n">' + esc(m(x.calc.gross)) + '</td><td class="n">' +
           esc(m(x.calc.payable)) + '</td><td class="n">' + esc(m(x.calc.received)) + '</td><td class="n">' + esc(m(x.calc.balance)) + '</td></tr>';
       });
       h += '</table>';

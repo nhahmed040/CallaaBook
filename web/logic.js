@@ -50,6 +50,8 @@
     'LM': 'M', 'L.M': 'M', 'M.': 'M', 'MTR': 'M', 'ML': 'M', 'M1': 'M',
     'L.S': 'LS', 'L.S.': 'LS', 'LUMPSUM': 'LS', 'LUMP SUM': 'LS'
   };
+  /* Display number of a certificate: the final one is always "IPC - Final". */
+  function certLabel(c) { return c && c.final ? 'IPC - Final' : (c && c.no) || ''; }
   function normalizeUnit(u) {
     var t = String(u == null ? '' : u).replace(/\s+/g, ' ').trim();
     if (!t) return '';
@@ -1682,7 +1684,7 @@
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,
     totals: totals, filterEntries: filterEntries, monthOf: monthOf,
     monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
-    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, retentionCalc: retentionCalc,
+    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals,

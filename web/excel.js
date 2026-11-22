@@ -314,7 +314,7 @@
     function ordinal(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
     for (var i = 0; i < nPay; i++) {
       var rr = 18 + i, c = prev[i];
-      put(rr, B, { v: c ? (c.no || ordinal(i + 1)) : '', s: box });
+      put(rr, B, { v: c ? (L.certLabel(c) || ordinal(i + 1)) : '', s: box });
       var cn = c ? r2(L.certCalc(p, c).payable) : 0;   // net payment of that certificate (with VAT)
       put(rr, Cc, c ? { f: 'D' + rr + '/' + (1 + vat), v: cn / (1 + vat), s: boxN } : { s: boxN });
       put(rr, D, c ? { v: cn, s: boxN } : { s: boxN });
@@ -333,7 +333,7 @@
     var nAdv = Math.max(3, upto.length);
     for (var j = 0; j < nAdv; j++) {
       var ar = a0 + 3 + j, ac = upto[j];
-      put(ar, B, { v: ac ? (ac.no || ordinal(j + 1)) : '', s: box });
+      put(ar, B, { v: ac ? (L.certLabel(ac) || ordinal(j + 1)) : '', s: box });
       put(ar, Cc, ac ? { v: ac.advanceRecovery, s: boxN } : { s: boxN }); put(ar, D, { s: box }); merges.push('C' + ar + ':D' + ar);
     }
     var aEnd = a0 + 3 + nAdv;
