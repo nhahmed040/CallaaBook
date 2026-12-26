@@ -20,6 +20,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.0.3 – Fixed Firebase connection
+
+The Advanced boxes (database URL and Web API key) are gone; the app always uses the connection built into it.
+
 ## 3.0.2 – Own place for the online backup
 
 The online backup is now saved in `backups/<uid>/cashbook`. Before, it replaced everything in `backups/<uid>`, including the backup of the Construction Project Management app. An older CashBook backup is still found by Restore until the first new one is saved. The database rules do not need a change.
@@ -201,7 +205,7 @@ The app has no server of its own. You create a free Firebase project that belong
 5. **Project settings (gear) → General → Your apps → Web (`</>`)** and register an app; copy the `apiKey` value.
 6. In CashBook go to Settings → Online backup, enter the database URL, the Web API key, your email and a password, and tap **Create account**. Other people use the same URL and key with their own email.
 
-The app is already connected to the project in `web/cloud-config.js` (database URL and Web API key), so users only enter an email and password. To use another Firebase project, edit that file or use Settings → Online backup → Advanced.
+The app is connected to the project in `web/cloud-config.js` (database URL and Web API key), so users only enter an email and password. Since 3.0.3 the connection cannot be changed in the app; a URL or key typed in an older version is ignored.
 
 To share a book: open it, Settings → **Share this book**, pick *View only* or *Can edit*, **Create invite code**, and send the code. The other person signs in and pastes it under **Join a shared book**.
 

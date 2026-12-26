@@ -1277,7 +1277,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.0.2', APP_BUILD = 55;
+  var APP_VERSION = '3.0.3', APP_BUILD = 56;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -1950,8 +1950,9 @@
           profileFields(P, draft);
         }
         P.appendChild(btn(authMode === 'signup' ? t('sign_up') : t('sign_in'), 'primary block', submitAuth));
-        P.appendChild(btn(t('advanced'), 'block', function () { advanced = !advanced; renderCloud(); }));
-        if (advanced) {
+        var builtIn = !!(D.dbUrl && D.apiKey);   // the connection is part of the app: nothing to type or change
+        if (!builtIn) P.appendChild(btn(t('advanced'), 'block', function () { advanced = !advanced; renderCloud(); }));
+        if (!builtIn && advanced) {
           P.appendChild(field(t('db_url'), 'url', c.dbUrl, 'cDb'));
           P.appendChild(field(t('api_key'), 'text', c.apiKey, 'cKey'));
         }
