@@ -46,7 +46,7 @@
   /* each book remembers the day it last changed: a cheap fingerprint of its name and entries is compared on every save */
   var bookFp = {};
   function fingerprint(b) {
-    var s = JSON.stringify([b.name, b.entries, b.opening || 0]), h = 5381;
+    var s = JSON.stringify([b.name, b.entries, b.opening || 0, L.budgetsText(b)]), h = 5381;
     for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return h + ':' + s.length;
   }
@@ -63,7 +63,11 @@
     saveRaw();
     if (window.__scheduleSync) window.__scheduleSync();
   }
-  function canEdit(b) { return !b.sync || b.sync.role !== 'view'; }
+  function canEdit(b) { return !b.sync || b.sync.role === 'owner' || b.sync.role === 'edit'; }
+  function canAdd(b) { return !b.sync || b.sync.role !== 'view'; }
+  /* someone who may only add can still correct an entry until it has been sent to the shared book */
+  function canChange(b, e) { return canEdit(b) || (b.sync.role === 'add' && b.sync.S[e.id] === undefined); }
+  function rightsNote(b) { return t(b.sync && b.sync.role === 'add' ? 'add_only_note' : 'view_only_note'); }
 
   function book() {
     for (var i = 0; i < state.books.length; i++) if (state.books[i].id === state.current) return state.books[i];
@@ -594,7 +598,7 @@
     };
     openModal('formModal');
     var first = body.querySelector('input,select');
-    if (first && opts.focus !== false) setTimeout(function () { first.focus(); }, 60);
+    if (first && opts.focus !== false) setTimeout(function () { if (!body.contains(document.activeElement)) first.focus(); }, 60);
   }
   $('formCancel').addEventListener('click', function () { rollbackForm(); closeModal('formModal'); });
   $('formModal').addEventListener('click', function (ev) { if (ev.target === this) { rollbackForm(); closeModal('formModal'); } });
@@ -659,7 +663,7 @@
 
   function renderEntries() {
     var b = book();
-    $('fab').classList.toggle('vo', !canEdit(b));
+    $('fab').classList.toggle('vo', !canAdd(b));
     var tot = L.totals(b.entries);
     setVal($('balance'), money(L.bookBalance(b)));
     $('openLine').hidden = !b.opening;
@@ -712,9 +716,9 @@
       li.setAttribute('role', 'button');
       li.appendChild(el('span', 'ico ' + e.type, e.type === 'in' ? '\u2193' : '\u2191'));
       var meta = el('div', 'meta');
-      meta.appendChild(el('div', 'title', e.category || (e.type === 'in' ? t('cash_in') : t('cash_out'))));
+      meta.appendChild(el('div', 'title', e.tr ? '⇄ ' + t(e.type === 'out' ? 'tr_to' : 'tr_from', { b: e.party }) : e.category || (e.type === 'in' ? t('cash_in') : t('cash_out'))));
       var bits = [];                     // the date is in the day heading above
-      if (e.party) bits.push(e.party);
+      if (e.party && !e.tr) bits.push(e.party);
       if (e.mode) bits.push(t('mode_' + e.mode));
       if (e.by) bits.push('👤 ' + e.by);
       if (e.note) bits.push(e.note);
@@ -739,7 +743,7 @@
     cl.textContent = '';
     var seen = {};
     b.entries.forEach(function (e) {
-      if (e.category && !seen[e.category]) { seen[e.category] = true; cl.appendChild(option(e.category, '')); }
+      if (e.category && !e.tr && !seen[e.category]) { seen[e.category] = true; cl.appendChild(option(e.category, '')); }
     });
   }
 
@@ -763,17 +767,21 @@
   }
 
   function renderReports() {
-    var entries = book().entries;
+    var entries = book().entries.filter(function (e) { return !e.tr; });      // a transfer is not income or spending
     $('monthLabel').textContent = cal().monthLabel(ui.month, state.settings.lang);
     var m = L.monthTotals(entries, ui.month, cal());
     setVal($('mIn'), money(m.cashIn));
     setVal($('mOut'), money(m.cashOut));
     setVal($('mNet'), money(m.balance));
+    var mv = L.monthTotals(book().entries.filter(function (e) { return e.tr; }), ui.month, cal());
+    $('mTransfers').hidden = !(mv.cashIn || mv.cashOut);
+    $('mTransfers').textContent = '⇄ ' + t('transfers') + ': +' + money(mv.cashIn) + ' · −' + money(mv.cashOut);
+    renderBudgets();
     initExportPanel();
     renderBars($('catOut'), L.categoryTotals(entries, ui.month, 'out', cal()), 'out');
     renderBars($('catIn'), L.categoryTotals(entries, ui.month, 'in', cal()), 'in');
 
-    var dayBox = $('dayList'), run = L.runningBalances(book()), inMonth = entries.filter(function (e) { return cal().monthKey(e.date) === ui.month; });
+    var dayBox = $('dayList'), run = L.runningBalances(book()), inMonth = book().entries.filter(function (e) { return cal().monthKey(e.date) === ui.month; });
     dayBox.textContent = '';
     var endOf = {};
     inMonth.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }).forEach(function (e) { endOf[e.date] = run[e.id]; });
@@ -867,7 +875,7 @@
   function renderCatChips() {
     var box = $('catChips'), type = $('entryForm').elements.type.value, cnt = {};
     box.textContent = '';
-    state.books.forEach(function (b) { b.entries.forEach(function (e) { if (e.type === type && e.category) cnt[e.category] = (cnt[e.category] || 0) + 1; }); });
+    state.books.forEach(function (b) { b.entries.forEach(function (e) { if (e.type === type && e.category && !e.tr) cnt[e.category] = (cnt[e.category] || 0) + 1; }); });
     Object.keys(cnt).sort(function (a, c) { return cnt[c] - cnt[a] || (a < c ? -1 : 1); }).slice(0, 6).forEach(function (c) {
       box.appendChild(btn(c, '', function () { $('category').value = c; }));
     });
@@ -881,6 +889,7 @@
     enhanceStaticDates();
     renderBooks();
     renderBookList();
+    renderRepeats();
     applyEntriesScreen();
     renderEntries();
     renderDebts();
@@ -909,13 +918,16 @@
   var entryPhotoSt = newPhotoState([]);
 
   function openEntry(id) {
-    if (!canEdit(book())) { toast(t('view_only_note')); return; }
-    ui.editingId = id || null;
     var e = null;
     if (id) {
-      book().entries.forEach(function (x) { if (x.id === id) e = x; });
+      e = byId(book().entries, id);
       if (!e) return;
     }
+    if (e ? !canChange(book(), e) : !canAdd(book())) { toast(rightsNote(book())); return; }
+    if (e && e.tr) { editTransfer(e, book()); return; }
+    ui.editingId = id || null;
+    $('repeatSel').value = ''; $('repeatSel').hidden = !!e;
+    $('toTransfer').hidden = !!e || state.books.filter(canAdd).length < 2;
     editingEntry = e;
     entryPhotoSt = newPhotoState(e ? e.photos : []);
     photoWidget($('entryPhotos'), entryPhotoSt, null, true);
@@ -944,13 +956,13 @@
     $('entryMore').open = false;
     entryMoreText();
     openModal('entryModal');
-    if (!e) setTimeout(function () { $('amount').focus(); }, 50);
+    if (!e) setTimeout(function () { if (!$('entryForm').contains(document.activeElement) || document.activeElement.type === 'radio') $('amount').focus(); }, 50);   // not when the user is already in another box
   }
 
   /* "More" line of the entry form: shows what is inside while it is folded */
   function entryMoreText() {
     var d = $('date').value, c = Number($('contactSel').value) || 0, ct = c ? byId(state.contacts, c) : null, m = $('modeSel').value;
-    $('entryMoreText').textContent = [d === L.todayStr() ? t('today') : d ? fmtDate(d) : '', m ? t('mode_' + m) : '', ct ? ct.name : '', $('by').value.trim(), entryPhotoSt.ids.length ? '📷' + entryPhotoSt.ids.length : ''].filter(Boolean).join(' · ');
+    $('entryMoreText').textContent = [d === L.todayStr() ? t('today') : d ? fmtDate(d) : '', m ? t('mode_' + m) : '', ct ? ct.name : '', $('by').value.trim(), entryPhotoSt.ids.length ? '📷' + entryPhotoSt.ids.length : '', $('repeatSel').value ? '🔁' : ''].filter(Boolean).join(' · ');
   }
   $('entryMore').addEventListener('toggle', entryMoreText);
   $('entryMore').addEventListener('change', entryMoreText);
@@ -992,10 +1004,14 @@
       entries.push(draft);
     }
     debtFromEntry(draft);
+    if (!ui.editingId && $('repeatSel').value) {
+      state.repeats.push(stampDebt(L.sanitizeRepeat({ id: L.newId(), bk: bookRef(b), type: type, amount: draft.amount, category: draft.category, note: draft.note, mode: draft.mode, every: $('repeatSel').value, cal: state.settings.calendar, start: draft.date, n: 1 })));
+    }
     commitPhotos(entryPhotoSt);
     save();
     closeModal('entryModal');
     renderAll();
+    budgetWarning(b, draft, prev);
   });
 
   $('deleteEntry').addEventListener('click', function () {
@@ -1012,6 +1028,153 @@
     undoToast();
   });
 
+  /* ---------- transfers between two books: one entry in each, tied by their ids ---------- */
+  function editTransfer(e, b) {
+    var other = e ? entryAnywhere(e.tr) : null, fields = [], opts = state.books.filter(canAdd).map(function (x) { return { value: x.id, label: x.name }; });
+    if (e && other && !canChange(other.b, other.e)) { toast(rightsNote(other.b)); return; }
+    if (!e) {
+      if (opts.length < 2) { toast(t('tr_two')); return; }
+      var here = canAdd(b) ? b.id : opts[0].value;
+      fields.push({ key: 'a', label: t('tr_out_of'), type: 'select', options: opts, value: here });
+      fields.push({ key: 'b', label: t('tr_into'), type: 'select', options: opts, value: opts.filter(function (o) { return o.value !== here; })[0].value });
+    } else fields.push({ type: 'note', text: e.type === 'out' ? b.name + ' → ' + e.party : e.party + ' → ' + b.name });
+    if (e && !other) fields.push({ type: 'note', text: t('tr_half') });
+    fields.push({ key: 'amount', label: t('amount'), type: 'number', value: e ? e.amount : '', required: true, min: 0.01 });
+    fields.push({ key: 'date', label: t('date'), type: 'date', value: e ? e.date : L.todayStr(), required: true });
+    fields.push({ key: 'note', label: t('remark'), type: 'text', value: e ? e.note : '', max: 80 });
+    openForm({ title: '⇄ ' + t('transfer'), fields: fields,
+      onSubmit: function (v) {
+        var amt = L.round2(v.amount);
+        if (!(amt > 0) || !L.isDate(v.date)) return t('required');
+        if (e) {
+          [e].concat(other ? [other.e] : []).forEach(function (x) { x.amount = amt; x.date = v.date; x.note = v.note; });
+        } else {
+          if (v.a === v.b) return t('tr_same');
+          var A = bookById(v.a), B = bookById(v.b), i1 = L.newId(), i2 = L.newId();
+          A.entries.push(L.sanitizeEntry({ id: i1, tr: i2, type: 'out', amount: amt, date: v.date, category: t('transfer'), party: B.name, note: v.note, by: myName() }));
+          B.entries.push(L.sanitizeEntry({ id: i2, tr: i1, type: 'in', amount: amt, date: v.date, category: t('transfer'), party: A.name, note: v.note, by: myName() }));
+        }
+        save(); renderAll();
+        return null;
+      },
+      onDelete: e ? function () {
+        if (!window.confirm(t('tr_del'))) return false;
+        var sides = [{ b: b, e: e }].concat(other ? [other] : []);
+        sides.forEach(function (s) {
+          trashPut('entry', '⇄ ' + s.b.name + ' ' + money(s.e.amount), s.e, { bookId: s.b.id }, [], true);
+          s.b.entries = s.b.entries.filter(function (x) { return x.id !== s.e.id; });
+        });
+        var recs = state.trash.slice(0, sides.length);
+        save(); renderAll();
+        toast(t('deleted_toast', { n: t('transfer') }), { label: t('undo'), run: function () { recs.forEach(trashRestore); save(); renderAll(); toast(t('restored_item')); } });
+      } : null });
+  }
+  $('toTransfer').addEventListener('click', function () { $('cancelEntry').click(); editTransfer(null, book()); });
+
+  /* ---------- repeating entries: the app asks on the day, nothing is added by itself ---------- */
+  function bookRef(b) { return b.sync ? b.sync.id : b.id; }
+  function bookByRef(r) { return state.books.filter(function (b) { return b.id === r || (b.sync && b.sync.id === r); })[0] || null; }
+  function repeatNext(r) { return L.repeatDate(r, r.n, CAL.get(r.cal)); }
+  function repeatName(r) { return r.category || r.note || t(r.type === 'in' ? 'cash_in' : 'cash_out'); }
+  function liveRepeats() { return state.repeats.filter(function (r) { return !r.x && bookByRef(r.bk); }); }
+  function takeRepeat(r, add) {
+    var b = bookByRef(r.bk), date = repeatNext(r), id = r.id + CAL.isoToDays(date);     // the same id on every phone: adding it on two phones gives one entry
+    if (add && !byId(b.entries, id)) b.entries.push(L.sanitizeEntry({ id: id, type: r.type, amount: r.amount, date: date, category: r.category, note: r.note, mode: r.mode, by: myName() }));
+    r.n++; stampDebt(r);
+    save(); renderAll();
+    toast(t(add ? 'rp_added' : 'rp_skipped', { n: repeatName(r) }));
+    if (add) budgetWarning(b, byId(b.entries, id), null);
+  }
+  function renderRepeats() {
+    var box = $('repeatBox'), today = L.todayStr();
+    box.textContent = '';
+    var due = liveRepeats().filter(function (r) { return repeatNext(r) <= today && canAdd(bookByRef(r.bk)); }).sort(function (a, b) { return repeatNext(a) < repeatNext(b) ? -1 : 1; });
+    box.hidden = !due.length;
+    if (!due.length) return;
+    box.appendChild(el('b', null, '🔁 ' + t('rp_due')));
+    due.slice(0, 6).forEach(function (r) {
+      var row = el('div', 'rprow'), tx = el('div', 'rptx');
+      tx.appendChild(el('b', null, repeatName(r)));
+      tx.appendChild(el('span', 'rpamt ' + (r.type === 'in' ? 'pin' : 'pout'), (r.type === 'in' ? '+' : '−') + money(r.amount)));
+      tx.appendChild(el('small', 'muted', bookByRef(r.bk).name + ' · ' + fmtDate(repeatNext(r))));
+      row.appendChild(tx);
+      row.appendChild(btn(t('rp_add'), 'primary', function () { takeRepeat(r, true); }));
+      row.appendChild(btn(t('rp_skip'), '', function () { takeRepeat(r, false); }));
+      box.appendChild(row);
+    });
+  }
+  function everyOptions() { return [{ value: 'week', label: t('rp_week') }, { value: 'month', label: t('rp_month') }, { value: 'year', label: t('rp_year') }]; }
+  function repeatsOf(b) { return liveRepeats().filter(function (r) { return bookByRef(r.bk) === b; }); }
+  function repeatList(b) {
+    var list = repeatsOf(b);
+    if (!list.length) { toast(t('rp_none')); return; }
+    actionSheet('🔁 ' + t('rp_title') + ' – ' + b.name, list.map(function (r) {
+      return { label: repeatName(r) + ' · ' + money(r.amount) + ' · ' + t('rp_' + r.every) + ' · ' + fmtDate(repeatNext(r)), run: function () { editRepeat(r); } };
+    }));
+  }
+  function editRepeat(r) {
+    openForm({ title: '🔁 ' + repeatName(r), fields: [{ key: 'amount', label: t('amount'), type: 'number', value: r.amount, required: true, min: 0.01 }, { key: 'category', label: t('category'), type: 'text', value: r.category, max: 40 },
+      { key: 'note', label: t('remark'), type: 'text', value: r.note, max: 80 }, { key: 'every', label: t('rp_title'), type: 'select', options: everyOptions(), value: r.every }, { key: 'next', label: t('rp_next'), type: 'date', value: repeatNext(r), required: true }],
+      onSubmit: function (v) {
+        if (!L.isDate(v.next) || !(L.round2(v.amount) > 0)) return t('required');
+        if (v.every !== r.every || v.next !== repeatNext(r)) { r.start = v.next; r.n = 0; r.cal = state.settings.calendar; }
+        r.every = v.every; r.amount = L.round2(v.amount); r.category = v.category.slice(0, 40); r.note = v.note;
+        stampDebt(r); save(); renderAll();
+        return null;
+      },
+      onDelete: function () {
+        if (!window.confirm(t('rp_stop'))) return false;
+        state.repeats = state.repeats.map(function (x) { return x.id === r.id ? stampDebt({ id: r.id, u: r.u, x: 1 }) : x; });
+        save(); renderAll();
+      } });
+  }
+
+  /* ---------- monthly budgets ---------- */
+  function budgetName(n) { return n === '*' ? t('bg_all') : n; }
+  function renderBudgets() {
+    var b = book(), box = $('budgetList'), list = L.budgetStatus(b, ui.month, cal());
+    box.textContent = '';
+    if (!list.length) box.appendChild(el('p', 'muted small', t('bg_none')));
+    list.forEach(function (x) {
+      var row = el('div', 'bgrow' + (x.pct >= 100 ? ' over' : x.pct >= 80 ? ' near' : '')), head = el('div', 'bghead'), bar = el('div', 'bgbar'), i = el('i');
+      head.appendChild(el('b', null, budgetName(x.name))); head.appendChild(el('span', null, plain(x.spent) + ' / ' + plain(x.limit)));
+      i.style.width = Math.min(100, x.pct) + '%'; bar.appendChild(i);
+      row.appendChild(head); row.appendChild(bar);
+      row.appendChild(el('small', 'muted', x.pct + '% · ' + (x.left >= 0 ? t('bg_left', { a: money(x.left) }) : t('bg_over', { a: money(-x.left) }))));
+      box.appendChild(row);
+    });
+    $('budgetSet').hidden = !!(b.sync && b.sync.role !== 'owner');
+  }
+  $('budgetSet').addEventListener('click', function () {
+    var b = book(), names = {}, count = {};
+    Object.keys(b.budgets || {}).forEach(function (k) { if (k !== '*') names[k.toLowerCase()] = k; });
+    b.entries.forEach(function (e) { if (e.type === 'out' && !e.tr && e.category) { var k = e.category.toLowerCase(); names[k] = names[k] || e.category; count[k] = (count[k] || 0) + 1; } });
+    var keys = Object.keys(names).sort(function (x, y) { return ((b.budgets || {})[names[y]] ? 1 : 0) - ((b.budgets || {})[names[x]] ? 1 : 0) || (count[y] || 0) - (count[x] || 0); }).slice(0, 25);
+    var fields = [{ type: 'note', text: t('bg_note') }, { key: 'all', label: t('bg_all'), type: 'number', value: (b.budgets || {})['*'] || '', min: 0, noCalc: true }];
+    keys.forEach(function (k, i) { fields.push({ key: 'c' + i, label: names[k], type: 'number', value: (b.budgets || {})[names[k]] || '', min: 0, noCalc: true }); });
+    fields.push({ key: 'nn', label: t('bg_new'), type: 'text', value: '', max: 40 }, { key: 'na', label: t('bg_new_amt'), type: 'number', value: '', min: 0, noCalc: true });
+    openForm({ title: t('budget') + ' – ' + b.name, focus: false, fields: fields, onSubmit: function (v) {
+      var o = { '*': v.all };
+      keys.forEach(function (k, i) { o[names[k]] = v['c' + i]; });
+      if (v.nn && v.na > 0) o[names[v.nn.toLowerCase()] || v.nn] = v.na;
+      b.budgets = L.sanitizeBudgets(o);
+      save(); renderAll();
+      return null;
+    } });
+  });
+  /* after saving: say so when this entry brought a budget to 80 % or over its limit */
+  function budgetWarning(b, e, prev) {
+    if (!e || e.type !== 'out' || e.tr) return;
+    var m = cal().monthKey(e.date), hit = null;
+    if (m !== cal().monthKey(L.todayStr())) return;
+    L.budgetStatus(b, m, cal()).forEach(function (x) {
+      if (x.name !== '*' && x.name.toLowerCase() !== e.category.toLowerCase()) return;
+      var before = x.spent - e.amount + (prev && prev.type === 'out' && cal().monthKey(prev.date) === m && (x.name === '*' || prev.category.toLowerCase() === x.name.toLowerCase()) ? prev.amount : 0);
+      if (x.spent > x.limit || (x.pct >= 80 && before / x.limit < 0.8)) { if (!hit || x.pct > hit.pct) hit = x; }
+    });
+    if (hit) toast('⚠️ ' + t('budget') + ' – ' + budgetName(hit.name) + ': ' + (hit.left < 0 ? t('bg_over', { a: money(-hit.left) }) : t('bg_left', { a: money(hit.left) })));
+  }
+
   /* ---------- debts: a running account per person (kept apart from the cash books) ---------- */
   function people() { return L.debtPeople(state.debts, L.todayStr()); }
   function personOf(key) { return people().filter(function (p) { return p.key === key; })[0] || null; }
@@ -1026,6 +1189,9 @@
     var have = {}, now = Date.now();
     next.debts.forEach(function (d) { have[d.id] = 1; d.u = now; });
     state.debts.forEach(function (d) { if (!have[d.id]) next.debts.push({ id: d.id, u: now, x: 1 }); });
+    have = {};
+    next.repeats.forEach(function (d) { have[d.id] = 1; d.u = now; });
+    state.repeats.forEach(function (d) { if (!have[d.id]) next.repeats.push({ id: d.id, u: now, x: 1 }); });
   }
   /* a cash entry that belongs to a debt record was edited in its book */
   function debtFromEntry(e) {
@@ -1042,7 +1208,7 @@
   function editDebt(rec, pre) {
     pre = pre || {};
     var p = pre.person || null, link = rec ? entryAnywhere(rec.entryId) : null, fields = [];
-    var names = {}, writable = state.books.filter(canEdit);
+    var names = {}, writable = state.books.filter(canAdd);
     people().forEach(function (x) { names[x.name] = x.phone; });
     state.contacts.forEach(function (c) { if (!(c.name in names)) names[c.name] = c.phone; });
     if (!rec && !pre.type) fields.push({ key: 'type', label: t('d_what'), type: 'select', options: [{ value: 'gave', label: t('d_gave_long') }, { value: 'got', label: t('d_got_long') }], value: 'gave' });
@@ -1060,7 +1226,7 @@
       // a payment that lowers the balance normally is money; goods on credit are not
       var pays = p && pre.type && ((pre.type === 'got' && p.net > 0) || (pre.type === 'gave' && p.net < 0));
       fields.push({ key: 'book', label: t('d_cash'), type: 'select', options: [{ value: '', label: t('d_no_cash') }].concat(writable.map(function (b) { return { value: b.id, label: t('d_in_book', { b: b.name }) }; })),
-        value: pays && canEdit(book()) ? book().id : '' });
+        value: pays && canAdd(book()) ? book().id : '' });
     }
     var ty = rec ? rec.type : pre.type;
     openForm({ title: (ty ? t(ty === 'got' ? 'd_got' : 'd_gave') : t('d_new')) + (p ? ' – ' + p.name : ''), fields: fields,
@@ -1073,7 +1239,7 @@
         var d = L.sanitizeDebt({ id: rec ? rec.id : L.newId(), u: rec ? rec.u : 1, person: name, phone: phone, type: type, amount: amt, date: v.date, due: v.due, note: v.note, entryId: rec ? rec.entryId : 0 });
         if (!d) return t('required');
         if (link) {
-          if (!canEdit(link.b)) return t('view_only_note');
+          if (!canChange(link.b, link.e)) return rightsNote(link.b);
           link.e.amount = d.amount; link.e.date = d.date;
         } else {
           d.entryId = 0;
@@ -1094,7 +1260,7 @@
   /* returns false when the user changed their mind */
   function deleteDebts(list, question) {
     if (!window.confirm(question)) return false;
-    var links = list.map(function (d) { return entryAnywhere(d.entryId); }).filter(function (x) { return x && canEdit(x.b); });
+    var links = list.map(function (d) { return entryAnywhere(d.entryId); }).filter(function (x) { return x && canChange(x.b, x.e); });
     var withCash = links.length > 0 && window.confirm(t('d_del_cash', { n: links.length })), old = list.map(clone);
     if (withCash) links.forEach(function (x) { x.b.entries = x.b.entries.filter(function (e) { return e.id !== x.e.id; }); });
     var ids = {};
@@ -1210,7 +1376,7 @@
       var names = {}, rows = [], i = 0, o = 0;
       state.contacts.forEach(function (c) { names[c.id] = L.personKey(c.name); });
       L.rangeEntries(state, '', '', null).forEach(function (e) {
-        if (used[e.id] || (names[e.contactId] || L.personKey(e.party)) !== p.key) return;
+        if (e.tr || used[e.id] || (names[e.contactId] || L.personKey(e.party)) !== p.key) return;
         if (e.type === 'in') i += e.amount; else o += e.amount;
         rows.push({ cells: [fmtDate(e.date), { a: e.category || t(e.type === 'in' ? 'cash_in' : 'cash_out'), b: [e.book, e.note].filter(Boolean).join(' · ') }, e.type === 'in' ? money(e.amount) : '', e.type === 'out' ? money(e.amount) : ''] });
       });
@@ -1258,6 +1424,10 @@
             if (at > now) ev.push({ at: at, title: t(x[1], { n: p.name }), text: owesText(p) + ': ' + money(by[due]) });
           });
         });
+      });
+      if (debtNotifOn()) liveRepeats().forEach(function (r) {
+        var k = repeatNext(r).split('-'), at = new Date(Number(k[0]), Number(k[1]) - 1, Number(k[2]), 9, 0, 0).getTime();
+        if (at > now) ev.push({ at: at, title: '🔁 ' + repeatName(r) + ': ' + money(r.amount), text: t('rp_due') + ' · ' + bookByRef(r.bk).name });
       });
       ev.sort(function (a, b) { return a.at - b.at; });
       ev = ev.slice(0, 60); ev.forEach(function (e, i) { e.id = i + 1; });
@@ -1724,7 +1894,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.3.1', APP_BUILD = 60;
+  var APP_VERSION = '3.4.0', APP_BUILD = 61;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -1783,7 +1953,7 @@
   });
 
   $('clearBtn').addEventListener('click', function () {
-    if (!canEdit(book())) { toast(t('view_only_note')); return; }
+    if (!canEdit(book())) { toast(rightsNote(book())); return; }
     if (!window.confirm(t('confirm_clear'))) return;
     if (book().entries.length) trashPut('book', book().name + ' (' + t('cleared') + ')', book(), {}, entryPhotoIds(book().entries));
     book().entries = [];
@@ -2077,7 +2247,7 @@
           var res = L.entriesFromCsv(text);
           if (!res.entries.length) throw new Error('no rows');
           if (!window.confirm(t('import_confirm', { n: res.entries.length }))) return;
-          if (!canEdit(book())) { toast(t('view_only_note')); return; }
+          if (!canAdd(book())) { toast(rightsNote(book())); return; }
           var entries = book().entries;
           res.entries.forEach(function (e) { e.id = L.newId(); entries.push(e); });
           save();
@@ -2122,7 +2292,7 @@
     function ready() { return cloud.signedIn(); }
     function linkedBooks() { return state.books.filter(function (b) { return !!b.sync; }); }
     function stamp(ms) { return ms ? new Date(ms).toLocaleString() : t('never'); }
-    function roleName(r) { return t(r === 'owner' ? 'role_owner' : r === 'edit' ? 'role_edit' : 'view' === r ? 'role_view' : 'role_view'); }
+    function roleName(r) { return t(r === 'owner' ? 'role_owner' : r === 'edit' ? 'role_edit' : r === 'add' ? 'role_add' : 'role_view'); }
     function roleOf(data) {
       var me = cloud.cfg().uid;
       if (!data || !data.meta) return null;
@@ -2155,6 +2325,7 @@
       if (!b.sync) return b.nolink ? '📱 ' : '';
       if (b.sync.role === 'view') return '👁 ';
       if (b.sync.role === 'edit') return '👥 ';
+      if (b.sync.role === 'add') return '➕ ';
       return others(b.sync.id) ? '👥 ' : '☁️ ';
     };
 
@@ -2230,6 +2401,9 @@
         var openOnline = L.money2(data.meta.opening), openHere = b.opening || 0, openTake = null;
         if (role === 'owner' && openHere !== (sy.op || 0)) { if (openOnline !== openHere) chain = chain.then(function () { return cloud.setBookOpening(sy.id, openHere); }); }
         else if (openOnline !== openHere) openTake = openOnline;
+        var bgOnline = String(data.meta.budgets || ''), bgHere = L.budgetsText(b), bgTake = null;
+        if (role === 'owner' && bgHere !== (sy.bg || '')) { if (bgOnline !== bgHere) chain = chain.then(function () { return cloud.setBookBudgets(sy.id, bgHere); }); }
+        else if (bgOnline !== bgHere) bgTake = L.budgetsFrom(bgOnline);
         if (!sy.ix || renamed) chain = chain.then(function () { return cloud.indexPut(sy.id, renamed ? b.name : (adopt || b.name), role); });
         return chain.then(function () {
           if (rev !== startRev) { again = true; return { changed: false }; }   // edited meanwhile: merge again next round
@@ -2237,6 +2411,8 @@
           b.entries = r.entries; sy.S = r.S; sy.U = r.U; sy.role = role; sy.last = Date.now(); sy.ix = true;
           if (adopt) { b.name = adopt; changed = true; }
           if (openTake !== null) { b.opening = openTake; changed = true; }
+          if (bgTake) { b.budgets = bgTake; changed = true; }
+          sy.bg = L.budgetsText(b);
           sy.op = b.opening || 0;
           sy.nm = b.name;
           return { changed: changed };
@@ -2249,17 +2425,22 @@
     var DEBT_UID = 'cashbook.debtuid';     // the account these debts belong to: another account on this phone never gets them by itself
     function debtOwner() { try { return localStorage.getItem(DEBT_UID) || ''; } catch (e) { return ''; } }
     function setDebtOwner(v) { try { localStorage.setItem(DEBT_UID, v); } catch (e) { /* ignore */ } }
-    window.__debtsForeign = function () { return ready() && !!debtOwner() && debtOwner() !== cloud.cfg().uid && state.debts.some(function (d) { return !d.x; }); };
+    window.__debtsForeign = function () { return ready() && !!debtOwner() && debtOwner() !== cloud.cfg().uid && state.debts.concat(state.repeats).some(function (d) { return !d.x; }); };
     window.__debtsClaim = function () { setDebtOwner(cloud.cfg().uid); syncAll(true); };
     function syncDebts() {
       if (window.__debtsForeign()) return Promise.resolve(false);
-      return cloud.debtsGet().then(function (online) {
-        if (debtOwner() !== cloud.cfg().uid) { if (debtOwner()) state.debts = []; setDebtOwner(cloud.cfg().uid); }   // only deletions of the other account were left
-        var m = L.mergeDebts(state.debts, online);
-        state.debts = m.list;                                     // no waiting between reading and storing: nothing typed meanwhile is lost
-        if (m.changed) saveRaw();
-        return cloud.debtsPush(m.push).then(function () { return m.changed; });
-      });
+      state.repeats.forEach(function (r) { var b = r.x ? null : bookById(r.bk); if (b && b.sync) { r.bk = b.sync.id; stampDebt(r); } });   // the book got an online id meanwhile
+      if (debtOwner() !== cloud.cfg().uid) { if (debtOwner()) { state.debts = []; state.repeats = []; } setDebtOwner(cloud.cfg().uid); }   // only deletions of the other account were left
+      var any = false;
+      function one(kind, clean) {
+        return cloud.ownGet(kind).then(function (online) {
+          var m = L.mergeDebts(state[kind], online, clean);
+          state[kind] = m.list;                                   // no waiting between reading and storing: nothing typed meanwhile is lost
+          if (m.changed) { any = true; saveRaw(); }
+          return cloud.ownPush(kind, m.push);
+        });
+      }
+      return one('debts', L.sanitizeDebt).then(function () { return one('repeats', L.sanitizeRepeat); }).then(function () { return any; });
     }
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
@@ -2314,6 +2495,7 @@
     function backupText() {
       var copy = JSON.parse(JSON.stringify(state));
       delete copy.settings.pinHash; delete copy.settings.pinSalt;
+      copy.repeats.forEach(function (r) { copy.books.forEach(function (b) { if (b.sync && b.sync.id === r.bk) r.bk = b.id; }); });   // the copy has no online ids
       copy.books.forEach(function (b) { delete b.sync; delete b.nolink; });
       return JSON.stringify(copy);
     }
@@ -2480,12 +2662,12 @@
         } else {
           var sy = b.sync, inf = info[sy.id];
           P.appendChild(el('p', 'muted small', t('sharing_on', { r: roleName(sy.role) }) + ' · ' + t('last_sync', { t: stamp(sy.last) })));
-          if (sy.role === 'view') P.appendChild(el('p', 'muted small', t('view_only_note')));
+          if (sy.role === 'view' || sy.role === 'add') P.appendChild(el('p', 'muted small', rightsNote(b)));
           if (sy.role === 'owner') {
             P.appendChild(el('h2', null, t('share_with')));
             var ir = el('label', 'field'); ir.appendChild(el('span', null, t('invite_as')));
             var rs = document.createElement('select');
-            rs.appendChild(option('view', t('role_view'))); rs.appendChild(option('edit', t('role_edit')));
+            rs.appendChild(option('view', t('role_view'))); rs.appendChild(option('add', t('role_add'))); rs.appendChild(option('edit', t('role_edit')));
             rs.value = inviteRole; rs.addEventListener('change', function () { inviteRole = this.value; });
             ir.appendChild(rs); P.appendChild(ir);
             P.appendChild(btn(t('make_invite'), 'block', makeInvite));
@@ -2510,7 +2692,7 @@
                 r2.appendChild(el('span', 'mname', m.name ? m.name + ' (' + (m.email || '') + ')' : (m.email || uid)));
                 var acts = el('div', 'acts');
                 var sel = document.createElement('select');
-                sel.appendChild(option('view', t('role_view'))); sel.appendChild(option('edit', t('role_edit'))); sel.value = m.role;
+                sel.appendChild(option('view', t('role_view'))); sel.appendChild(option('add', t('role_add'))); sel.appendChild(option('edit', t('role_edit'))); sel.value = m.role;
                 sel.addEventListener('change', function () { cloud.setRole(sy.id, uid, this.value).then(function () { m.role = sel.value; }, fail); });
                 acts.appendChild(sel);
                 acts.appendChild(btn(t('remove'), 'danger', function () {
@@ -2664,6 +2846,8 @@
         openForm({ title: t('opening_balance') + ' – ' + b.name, fields: [{ type: 'note', text: t('opening_note') }, { key: 'o', label: t('opening_balance'), type: 'number', value: b.opening || '' }],
           onSubmit: function (v) { b.opening = L.money2(v.o); save(); renderAll(); return null; } });
       } },
+      { label: '⇄ ' + t('tr_menu'), run: function () { editTransfer(null, b); } },
+      { label: '🔁 ' + t('rp_title') + ' (' + repeatsOf(b).length + ')', run: function () { repeatList(b); } },
       { label: t('m_export'), run: function () {
         saveFile('callaabook-' + safeName(b.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.buildCsv(b.entries));
       } },

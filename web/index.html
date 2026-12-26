@@ -35,6 +35,7 @@
     <section id="view-entries" class="view">
       <div id="booksHome">
         <div id="backupBanner" class="bkbanner" hidden></div>
+        <div id="repeatBox" class="panel rpbox" hidden></div>
         <div class="bizbar">
           <button type="button" id="bizBar" class="bizcard">
             <span class="bizicon" aria-hidden="true">🏢</span>
@@ -155,6 +156,8 @@
         <div class="card in"><span class="label" data-i18n="cash_in">Cash in</span><span class="value" id="mIn"></span></div>
         <div class="card out"><span class="label" data-i18n="cash_out">Cash out</span><span class="value" id="mOut"></span></div>
       </div>
+      <p id="mTransfers" class="muted small" hidden></p>
+      <div class="panel"><div class="bgtitle"><h2 data-i18n="budget">Monthly budget</h2><button type="button" id="budgetSet" data-i18n="bg_set">Set</button></div><div id="budgetList"></div></div>
       <div class="panel"><h2 data-i18n="by_cat_out">Cash out by category</h2><div id="catOut"></div></div>
       <div class="panel"><h2 data-i18n="by_cat_in">Cash in by category</h2><div id="catIn"></div></div>
       <div class="panel">
@@ -303,7 +306,14 @@
           <input type="text" id="by" list="byList" data-i18n-ph="member" placeholder="Member" maxlength="40">
           <datalist id="byList"></datalist>
         </div>
+        <select id="repeatSel" aria-label="Repeat">
+          <option value="" data-i18n="rp_no">Does not repeat</option>
+          <option value="week" data-i18n="rp_week">Every week</option>
+          <option value="month" data-i18n="rp_month">Every month</option>
+          <option value="year" data-i18n="rp_year">Every year</option>
+        </select>
         <div id="entryPhotos"></div>
+        <button type="button" id="toTransfer" class="block">⇄ <span data-i18n="tr_menu">Transfer to another book</span></button>
       </details>
       <div class="row">
         <button type="button" id="cancelEntry" data-i18n="cancel">Cancel</button>
@@ -342,6 +352,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_15">Transfers between books, repeating entries, monthly budgets, and an “add entries only” role for shared books</li>
           <li data-i18n="about_new_14">Debts: who owes you and whom you owe, with due dates, reminders and statements</li>
           <li data-i18n="about_new_12">New name: CashBook is now CallaaBook. Your data is unchanged</li>
           <li data-i18n="about_new_13">Share a report as PDF, with any filter, and a day-by-day summary</li>

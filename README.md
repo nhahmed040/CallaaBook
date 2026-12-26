@@ -22,6 +22,15 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.4.0 – Add-only role, transfers, repeating entries, budgets
+
+**Publish `firebase-rules.json` again** (the `books` part changed: role `add`). Until then invites for the new role are refused; everything else works.
+
+- **Add entries only** (`add`, invite codes start with A): sees the whole book and adds entries; an entry can be corrected until it is sent, then only the owner or editors change it. The rules allow this role to write an entry only when it does not exist yet. The phone of such a member needs 3.4.0 or newer.
+- **Transfer** between two books: one entry in each, tied by `tr` (the id of the other half). It changes both balances but is not income or spending: Reports and budgets leave it out, and a report of all books leaves out both halves.
+- **Repeating entries** (More → repeats every week, month or year): on the day the app asks *Add* or *Skip*; nothing is added by itself. Months follow the calendar in use. Stored in `users/<uid>/callaabook/repeats`, like debts; the entry gets the same id on every phone, so it cannot be added twice.
+- **Monthly budget** per category and for all spending, per book, with a warning at 80 % and when it is passed. In a shared book the owner sets it (`books/<id>/meta/budgets`).
+
 ## 3.3.1
 
 - Buttons on a person's page fit narrow phones in every language; "Amount" no longer reads "Total" in Afaan Oromoo and Amharic.

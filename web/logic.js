@@ -79,7 +79,8 @@
       photos: photoIds(e.photos),
       mode: MODES.indexOf(e.mode) >= 0 ? e.mode : '',
       by: str(e.by, 40),
-      contactId: validId(e.contactId) ? e.contactId : 0
+      contactId: validId(e.contactId) ? e.contactId : 0,
+      tr: validId(e.tr) ? e.tr : 0             // transfer between two books: id of the entry in the other book
     };
   }
   function uniqueEntries(list) { return mapList(list, sanitizeEntry); }
@@ -166,14 +167,15 @@
     return out;
   }
   /* local list + online copy { id: {u, d: text | x: 1} } -> { list, push, changed }: for every record the newest version wins */
-  function mergeDebts(local, remote) {
+  function mergeDebts(local, remote, clean) {
+    clean = clean || sanitizeDebt;
     var list = [], push = {}, changed = false, seen = {};
     remote = remote && typeof remote === 'object' ? remote : {};
     function wire(d) { if (d.x) return { u: d.u, x: 1 }; var c = {}; Object.keys(d).forEach(function (k) { if (k !== 'u') c[k] = d[k]; }); return { u: d.u, d: JSON.stringify(c) }; }
     function read(id, r) {
       if (!r || typeof r !== 'object') return null;
-      if (r.x === 1) return sanitizeDebt({ id: Number(id), u: r.u, x: 1 });
-      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; return sanitizeDebt(o); } catch (e) { return null; }
+      if (r.x === 1) return clean({ id: Number(id), u: r.u, x: 1 });
+      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; return clean(o); } catch (e) { return null; }
     }
     local.forEach(function (d) {
       seen[d.id] = 1;
@@ -191,6 +193,49 @@
   }
   function addDaysStr(s, n) { var d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
+  /* ---------- monthly budgets of a book: { category: limit }, '*' = all spending ---------- */
+  function sanitizeBudgets(o) {
+    var out = {}, n = 0;
+    if (o && typeof o === 'object') Object.keys(o).sort().forEach(function (k) { var c = str(k, 40), v = money2(o[k]); if (c && v > 0 && n < 60) { out[c] = v; n++; } });
+    return out;
+  }
+  function budgetsText(b) { var o = sanitizeBudgets(b.budgets); return Object.keys(o).length ? JSON.stringify(o) : ''; }
+  function budgetsFrom(text) { try { return sanitizeBudgets(JSON.parse(text)); } catch (e) { return {}; } }
+  /* how much of each limit is used in a month; transfers to another book are not spending */
+  function budgetStatus(b, month, cal) {
+    var key = keyFn(cal), spent = {}, all = 0, lim = b.budgets || {};
+    b.entries.forEach(function (e) {
+      if (e.type !== 'out' || e.tr || key(e.date) !== month) return;
+      var c = e.category.toLowerCase();
+      spent[c] = round2((spent[c] || 0) + e.amount); all = round2(all + e.amount);
+    });
+    return Object.keys(lim).map(function (k) {
+      var s = k === '*' ? all : spent[k.toLowerCase()] || 0;
+      return { name: k, limit: lim[k], spent: s, left: round2(lim[k] - s), pct: Math.round(s / lim[k] * 100) };
+    }).sort(function (x, y) { return (y.name === '*') - (x.name === '*') || y.pct - x.pct; });
+  }
+
+  /* ---------- repeating entries ----------
+     start = date of the first one, n = number of the next one (0 = the first), every = week | month | year.
+     bk = online id of the book when it has one (the same on every phone), otherwise its id on this phone. */
+  function sanitizeRepeat(r) {
+    if (!r || typeof r !== 'object' || !validId(r.id)) return null;
+    var u = typeof r.u === 'number' && isFinite(r.u) && r.u > 0 ? r.u : 1;
+    if (r.x === 1) return { id: r.id, u: u, x: 1 };
+    var amt = round2(Number(r.amount));
+    if (!isFinite(amt) || amt <= 0 || !isDate(r.start) || !str(r.bk, 40)) return null;
+    return { id: r.id, u: u, bk: str(r.bk, 40), type: r.type === 'in' ? 'in' : 'out', amount: amt, category: str(r.category, 40), note: str(r.note, 80), mode: MODES.indexOf(r.mode) >= 0 ? r.mode : '',
+      every: r.every === 'week' || r.every === 'year' ? r.every : 'month', cal: r.cal === 'ethiopian' ? 'ethiopian' : 'gregorian', start: r.start, n: r.n > 0 && r.n < 5000 ? Math.floor(r.n) : 0 };
+  }
+  /* date of number k. Months count in the calendar the entry was made with (12 Ethiopian months; Pagume is skipped);
+     a day that a month does not have becomes its last day. */
+  function repeatDate(r, k, cal) {
+    if (r.every === 'week') return addDaysStr(r.start, 7 * k);
+    var p = cal.parts(r.start), m = Math.min(p.m, 12), day = p.m > 12 ? 30 : p.d, i = m - 1 + (r.every === 'year' ? 12 * k : k), y = p.y + Math.floor(i / 12);
+    m = i % 12 + 1;
+    return cal.fromParts(y, m, Math.min(day, cal.daysInMonth(y, m)));
+  }
+
   /* ---------- whole state ---------- */
   function defaultState() {
     return {
@@ -200,6 +245,7 @@
       books: [{ id: 'main', name: 'Main', businessId: '', opening: 0, entries: [] }],
       contacts: [],
       debts: [],
+      repeats: [],
       businesses: [],
       business: '',
       trash: []
@@ -262,11 +308,12 @@
     }
     return {
       id: x.id,
-      role: x.role === 'owner' || x.role === 'edit' ? x.role : 'view',
+      role: x.role === 'owner' || x.role === 'edit' || x.role === 'add' ? x.role : 'view',
       S: map(x.S, false), U: map(x.U, true),
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
       ix: x.ix === true,
       nm: typeof x.nm === 'string' ? x.nm.slice(0, 40) : '',
+      bg: typeof x.bg === 'string' ? x.bg.slice(0, 6000) : '',
       op: money2(x.op)            // opening balance at the last sync
     };
   }
@@ -311,6 +358,7 @@
           name: str(b.name, 40) || ('Book ' + (books.length + 1)),
           businessId: bSeen[b.businessId] ? b.businessId : '',
           opening: money2(b.opening),            // money already there when the book was started (can be negative)
+          budgets: sanitizeBudgets(b.budgets),
           updated: isDate(b.updated) ? b.updated : '',
           entries: uniqueEntries(b.entries).map(function (e) { if (e.contactId && !cIds[e.contactId]) e.contactId = 0; return e; })
         };
@@ -325,6 +373,7 @@
       }
     }
     s.debts = mapList(raw.debts, sanitizeDebt, 20000);
+    s.repeats = mapList(raw.repeats, sanitizeRepeat, 500);
     s.trash = sanitizeTrash(raw.trash);
     return s;
   }
@@ -510,9 +559,13 @@
     Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; });
     state.contacts.forEach(function (c) { names[c.id] = (c.name + ' ' + c.phone + ' ' + c.email).toLowerCase(); });
     f.contactText = function (e) { return names[e.contactId] || ''; };
+    // a transfer between two books of the same report is neither income nor spending: both halves are left out
+    var halves = {};
+    state.books.forEach(function (b) { if (!bookIds || bookIds.indexOf(b.id) >= 0) b.entries.forEach(function (e) { if (e.tr) halves[e.id] = 1; }); });
     state.books.forEach(function (b) {
       if (bookIds && bookIds.indexOf(b.id) < 0) return;
       filterEntries(b.entries, f).forEach(function (e) {
+        if (e.tr && halves[e.tr]) return;
         var c = {}; Object.keys(e).forEach(function (k) { c[k] = e[k]; });
         c.bookId = b.id; c.book = b.name; out.push(c);
       });
@@ -649,7 +702,7 @@
     totals: totals, bookBalance: bookBalance, runningBalances: runningBalances, broughtForward: broughtForward, money2: money2, filterEntries: filterEntries, monthOf: monthOf,
     monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
     photoIds: photoIds,
-    sanitizeDebt: sanitizeDebt, personKey: personKey, debtPeople: debtPeople, mergeDebts: mergeDebts,
+    sanitizeDebt: sanitizeDebt, personKey: personKey, debtPeople: debtPeople, mergeDebts: mergeDebts, sanitizeBudgets: sanitizeBudgets, budgetsText: budgetsText, budgetsFrom: budgetsFrom, budgetStatus: budgetStatus, sanitizeRepeat: sanitizeRepeat, repeatDate: repeatDate,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

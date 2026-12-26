@@ -672,3 +672,18 @@ body.view-debts .bookbar select, body.view-debts #bookBtn { display: none; }
 .btnlike { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; padding: 10px 6px; }
 .item .ico { flex: none; }
 .dpacts2 > * { min-width: 0; font-size: .84rem; line-height: 1.25; }
+
+/* ---- v3.4: repeating entries, budgets ---- */
+.rpbox { border-left: 4px solid var(--accent); }
+.rprow { display: flex; align-items: center; gap: 8px; padding: 10px 0 0; margin-top: 10px; border-top: 1px solid var(--border); }
+.rptx { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: .92rem; }
+.rprow button { flex: none; padding: 8px 12px; }
+.bgtitle { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bgtitle button { padding: 6px 14px; }
+.bgrow { margin-top: 12px; }
+.bghead { display: flex; justify-content: space-between; gap: 10px; font-size: .92rem; overflow-wrap: anywhere; }
+.bgbar { height: 9px; border-radius: 6px; background: var(--bg); overflow: hidden; margin: 5px 0 3px; }
+.bgbar i { display: block; height: 100%; border-radius: 6px; background: #12805c; }
+.bgrow.near .bgbar i { background: #e08a00; } .bgrow.over .bgbar i { background: #d6402f; }
+.bgrow.over .bghead span, .bgrow.over small { color: var(--out); font-weight: 600; }
+.rpamt { white-space: nowrap; font-weight: 700; }
