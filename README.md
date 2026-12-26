@@ -22,6 +22,18 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.5.0 – Computer version
+
+The same app in a browser: **https://nhahmed040.github.io/CallaaBook/**, published by `.github/workflows/web.yml` on every push that changes `web/` (once: Settings → Pages → Source: GitHub Actions).
+
+- Screens of 900 px and wider show the books and the open book side by side (`body.wide`). Keys: N, I, O, /, Enter, Esc.
+- **Own storage names:** all pages of one github.io account share one browser storage, so on the web every name starts with `callaabook/` (`web/store.js`). In the Android app the names are unchanged.
+- **Signing out** on the web syncs first, warns about anything that is not online (last changes, books kept off sync, photos, contacts) and then removes everything from the computer.
+- **One tab at a time:** a second tab takes over and the first one stops writing.
+- `web/sw.js` keeps the app's files for use without internet; the workflow stamps each version. New files in `web/` must be added to its list.
+- The web version never writes the account's online backup, because contacts, businesses and photos may exist only on the phone. A new, empty phone no longer replaces it at sign-in either.
+- **Forgotten password** link in the sign-in form (app and web). Google sign-in is still only in the Android app.
+
 ## 3.4.0 – Add-only role, transfers, repeating entries, budgets
 
 **Publish `firebase-rules.json` again** (the `books` part changed: role `add`). Until then invites for the new role are refused; everything else works.

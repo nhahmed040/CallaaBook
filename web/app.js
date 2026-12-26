@@ -2,6 +2,8 @@
   'use strict';
 
   var L = window.CBLogic;
+  var Store = window.CBStore, WEB = window.CB_WEB;   // store.js
+  var paused = false;                // web: another tab took over; this one must not write any more
   var STORAGE_KEY = 'cashbook.data.v2'; // same key as 1.1: data is upgraded in place
   var OLD_KEY = 'cashbook.entries.v1';
   var SECTIONS = ['overview', 'boq', 'budget', 'bills', 'client', 'labour', 'diary', 'books'];
@@ -22,9 +24,9 @@
 
   function loadState() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = Store.getItem(STORAGE_KEY);
       if (raw) { var parsedRaw = JSON.parse(raw); legacyProjects = !!(parsedRaw && typeof parsedRaw === 'object' && 'projects' in parsedRaw); return L.sanitizeState(parsedRaw, { keepPin: true }); }
-      var old = localStorage.getItem(OLD_KEY);
+      var old = Store.getItem(OLD_KEY);
       if (old) return L.migrateOld(JSON.parse(old));
     } catch (e) { /* fall through to a fresh state */ }
     return L.sanitizeState(null, { keepPin: true });
@@ -41,7 +43,8 @@
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* ignore */ } }
   var rev = 0;                       // bumps on every local change (sync checks it)
   function saveRaw() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+    if (paused) return;
+    try { Store.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
   }
   /* each book remembers the day it last changed: a cheap fingerprint of its name and entries is compared on every save */
   var bookFp = {};
@@ -351,7 +354,7 @@
   /* photos of trash items that expired while the app was closed */
   function purgeExpiredTrashPhotos() {
     try {
-      var raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      var raw = JSON.parse(Store.getItem(STORAGE_KEY) || 'null');
       if (!raw || !Array.isArray(raw.trash)) return;
       var gone = {};
       raw.trash.forEach(function (r) { if (r && Array.isArray(r.photos) && Date.now() - Number(r.deletedAt) > L.TRASH_DAYS * 86400000) r.photos.forEach(function (id) { gone[id] = 1; }); });
@@ -917,7 +920,7 @@
   var editingEntry = null;
   var entryPhotoSt = newPhotoState([]);
 
-  function openEntry(id) {
+  function openEntry(id, type) {
     var e = null;
     if (id) {
       e = byId(book().entries, id);
@@ -932,7 +935,7 @@
     entryPhotoSt = newPhotoState(e ? e.photos : []);
     photoWidget($('entryPhotos'), entryPhotoSt, null, true);
     $('entryTitle').textContent = e ? t('edit_entry') : t('add_entry');
-    $('entryForm').elements.type.value = e ? e.type : 'in';
+    $('entryForm').elements.type.value = e ? e.type : type || 'in';
     $('amount').value = e ? e.amount : '';
     $('date').value = e ? e.date : L.todayStr();
     $('category').value = e ? e.category : '';
@@ -967,6 +970,19 @@
   $('entryMore').addEventListener('toggle', entryMoreText);
   $('entryMore').addEventListener('change', entryMoreText);
   $('entryForm').addEventListener('invalid', function (ev) { if ($('entryMore').contains(ev.target)) $('entryMore').open = true; }, true);   // a folded field cannot show its message
+  $('deskIn').addEventListener('click', function () { openEntry(null, 'in'); });
+  $('deskOut').addEventListener('click', function () { openEntry(null, 'out'); });
+  /* keyboard: only when nothing is being typed and no window is open; Esc closes the top window (and asks if something was typed) */
+  document.addEventListener('keydown', function (ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || paused) return;
+    var openWin = document.querySelector('.overlay.open');
+    if (ev.key === 'Escape') { if (openWin && !$('lock').classList.contains('open')) { ev.preventDefault(); window.cbBack(); } return; }
+    if (openWin || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return;
+    var k = ev.key.toLowerCase(), add = k === 'n' || k === 'i' || k === 'o';
+    if (!(add || k === '/') || ui.view !== 'entries' || !(ui.bookOpen || wide())) return;
+    ev.preventDefault();
+    if (add) openEntry(null, k === 'o' ? 'out' : 'in'); else $('q').focus();
+  });
   $('fab').addEventListener('click', buzz);
   $('fab').addEventListener('click', function () {
     if (ui.view === 'debts') { editDebt(null, { person: ui.person ? personOf(ui.person) : null }); return; }
@@ -1409,7 +1425,7 @@
 
   /* phone reminders (Android): 9:00 on the due day and the day before */
   var DEBT_NOTIF = 'cashbook.debtnotif.v1', debtNotifTimer = null;
-  function debtNotifOn() { try { return localStorage.getItem(DEBT_NOTIF) === '1'; } catch (e) { return false; } }
+  function debtNotifOn() { try { return Store.getItem(DEBT_NOTIF) === '1'; } catch (e) { return false; } }
   function syncDebtReminders(list) {
     if (!window.AndroidBridge || !window.AndroidBridge.setNotifications) return;
     clearTimeout(debtNotifTimer);
@@ -1445,7 +1461,7 @@
     cb.checked = debtNotifOn();
     note();
     cb.addEventListener('change', function () {
-      try { localStorage.setItem(DEBT_NOTIF, cb.checked ? '1' : '0'); } catch (e) { /* ignore */ }
+      try { Store.setItem(DEBT_NOTIF, cb.checked ? '1' : '0'); } catch (e) { /* ignore */ }
       if (cb.checked) { try { window.AndroidBridge.requestNotificationPermission(); } catch (e) { /* ignore */ } }
       renderDebts(); setTimeout(note, 1500);
     });
@@ -1886,7 +1902,7 @@
     }
     if (ui.view === 'debts' && ui.person) { ui.person = ''; renderDebts(); window.scrollTo(0, 0); return 'handled'; }
     if (ui.view !== 'entries') { showView('entries'); return 'handled'; }
-    if (ui.bookOpen) { ui.bookOpen = false; renderAll(); window.scrollTo(0, 0); return 'handled'; }
+    if (ui.bookOpen && !wide()) { ui.bookOpen = false; renderAll(); window.scrollTo(0, 0); return 'handled'; }
     var now = Date.now();
     if (now - lastBack < 2000) { lastBack = 0; return 'exit'; }
     lastBack = now;
@@ -1894,7 +1910,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.4.0', APP_BUILD = 61;
+  var APP_VERSION = '3.5.0', APP_BUILD = 62;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2076,8 +2092,8 @@
   /* ---------- backup: one file with all data and photos ---------- */
   var BACKUP_KEY = 'cashbook.backup.v1';   // when the last backup file was saved; never part of a backup
   var PREREST_KEY = 'cashbook.prerestore.v1'; // the data that was on the phone before the last restore
-  function backupInfo() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function setBackupInfo(o) { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+  function backupInfo() { try { return JSON.parse(Store.getItem(BACKUP_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function setBackupInfo(o) { try { Store.setItem(BACKUP_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
   function dataCount() {
     var n = 0;
     state.books.forEach(function (b) { n += b.entries.length; });
@@ -2117,6 +2133,7 @@
   function renderBackupState() {
     var info = backupInfo(), box = $('backupState');
     if (box) {
+      box.hidden = WEB && !info.last;
       if (info.last) {
         box.textContent = t('last_backup', { d: fmtDate(new Date(info.last).toISOString().slice(0, 10)), e: info.entries || 0 });
         box.className = 'muted small';
@@ -2128,7 +2145,7 @@
     var ban = $('backupBanner');
     if (ban) {
       var age = info.last ? (Date.now() - info.last) / 86400000 : 99;
-      var show = hasData() && age >= 7 && !(info.snooze && Date.now() < info.snooze);
+      var show = !(WEB && window.__signedIn && window.__signedIn()) && hasData() && age >= 7 && !(info.snooze && Date.now() < info.snooze);
       ban.hidden = !show;
       if (show) {
         ban.textContent = '';
@@ -2140,7 +2157,7 @@
       }
     }
     var pr = $('prerestoreBtn');
-    if (pr) { var has = false; try { has = !!localStorage.getItem(PREREST_KEY); } catch (e) { /* ignore */ } pr.hidden = !has; }
+    if (pr) { var has = false; try { has = !!Store.getItem(PREREST_KEY); } catch (e) { /* ignore */ } pr.hidden = !has; }
     var tb = $('trashBtn');
     if (tb) tb.textContent = t('recently_deleted') + ' (' + (state.trash || []).length + ')';
   }
@@ -2202,7 +2219,7 @@
   /* undo a restore: the previous data was kept on the phone */
   $('prerestoreBtn').addEventListener('click', function () {
     var raw = null;
-    try { raw = JSON.parse(localStorage.getItem(PREREST_KEY) || 'null'); } catch (e) { /* ignore */ }
+    try { raw = JSON.parse(Store.getItem(PREREST_KEY) || 'null'); } catch (e) { /* ignore */ }
     if (!raw || !Array.isArray(raw.books)) { toast(t('restore_fail')); return; }
     if (!window.confirm(t('prerestore_confirm'))) return;
     var next = L.sanitizeState(raw, { keepPin: false });
@@ -2210,7 +2227,7 @@
     next.settings.pinSalt = state.settings.pinSalt;
     restoredDebts(next);
     state = next;
-    try { localStorage.removeItem(PREREST_KEY); } catch (e) { /* ignore */ }
+    try { Store.removeItem(PREREST_KEY); } catch (e) { /* ignore */ }
     save(); renderAll();
     toast(t('restored'));
   });
@@ -2232,7 +2249,7 @@
           if (parsed && parsed.cashbookPhotos) { restorePhotos(parsed); return; }
           if (!parsed || !Array.isArray(parsed.books)) throw new Error('not a backup');
           if (!window.confirm(t('restore_confirm'))) return;
-          try { localStorage.setItem(PREREST_KEY, JSON.stringify(state)); } catch (e2) { /* too big: restore still works */ }
+          try { Store.setItem(PREREST_KEY, JSON.stringify(state)); } catch (e2) { /* too big: restore still works */ }
           var next = L.sanitizeState(parsed, { keepPin: false });
           next.settings.pinHash = state.settings.pinHash;
           next.settings.pinSalt = state.settings.pinSalt;
@@ -2268,15 +2285,15 @@
     var cloud = CS.createCloud({
       fetch: function () { return window.fetch.apply(window, arguments); },
       store: {
-        get: function () { try { return JSON.parse(localStorage.getItem(CLOUD_KEY) || '{}') || {}; } catch (e) { return {}; } },
-        set: function (o) { try { localStorage.setItem(CLOUD_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+        get: function () { try { return JSON.parse(Store.getItem(CLOUD_KEY) || '{}') || {}; } catch (e) { return {}; } },
+        set: function (o) { if (paused) return; try { Store.setItem(CLOUD_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
       },
       now: function () { return Date.now(); },
       defaults: window.CB_CLOUD_DEFAULTS || {}
     });
     var info = {};            // online book id -> { meta, members } from the last sync
     var invite = '';          // last invite text shown
-    var busy = false, again = false, timer = 0, advanced = false;
+    var busy = false, again = false, syncFailed = false, timer = 0, advanced = false;
     var inviteRole = 'view', status = '', authMode = 'signin', profileOpen = false;
     var draft = { name: '', phone: '', company: '', role: '' };
 
@@ -2303,7 +2320,7 @@
     window.__appUsers = function () {
       var me = '', out = {}, cache = [];
       try { me = cloud.cfg().uid || ''; } catch (e) {}
-      try { cache = JSON.parse(localStorage.getItem('cashbook.users.v1') || '[]'); } catch (e) {}
+      try { cache = JSON.parse(Store.getItem('cashbook.users.v1') || '[]'); } catch (e) {}
       cache.forEach(function (u) { if (u && u.uid && u.uid !== me) out[u.uid] = u; });
       function add(uid, name, email) { if (uid && uid !== me && (name || email)) out[uid] = { uid: uid, name: String(name || '').slice(0, 60), email: String(email || '').slice(0, 80) }; }
       [info].forEach(function (src) {
@@ -2314,7 +2331,7 @@
         });
       });
       var list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return (a.name || a.email).localeCompare(b.name || b.email); });
-      try { localStorage.setItem('cashbook.users.v1', JSON.stringify(list.slice(0, 200))); } catch (e) {}
+      try { Store.setItem('cashbook.users.v1', JSON.stringify(list.slice(0, 200))); } catch (e) {}
       return list;
     };
 
@@ -2423,8 +2440,8 @@
        projects/, pinvites/ and users/<uid>/projects. This app must never read, change or delete anything there. */
     /* ----- debts ----- */
     var DEBT_UID = 'cashbook.debtuid';     // the account these debts belong to: another account on this phone never gets them by itself
-    function debtOwner() { try { return localStorage.getItem(DEBT_UID) || ''; } catch (e) { return ''; } }
-    function setDebtOwner(v) { try { localStorage.setItem(DEBT_UID, v); } catch (e) { /* ignore */ } }
+    function debtOwner() { try { return Store.getItem(DEBT_UID) || ''; } catch (e) { return ''; } }
+    function setDebtOwner(v) { try { Store.setItem(DEBT_UID, v); } catch (e) { /* ignore */ } }
     window.__debtsForeign = function () { return ready() && !!debtOwner() && debtOwner() !== cloud.cfg().uid && state.debts.concat(state.repeats).some(function (d) { return !d.x; }); };
     window.__debtsClaim = function () { setDebtOwner(cloud.cfg().uid); syncAll(true); };
     function syncDebts() {
@@ -2444,6 +2461,7 @@
     }
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
+      if (paused) return Promise.resolve();
       if (busy) { again = true; return Promise.resolve(); }
       busy = true; again = false; dot('busy');
       var changed = false;
@@ -2465,12 +2483,12 @@
         return chain;
       }).then(syncDebts).then(function (ch) {
         if (ch) changed = true;
-        busy = false; status = t('synced'); dot('ok');
+        busy = false; syncFailed = false; status = t('synced'); dot('ok');
         saveRaw();
         if (changed) renderAll(); else renderCloud();
         if (manual) toast(t('synced'));
         if (again) { again = false; schedule(300); }
-      }, function (e) { busy = false; if (manual) fail(e); else { status = errText(e); renderCloud(); } dot('err'); });
+      }, function (e) { busy = false; syncFailed = true; if (manual) fail(e); else { status = errText(e); renderCloud(); } dot('err'); });
     }
     function schedule(ms) {
       if (!ready()) return;
@@ -2478,6 +2496,7 @@
       timer = setTimeout(function () { syncAll(false); }, ms == null ? 2500 : ms);
     }
     window.__scheduleSync = function () { schedule(); };
+    window.__signedIn = ready;
     window.__syncNow = function () { return syncAll(true); };
 
     /* deleting a synced book also removes (owner) or leaves (member) the online copy, otherwise it would come back */
@@ -2500,6 +2519,7 @@
       return JSON.stringify(copy);
     }
     function backupNow(quiet) {
+      if (WEB) return Promise.resolve();                     // the online backup is the phone's
       return cloud.backupPut(backupText()).then(function () {
         cloud.patchCfg({ lastBackup: Date.now() });
         if (!quiet) toast(t('cloud_backup_done'));
@@ -2552,7 +2572,9 @@
     /* ----- panel ----- */
     function field(label, type, value, id, ph) {
       var l = el('label', 'field'); l.appendChild(el('span', null, label));
-      var i = document.createElement('input'); i.type = type; i.id = id; i.value = value || ''; i.autocomplete = 'off';
+      var i = document.createElement('input'); i.type = type; i.id = id; i.value = value || '';
+      i.autocomplete = id === 'cMail' ? 'username' : id === 'cPass' ? (authMode === 'signup' ? 'new-password' : 'current-password') : id === 'cPass2' ? 'new-password' : 'off';
+      if (/^c(Mail|Pass2?)$/.test(id)) i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); submitAuth(); } });
       i.setAttribute('autocapitalize', type === 'text' && /Name|Co|Job/.test(id) ? 'words' : 'off'); i.spellcheck = false;
       if (ph) i.placeholder = ph;
       l.appendChild(i); return l;
@@ -2565,6 +2587,48 @@
       P.appendChild(field(t('job_role'), 'text', p.role, 'pRole'));
     }
     function readProfile() { return { name: val('pName'), phone: val('pPhone'), company: val('pCompany'), role: val('pRole') }; }
+
+    /* First steps after signing in. The one online backup of the account is not replaced by a phone that has nothing in it yet,
+       nor by a computer: contacts, businesses and photos may be only on the phone. */
+    function signedInNow() {
+      var a = document.activeElement; if (a && a.blur) a.blur();
+      var fresh = isEmpty();
+      status = '';
+      if (WEB) showView('entries');
+      renderAll(); syncAll(false);
+      if (fresh) cloud.patchCfg({ lastBackup: Date.now() }); else backupNow(true);
+    }
+    function isEmpty() { return !state.contacts.length && !state.businesses.length && state.books.every(function (b) { return !b.entries.length; }); }
+    function forgot() {
+      var mail = val('cMail');
+      if (!mail) { toast(t('forgot_need')); $('cMail').focus(); return; }
+      if (!window.confirm(t('forgot_ask', { m: mail }))) return;
+      cloud.resetPassword(mail).then(function () { window.alert(t('forgot_sent')); }, fail);
+    }
+    /* web: signing out also removes the books from this computer, after everything is online */
+    function signOutWeb() {
+      if (!window.confirm(t('cf_signout_web'))) return;
+      var tries = 0;
+      function finish() {
+        if (busy) { setTimeout(finish, 200); return; }
+        var r0 = rev;
+        syncAll(false).then(function () {
+          if (rev !== r0 && tries++ < 3) { finish(); return; }      // changed meanwhile: once more
+          var left = [], n = allPhotoIds().length;
+          if (syncFailed) left.push(t('w_left_sync'));
+          state.books.forEach(function (b) { if (!b.sync && (b.entries.length || b.opening)) left.push('“' + b.name + '” (' + b.entries.length + ')'); });
+          if (n) left.push(t('w_left_photos', { n: n }));
+          if (state.contacts.length || state.businesses.length) left.push(t('w_left_biz'));
+          if (left.length && !window.confirm(t('w_left') + '\n\n• ' + left.join('\n• ') + '\n\n' + t('w_left_ask'))) return;
+          var st = state.settings, keep = L.sanitizeState({ settings: { lang: st.lang, currency: st.currency, calendar: st.calendar, theme: st.theme } }, {});
+          cloud.signOut(); paused = true;
+          Store.wipe();
+          try { Store.setItem(STORAGE_KEY, JSON.stringify(keep)); Store.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
+          window.CBPhotos.wipe().then(function () { location.reload(); });
+        });
+      }
+      finish();
+    }
 
     function submitAuth() {
       var c = cloud.cfg();
@@ -2583,7 +2647,7 @@
       var p = authMode === 'signup'
         ? cloud.signUp(mail, pw).then(function () { return cloud.profilePut(prof); })
         : cloud.signIn(mail, pw).then(function () { return cloud.profileGet().catch(function () { return null; }); });
-      p.then(function () { status = ''; renderAll(); syncAll(false); backupNow(true); }, fail);
+      p.then(signedInNow, fail);
     }
 
     function renderCloud() {
@@ -2593,7 +2657,7 @@
       var c = cloud.cfg(), b = book();
       P.textContent = '';
       P.appendChild(el('h2', null, '☁️ ' + t('cloud_title')));
-      P.appendChild(el('p', 'muted small', t('cloud_intro')));
+      P.appendChild(el('p', 'muted small', t(WEB && !ready() ? 'w_welcome' : 'cloud_intro')));
 
       if (!ready()) {
         var D = window.CB_CLOUD_DEFAULTS || {};
@@ -2621,6 +2685,7 @@
           profileFields(P, draft);
         }
         P.appendChild(btn(authMode === 'signup' ? t('sign_up') : t('sign_in'), 'primary block', submitAuth));
+        if (authMode === 'signin') P.appendChild(btn(t('forgot_pw'), 'block linkbtn', forgot));
         var builtIn = !!(D.dbUrl && D.apiKey);   // the connection is part of the app: nothing to type or change
         if (!builtIn) P.appendChild(btn(t('advanced'), 'block', function () { advanced = !advanced; renderCloud(); }));
         if (!builtIn && advanced) {
@@ -2649,9 +2714,11 @@
 
         P.appendChild(el('p', 'muted small', t('all_books_synced', { n: linkedBooks().length })));
         P.appendChild(btn(t('sync_now'), 'primary block', function () { syncAll(true); }));
-        P.appendChild(btn(t('cloud_backup_now'), 'block', function () { backupNow(false); }));
-        P.appendChild(btn(t('cloud_restore'), 'block', restoreNow));
-        P.appendChild(el('p', 'muted small', t('cloud_last_backup', { t: stamp(c.lastBackup) })));
+        if (!WEB) {
+          P.appendChild(btn(t('cloud_backup_now'), 'block', function () { backupNow(false); }));
+          P.appendChild(btn(t('cloud_restore'), 'block', restoreNow));
+          P.appendChild(el('p', 'muted small', t('cloud_last_backup', { t: stamp(c.lastBackup) })));
+        }
 
         P.appendChild(el('h2', null, window.__bookIcon(b) + b.name));
         if (!b.sync) {
@@ -2712,7 +2779,7 @@
         P.appendChild(field(t('join_ph'), 'text', '', 'cJoin'));
         P.appendChild(btn(t('join'), 'block primary', function () { joinBook(val('cJoin')); }));
         if (status) P.appendChild(el('p', 'muted small', status));
-        P.appendChild(btn(t('sign_out'), 'block', function () { if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); invite = ''; status = ''; renderAll(); }));
+        P.appendChild(btn(t('sign_out'), 'block', function () { if (WEB) { signOutWeb(); return; } if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); invite = ''; status = ''; renderAll(); }));
       }
 
     }
@@ -2726,7 +2793,7 @@
       cloud.signInGoogle(token).then(function (b) {
         return cloud.profileGet().catch(function () { return null; }).then(function (p) {
           if (!p) { draft = { name: b.displayName || '', phone: '', company: '', role: '' }; profileOpen = true; }
-          status = ''; renderAll(); syncAll(false); backupNow(true);
+          signedInNow();
         });
       }, fail);
     };
@@ -2759,13 +2826,21 @@
     b.entries.forEach(function (e) { if (e.date > d) d = e.date; });
     return d;
   }
+  /* big screen: the list of books and the open book side by side */
+  var wideQ = window.matchMedia('(min-width: 900px) and (min-height: 480px)');
+  function wide() { return wideQ.matches; }
+  function onWide() { applyEntriesScreen(); }
+  if (wideQ.addEventListener) wideQ.addEventListener('change', onWide); else if (wideQ.addListener) wideQ.addListener(onWide);
   function applyEntriesScreen() {
-    $('booksHome').hidden = ui.bookOpen;
-    $('bookScreen').hidden = !ui.bookOpen;
-    document.body.classList.toggle('books-home', !ui.bookOpen);
-    if (ui.bookOpen) {
+    var w = wide(), open = w || ui.bookOpen;
+    document.body.classList.toggle('wide', w);
+    $('booksHome').hidden = !w && ui.bookOpen;
+    $('bookScreen').hidden = !open;
+    document.body.classList.toggle('books-home', !open);
+    if (open) {
       var b = book(), bz = b.businessId ? byId(state.businesses, b.businessId) : null;
       $('bookTitle').textContent = b.name;
+      $('deskAdd').hidden = !w || !canAdd(b);
       $('bookSub').textContent = (window.__bookIcon ? window.__bookIcon(b) : '') + (bz ? bz.name : '');
     }
   }
@@ -2879,7 +2954,8 @@
     var bz = state.business ? byId(state.businesses, state.business) : null;
     $('bizName').textContent = bz ? bz.name : (state.businesses.length ? t('all_businesses') : t('my_books'));
     var sortSel = $('bookSort');
-    if (!sortSel.options.length) {
+    sortSel.textContent = '';            // rebuilt each time: the language may have changed
+    {
       [['updated', t('sort_updated')], ['name', t('sort_name')], ['balance', t('sort_balance')]].forEach(function (o) { sortSel.appendChild(option(o[0], o[1])); });
     }
     sortSel.value = ui.bookSort;
@@ -2895,7 +2971,7 @@
     var ul = $('bookList');
     ul.textContent = '';
     rows.forEach(function (r) {
-      var li = el('li', 'bookrow');
+      var li = el('li', 'bookrow' + (r.b.id === state.current ? ' cur' : ''));
       li.tabIndex = 0;
       li.appendChild(el('span', 'bicon', '📘'));
       var mid = el('div', 'bmid');
@@ -2948,7 +3024,7 @@
   function showGuide() {
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal');
     function close() {
-      try { localStorage.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
+      try { Store.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
       if (ov.parentNode) ov.parentNode.removeChild(ov);
     }
     m.appendChild(el('h2', null, t('guide_title')));
@@ -2959,9 +3035,9 @@
   }
   (function () {
     var seen = false;
-    try { seen = !!localStorage.getItem('cashbook.guide.v1'); } catch (e) { seen = true; }
+    try { seen = !!Store.getItem('cashbook.guide.v1'); } catch (e) { seen = true; }
     var empty = state.books.every(function (b) { return !b.entries.length; });
-    if (!seen && empty && !navigator.webdriver) setTimeout(showGuide, 400);
+    if (!seen && empty && !navigator.webdriver && !WEB) setTimeout(showGuide, 400);
   })();
   var gb = document.createElement('button');
   gb.type = 'button'; gb.className = 'block'; gb.textContent = t('guide_show');
@@ -2972,16 +3048,40 @@
   /* v3: projects were removed. Wipe what is left of them on this phone and switch off the old reminder alarms (once). */
   (function () {
     var K = 'cashbook.v3wipe', done = false;
-    try { done = localStorage.getItem(K) === '1'; } catch (e) { done = true; }
+    try { done = Store.getItem(K) === '1'; } catch (e) { done = true; }
     if (done && !legacyProjects) return;
-    ['cashbook.rem.v1', 'cashbook.notif.v1'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } });
+    ['cashbook.rem.v1', 'cashbook.notif.v1'].forEach(function (k) { try { Store.removeItem(k); } catch (e) { /* ignore */ } });
     try { if (window.AndroidBridge && window.AndroidBridge.setNotifications) window.AndroidBridge.setNotifications('[]'); } catch (e) { /* ignore */ }
     save();                          // state was already cleaned of projects when it was loaded; write that back
-    try { localStorage.setItem(K, '1'); } catch (e) { /* ignore */ }
+    try { Store.setItem(K, '1'); } catch (e) { /* ignore */ }
   })();
   touchBooks();                      // remember how each book looks now, so only later changes count as an update
-  showView('entries');
+  showView(WEB && !window.__signedIn() && state.books.every(function (b) { return !b.entries.length; }) ? 'settings' : 'entries');
   purgeExpiredTrashPhotos();
   renderAll();
   showLock();
+  if (WEB) {
+    /* two tabs would overwrite each other's data: the newest one works, the others wait */
+    if (window.BroadcastChannel) {
+      var chan = new BroadcastChannel('callaabook'), me = String(Math.random());
+      chan.onmessage = function (ev) {
+        if (ev.data === me || paused) return;
+        paused = true;
+        var ov = el('div', 'overlay open lock tablock'), m = el('div', 'modal');
+        m.appendChild(el('h2', null, t('w_other_tab')));
+        m.appendChild(el('p', 'muted', t('w_other_text')));
+        m.appendChild(btn(t('w_use_here'), 'primary block', function () { location.reload(); }));
+        ov.appendChild(m); document.body.appendChild(ov);
+      };
+      chan.postMessage(me);
+    }
+    if (navigator.serviceWorker) {
+      var had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (had && !paused) toast(t('w_new_version'), { label: t('w_reload'), run: function () { location.reload(); } });
+        had = true;
+      });
+      navigator.serviceWorker.register('sw.js').catch(function () { /* works online only */ });
+    }
+  }
 })();

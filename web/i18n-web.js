@@ -1,0 +1,37 @@
+/* Texts of the computer (web) version and the forgotten password. */
+(function () {
+  'use strict';
+  var add = {
+    en: {
+      w_welcome: 'Sign in with the same email and password as on your phone, and your books appear here.',
+      forgot_pw: 'Forgot the password, or signed in with Google?', forgot_need: 'Type your email first',
+      forgot_ask: 'Send an email to {m} with a link to choose a password? Google accounts can use it too: afterwards both ways work.', forgot_sent: 'Email sent. Open its link, choose a password, then sign in here. Look in Spam too.',
+      cf_signout_web: 'Sign out and remove your books from this computer? They stay online and on your phone.',
+      w_left: 'NOT saved online yet, and will be LOST if you sign out now:', w_left_sync: 'The last changes (no connection or sync error)', w_left_photos: 'Photos added on this computer: {n}', w_left_biz: 'Contacts and businesses on this computer', w_left_ask: 'Sign out anyway and lose this?',
+      w_other_tab: 'CallaaBook is open in another tab', w_other_text: 'Only one tab can be used at a time, so that nothing is overwritten.', w_use_here: 'Use it here',
+      w_new_version: 'New version ready', w_reload: 'Reload', w_keys: 'On a computer: N = new entry, I = cash in, O = cash out, / = search, Enter = save, Esc = close.',
+      about_new_16: 'Computer version: the same books in a browser, with the same login'
+    },
+    om: {
+      w_welcome: 'Imeelii fi jecha iccitii bilbila kee irratti fayyadamtuun seeni, kitaabonni kee asitti mul\'atu.',
+      forgot_pw: 'Jecha iccitii dagattee, ykn Google\'n seentee?', forgot_need: 'Dura imeelii kee barreessi',
+      forgot_ask: 'Gara {m} liinkii jecha iccitii filachuu imeeliin erguu? Kan Google\'n seenanis itti fayyadamuu danda\'u: sana booda karaan lamaanuu ni hojjeta.', forgot_sent: 'Imeeliin ergameera. Liinkii isaa bani, jecha iccitii filadhu, achiin booda asitti seeni. Spam keessas ilaali.',
+      cf_signout_web: 'Baatee kitaabota kee kompiitara kana irraa haqnaa? Online fi bilbila kee irratti ni hafu.',
+      w_left: 'Ammayyuu online HIN KUUFAMNE, amma yoo baate NI BADA:', w_left_sync: 'Jijjiirama dhumaa (interneetiin hin jiru ykn dogoggora)', w_left_photos: 'Suuraawwan kompiitara kanatti dabalaman: {n}', w_left_biz: 'Quunnamtootaa fi daldalawwan kompiitara kanaa', w_left_ask: 'Ta\'us baatee kana dhabdaa?',
+      w_other_tab: 'CallaaBook taabii biraatti banaadha', w_other_text: 'Wanti tokkollee akka hin badneef yeroo tokkotti taabii tokko qofatu hojjeta.', w_use_here: 'Asitti fayyadami',
+      w_new_version: 'Gosti haaraan qophaa\'eera', w_reload: 'Haaromsi', w_keys: 'Kompiitara irratti: N = galmee haaraa, I = galii, O = baasii, / = barbaadi, Enter = kuusi, Esc = cufi.',
+      about_new_16: 'Gosa kompiitaraa: kitaabota wal fakkaatan biraawzara keessatti, seensa tokkoon'
+    },
+    am: {
+      w_welcome: 'በስልክዎ በሚጠቀሙበት ኢሜይልና የይለፍ ቃል ይግቡ፤ ደብተሮችዎ እዚህ ይታያሉ።',
+      forgot_pw: 'የይለፍ ቃል ረሱ ወይስ በGoogle ነው የገቡት?', forgot_need: 'መጀመሪያ ኢሜይልዎን ይጻፉ',
+      forgot_ask: 'የይለፍ ቃል ለመምረጥ የሚያስችል ሊንክ ወደ {m} ይላክ? በGoogle የገቡም መጠቀም ይችላሉ፤ ከዚያ በኋላ ሁለቱም መንገዶች ይሠራሉ።', forgot_sent: 'ኢሜይል ተልኳል። ሊንኩን ከፍተው የይለፍ ቃል ይምረጡ፣ ከዚያ እዚህ ይግቡ። Spam ውስጥም ይመልከቱ።',
+      cf_signout_web: 'ወጥተው ደብተሮችዎ ከዚህ ኮምፒውተር ይሰረዙ? በኦንላይንና በስልክዎ ላይ ይቆያሉ።',
+      w_left: 'ገና በኦንላይን ያልተቀመጡ፤ አሁን ከወጡ ይጠፋሉ፦', w_left_sync: 'የመጨረሻ ለውጦች (ግንኙነት የለም ወይም ስህተት)', w_left_photos: 'በዚህ ኮምፒውተር የተጨመሩ ፎቶዎች፦ {n}', w_left_biz: 'በዚህ ኮምፒውተር ያሉ እውቂያዎችና ንግዶች', w_left_ask: 'ቢሆንም ወጥተው ይህን ይጡ?',
+      w_other_tab: 'CallaaBook በሌላ ትር ተከፍቷል', w_other_text: 'ምንም እንዳይጠፋ በአንድ ጊዜ አንድ ትር ብቻ ይሠራል።', w_use_here: 'እዚህ ተጠቀም',
+      w_new_version: 'አዲስ ስሪት ዝግጁ ነው', w_reload: 'እንደገና ጫን', w_keys: 'በኮምፒውተር ላይ፦ N = አዲስ መዝገብ፣ I = ገቢ፣ O = ወጪ፣ / = ፈልግ፣ Enter = አስቀምጥ፣ Esc = ዝጋ።',
+      about_new_16: 'የኮምፒውተር ስሪት፦ ተመሳሳይ ደብተሮች በአሳሽ ውስጥ፣ በተመሳሳይ መግቢያ'
+    }
+  };
+  Object.keys(add).forEach(function (l) { var d = window.CB_I18N[l] || (window.CB_I18N[l] = {}); Object.keys(add[l]).forEach(function (k) { d[k] = add[l][k]; }); });
+})();

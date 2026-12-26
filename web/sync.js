@@ -205,6 +205,8 @@
     function signIn(email, password) {
       return authCall('signInWithPassword', { email: email, password: password, returnSecureToken: true }).then(function (b) { return saveSession(b, email); });
     }
+    /* emails a link to choose a password; also gives a Google account a password */
+    function resetPassword(email) { return authCall('sendOobCode', { requestType: 'PASSWORD_RESET', email: email }); }
     function signOut() { patchCfg({ email: '', uid: '', idToken: '', refresh: '', exp: 0 }); }
     function signedIn() { var c = cfg(); return !!(c.uid && c.refresh); }
 
@@ -296,7 +298,7 @@
 
 
     return {
-      cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
+      cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, resetPassword: resetPassword, signedIn: signedIn,
       ownGet: ownGet, ownPush: ownPush,
       backupPut: backupPut, backupGet: backupGet,
       createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, setBookBudgets: setBookBudgets, profilePut: profilePut, profileGet: profileGet,

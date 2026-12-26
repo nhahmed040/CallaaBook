@@ -1,0 +1,37 @@
+name: Publish web version
+
+# Puts the web/ folder on GitHub Pages: https://nhahmed040.github.io/CallaaBook/
+# Needs once: repo Settings → Pages → Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp the version, so browsers fetch the new files
+        run: |
+          sed -i "s/var BUILD = 'dev'/var BUILD = '${GITHUB_SHA::12}'/" web/sw.js
+          grep -q "${GITHUB_SHA::12}" web/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: d
+        uses: actions/deploy-pages@v4

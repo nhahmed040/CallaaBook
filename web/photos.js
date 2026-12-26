@@ -18,7 +18,7 @@ window.CBPhotos = (function () {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
       try {
-        var r = indexedDB.open('cashbook-photos', 1);
+        var r = indexedDB.open(window.CB_WEB ? 'callaabook-photos' : 'cashbook-photos', 1);
         r.onupgradeneeded = function () { r.result.createObjectStore('p'); };
         r.onsuccess = function () { resolve(r.result); };
         r.onerror = function () { reject(r.error); };
@@ -94,5 +94,8 @@ window.CBPhotos = (function () {
     });
   }
 
-  return { put: put, get: get, del: del, fileToDataUrl: fileToDataUrl };
+  /* web sign-out: remove every photo from this computer */
+  function wipe() { mem = {}; return tx('readwrite', function (s) { return s.clear(); }).catch(function () { /* ignore */ }); }
+
+  return { put: put, get: get, del: del, wipe: wipe, fileToDataUrl: fileToDataUrl };
 })();

@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>CallaaBook</title>
+  <meta name="theme-color" content="#5a4ff0">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -62,6 +66,10 @@
       <div class="booktitle">
         <button type="button" id="backBooks" class="icon" data-i18n-aria="back" aria-label="Back">←</button>
         <div class="btext"><b id="bookTitle"></b><small id="bookSub"></small></div>
+        <div id="deskAdd" class="deskadd" hidden>
+          <button type="button" id="deskIn" class="din">+ <span data-i18n="cash_in">Cash in</span></button>
+          <button type="button" id="deskOut" class="dout">− <span data-i18n="cash_out">Cash out</span></button>
+        </div>
       </div>
       <div class="summary">
         <div class="card balance"><span class="label" data-i18n="balance">Net balance</span><span class="value" id="balance"></span><small id="openLine" class="openline" hidden></small></div>
@@ -352,6 +360,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_16">Computer version: the same books in a browser, with the same login</li>
           <li data-i18n="about_new_15">Transfers between books, repeating entries, monthly budgets, and an “add entries only” role for shared books</li>
           <li data-i18n="about_new_14">Debts: who owes you and whom you owe, with due dates, reminders and statements</li>
           <li data-i18n="about_new_12">New name: CashBook is now CallaaBook. Your data is unchanged</li>
@@ -373,6 +382,7 @@
           <li data-i18n="about_help_3">Reports: month totals and charts, and Excel or PDF export for any date range.</li>
           <li data-i18n="about_help_4">Share a book: Entries → ⋮ on a book → Share with people. Sign in under Settings → Online sync first.</li>
           <li data-i18n="about_help_5">Backup all data in Settings keeps entries and photos. Deleted things stay 30 days in Recently deleted.</li>
+          <li data-i18n="w_keys">On a computer: N = new entry</li>
         </ul>
       </details>
       <p class="muted small" data-i18n="about_privacy">Your data stays on this phone. It goes online only if you sign in to Online sync.</p>
@@ -423,12 +433,14 @@
 
   <div id="toast" class="toast" role="status"></div>
 
+  <script src="store.js"></script>
   <script src="logic.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n-more.js"></script>
   <script src="i18n-contacts.js"></script>
   <script src="i18n-om.js"></script>
   <script src="i18n-am.js"></script>
+  <script src="i18n-web.js"></script>
   <script src="print.js"></script>
   <script src="pdf.js"></script>
   <script src="xlsx.js"></script>
