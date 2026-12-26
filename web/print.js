@@ -56,30 +56,22 @@
     return h + '</table>';
   }
 
-  function reportHtml(d) {
-    var h = '<h1>' + esc(d.title) + '</h1><p class="sub">' + esc(d.periodLabel) + '</p>';
-    h += metaRows([[d.t('prepared'), d.date], [d.t('books'), d.scopeLabel]]);
-    h += '<table><tr><td>' + esc(d.t('opening_balance')) + '</td><td class="n">' + esc(d.money(d.opening || 0)) + '</td></tr><tr class="total"><td>' + esc(d.t('cash_in')) + '</td><td class="n">' + esc(d.money(d.totals.cashIn)) + '</td></tr>' +
-      '<tr class="total"><td>' + esc(d.t('cash_out')) + '</td><td class="n">' + esc(d.money(d.totals.cashOut)) + '</td></tr>' +
-      '<tr class="total"><td>' + esc(d.t('closing_balance')) + '</td><td class="n">' + esc(d.money(Math.round(((d.opening || 0) + d.totals.balance) * 100) / 100)) + '</td></tr></table>';
-    d.groups.forEach(function (g) {
-      if (!g.rows.length) return;
-      h += '<h2>' + esc(g.title) + '</h2><table><thead><tr><th></th><th class="n">' + esc(d.t('cash_in')) + '</th><th class="n">' + esc(d.t('cash_out')) + '</th><th class="n">' + esc(d.t('net')) + '</th></tr></thead><tbody>';
-      g.rows.forEach(function (r) {
-        h += '<tr><td>' + esc(r[0]) + '</td><td class="n">' + esc(d.money(r[1])) + '</td><td class="n">' + esc(d.money(r[2])) + '</td><td class="n">' + esc(d.money(r[3])) + '</td></tr>';
+  /* r: the report data made by reportModel() in app.js */
+  function reportHtml(r) {
+    var h = '<h1>' + esc(r.title) + '</h1>' + metaRows(r.meta) + '<table>';
+    r.totals.forEach(function (x) { h += '<tr class="total"><td>' + esc(x[0]) + '</td><td class="n">' + esc(x[1]) + '</td></tr>'; });
+    h += '</table>';
+    r.sections.forEach(function (s) {
+      h += '<h2>' + esc(s.title) + '</h2><table><thead><tr>' + s.cols.map(function (c) { return '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      s.rows.forEach(function (row) {
+        h += '<tr' + (row.bold ? ' class="total"' : '') + '>' + s.cols.map(function (c, i) {
+          var v = row.cells[i], o = v && typeof v === 'object';
+          return '<td' + (c.n ? ' class="n"' : '') + '>' + esc(o ? v.a : v) + (o && v.b ? '<br><span class="note">' + esc(v.b) + '</span>' : '') + '</td>';
+        }).join('') + '</tr>';
       });
       h += '</tbody></table>';
     });
-    h += '<h2>' + esc(d.t('entries')) + '</h2><table><thead><tr><th>' + esc(d.t('date')) + '</th><th>' + esc(d.t('category')) + ' / ' + esc(d.t('contact')) + '</th><th class="n">' + esc(d.t('cash_in')) + '</th><th class="n">' + esc(d.t('cash_out')) + '</th><th class="n">' + esc(d.t('bal_short')) + '</th></tr></thead><tbody>';
-    var bal = d.opening || 0;
-    d.entries.forEach(function (e) {
-      bal = Math.round((bal + (e.type === 'in' ? e.amount : -e.amount)) * 100) / 100;
-      var sub = [e.party, e.mode ? d.t('mode_' + e.mode) : '', e.by, e.note].filter(Boolean).join(' · ');
-      h += '<tr><td>' + esc(d.fmt(e.date)) + '</td><td>' + esc(e.category || '') + (sub ? '<br><span class="note">' + esc(sub) + '</span>' : '') + '</td>' +
-        '<td class="n">' + (e.type === 'in' ? esc(d.money(e.amount)) : '') + '</td><td class="n">' + (e.type === 'out' ? esc(d.money(e.amount)) : '') + '</td><td class="n">' + esc(d.money(bal)) + '</td></tr>';
-    });
-    h += '</tbody></table>';
-    return page(d.title, d.lang, h);
+    return page(r.title, r.lang, h + '<p class="note">' + esc(r.foot) + '</p>');
   }
 
   return { esc: esc, reportHtml: reportHtml };

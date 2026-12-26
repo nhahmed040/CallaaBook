@@ -14,7 +14,7 @@
   var state = loadState();
   var ui = {
     view: 'entries', bookOpen: false, bookQ: '', bookSort: 'updated',
-    q: '', type: 'all', from: '', to: '', mode: '', by: '', category: '', contactId: 0, cq: '', ckind: 'all', rFrom: '', rTo: '', rScope: 'book',
+    q: '', type: 'all', from: '', to: '', mode: '', by: '', category: '', contactId: 0, cq: '', ckind: 'all', rFrom: '', rTo: '', rScope: 'book', rKind: 'entries', rInit: false, rF: { type: 'all', category: '', mode: '', contactId: 0, by: '', q: '' },
     month: CAL.get(state.settings.calendar).monthKey(L.todayStr()),
     editingId: null,
     labourDate: L.todayStr()
@@ -95,6 +95,7 @@
     }
     return n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
+  function plain(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }   // narrow columns: no currency
   function pct(n) { return (Math.round(n * 10) / 10) + '%'; }
 
   function applyStaticText() {
@@ -669,7 +670,7 @@
     $('filterBtn').textContent = t('filter') + (nFilters ? ' (' + nFilters + ')' : '');
     $('filterBtn').classList.toggle('on', nFilters > 0);
     $('filterBtn').setAttribute('aria-expanded', String(!$('filterPanel').hidden));
-    $('clearFilters').hidden = !active;
+    $('filterActs').hidden = !active;
     var ft = $('filterTotals');
     if (active) {
       var s = L.totals(shown);
@@ -759,6 +760,24 @@
     initExportPanel();
     renderBars($('catOut'), L.categoryTotals(entries, ui.month, 'out', cal()), 'out');
     renderBars($('catIn'), L.categoryTotals(entries, ui.month, 'in', cal()), 'in');
+
+    var dayBox = $('dayList'), run = L.runningBalances(book()), inMonth = entries.filter(function (e) { return cal().monthKey(e.date) === ui.month; });
+    dayBox.textContent = '';
+    var endOf = {};
+    inMonth.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }).forEach(function (e) { endOf[e.date] = run[e.id]; });
+    if (!inMonth.length) dayBox.appendChild(el('p', 'muted small', t('no_data')));
+    else {
+      var dh = el('div', 'dayrow dayhd');
+      [t('date'), t('cash_in'), t('cash_out'), t('bal_short')].forEach(function (x) { dh.appendChild(el('span', null, x)); });
+      dayBox.appendChild(dh);
+      L.dailySummary(inMonth, 0).reverse().forEach(function (d) {
+        var row = el('div', 'dayrow');
+        row.appendChild(el('span', null, fmtDate(d.date)));
+        row.appendChild(el('span', 'pin', d.cashIn ? plain(d.cashIn) : '')); row.appendChild(el('span', 'pout', d.cashOut ? plain(d.cashOut) : ''));
+        row.appendChild(el('span', null, plain(endOf[d.date])));
+        dayBox.appendChild(row);
+      });
+    }
 
     var months = L.lastMonths(entries, ui.month, 6, cal());
     var max = 0;
@@ -1154,11 +1173,47 @@
 
 
   /* ---------- report export (Excel / PDF) for a date range ---------- */
-  function exportRange() {
-    var from = L.isDate($('rFrom').value) ? $('rFrom').value : '', to = L.isDate($('rTo').value) ? $('rTo').value : '';
-    ui.rFrom = from; ui.rTo = to; ui.rScope = $('rScope').value;
-    var ids = ui.rScope === 'all' ? null : [book().id];
-    return { from: from, to: to, ids: ids };
+  /* what the export panel asks for: period, books, kind of report and filters */
+  function readExport() {
+    ui.rFrom = L.isDate($('rFrom').value) ? $('rFrom').value : ''; ui.rTo = L.isDate($('rTo').value) ? $('rTo').value : '';
+    ui.rScope = $('rScope').value; ui.rKind = $('rKind').value;
+    ui.rF = { type: $('rType').value, category: $('rCat').value, mode: $('rMode').value, contactId: Number($('rContact').value) || 0, by: $('rBy').value, q: $('rQ').value.trim() };
+    return { from: ui.rFrom, to: ui.rTo, ids: ui.rScope === 'all' ? null : [book().id], kind: ui.rKind, f: ui.rF, filtered: L.isFiltered(ui.rF) };
+  }
+  function reportEntries(r) { return L.rangeEntries(state, r.from, r.to, r.ids, r.f); }
+  /* the filters in words, for the head of the report */
+  function filterWords(f) {
+    var c = f.contactId ? byId(state.contacts, f.contactId) : null;
+    return [f.type === 'in' ? t('cash_in') : f.type === 'out' ? t('cash_out') : '', f.category, f.mode ? t('mode_' + f.mode) : '', c ? c.name : '', f.by, f.q ? '“' + f.q + '”' : ''].filter(Boolean).join(', ');
+  }
+  function exportPreview() {
+    var r = readExport(), list = reportEntries(r), s = L.totals(list), n = (r.filtered ? [1] : []).length;
+    $('rPreview').textContent = t('n_entries', { n: list.length }) + ' · +' + money(s.cashIn) + ' · −' + money(s.cashOut);
+    $('rFilterText').textContent = n ? filterWords(r.f) : '';
+    ['rShare', 'rXlsx', 'rPdf', 'rPrint'].forEach(function (k) { $(k).disabled = !list.length; });
+    Array.prototype.forEach.call(document.querySelectorAll('#rPeriods button'), function (b) {
+      var p = periodDates(b.getAttribute('data-p')); b.classList.toggle('on', p[0] === r.from && p[1] === r.to);
+    });
+  }
+  function periodDates(p) {
+    var today = L.todayStr(), k = cal().parts(today);
+    if (p === 'all') return ['', ''];
+    if (p === 'week') return [addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7)), today];   // from Monday
+    if (p === 'month' && k) return [cal().fromParts(k.y, k.m, 1), today];
+    if (p === 'year' && k) return [cal().fromParts(k.y, 1, 1), today];
+    return [today, today];
+  }
+  function fillExportFilters() {
+    var f = ui.rF, ids = {}, cats = {}, bys = {};
+    (ui.rScope === 'all' ? state.books : [book()]).forEach(function (b) {
+      b.entries.forEach(function (e) { if (e.contactId) ids[e.contactId] = 1; if (e.category) cats[e.category] = 1; if (e.by) bys[e.by] = 1; });
+    });
+    function pairs(o) { return Object.keys(o).sort().map(function (x) { return [x, x]; }); }
+    fillSelect($('rCat'), t('all_categories'), pairs(cats), f.category);
+    fillSelect($('rMode'), t('all_modes'), L.MODES.map(function (m) { return [m, t('mode_' + m)]; }), f.mode);
+    fillSelect($('rContact'), t('all_contacts'), state.contacts.filter(function (c) { return ids[c.id]; }).map(function (c) { return [String(c.id), c.name]; }), f.contactId);
+    fillSelect($('rBy'), t('all_members'), pairs(bys), f.by);
+    $('rType').value = f.type || 'all'; $('rQ').value = f.q || '';
   }
   function initExportPanel() {
     var sel = $('rScope');
@@ -1166,40 +1221,83 @@
     sel.appendChild(option('book', t('this_book') + ': ' + book().name));
     sel.appendChild(option('all', t('all_books_opt')));
     sel.value = ui.rScope;
-    if (!ui.rFrom && !ui.rTo) {
-      var today = L.todayStr(), pp = cal().parts(today);
-      ui.rFrom = pp ? cal().fromParts(pp.y, pp.m, 1) : today;
-      ui.rTo = today;
-    }
+    var kind = $('rKind');
+    kind.textContent = '';
+    [['entries', t('r_entries')], ['days', t('day_by_day')], ['cats', t('by_category')]].forEach(function (o) { kind.appendChild(option(o[0], o[1])); });
+    kind.value = ui.rKind;
+    if (!ui.rInit) { ui.rInit = true; var p = periodDates('month'); ui.rFrom = p[0]; ui.rTo = p[1]; }
     $('rFrom').value = ui.rFrom; $('rTo').value = ui.rTo;
+    fillExportFilters();
+    exportPreview();
   }
-  $('rXlsx').addEventListener('click', function () {
-    var r = exportRange();
-    saveWorkbook('Cash-report', window.CBExcel.reportWorkbook({ state: state, from: r.from, to: r.to, bookIds: r.ids, title: t('report_title') }));
+  Array.prototype.forEach.call(document.querySelectorAll('#rPeriods button'), function (b) {
+    b.addEventListener('click', function () { var p = periodDates(b.getAttribute('data-p')); $('rFrom').value = p[0]; $('rTo').value = p[1]; enhanceStaticDates(); exportPreview(); });
   });
-  $('rPdf').addEventListener('click', function () {
-    var r = exportRange();
-    var list = L.rangeEntries(state, r.from, r.to, r.ids);
-    var cn = {};
-    state.contacts.forEach(function (c) { cn[c.id] = c.name; });
-    function group(title, fn) {
+  $('exportPanel').addEventListener('change', function (ev) { readExport(); if (ev.target.id === 'rScope') fillExportFilters(); exportPreview(); });
+  $('rQ').addEventListener('input', exportPreview);
+  /* from the entries list: a report with the same filters */
+  $('reportThese').addEventListener('click', function () {
+    ui.rInit = true; ui.rScope = 'book'; ui.rKind = 'entries'; ui.rFrom = ui.from; ui.rTo = ui.to;
+    ui.rF = { type: ui.type, category: ui.category, mode: ui.mode, contactId: ui.contactId, by: ui.by, q: ui.q };
+    showView('reports'); renderReports(); enhanceStaticDates();
+    if (L.isFiltered(ui.rF)) $('rMore').open = true;
+    $('exportPanel').scrollIntoView();
+  });
+
+  /* The report as plain data: print.js turns it into a printed page, pdf.js into a PDF file. */
+  function reportModel() {
+    var r = readExport(), list = reportEntries(r), tot = L.totals(list), many = !r.ids && state.books.length > 1;
+    var open = r.filtered ? 0 : L.broughtForward(state, r.from, r.ids), names = {};
+    state.contacts.forEach(function (c) { names[c.id] = c.name; });
+    var meta = [[t('books'), r.ids ? book().name : t('all_books_opt')], [t('period'), (r.from ? fmtDate(r.from) : '…') + ' – ' + (r.to ? fmtDate(r.to) : fmtDate(L.todayStr()))]];
+    if (r.filtered) meta.push([t('filter'), filterWords(r.f)]);
+    meta.push([t('prepared'), fmtDate(L.todayStr()) + (myName() ? ' · ' + myName() : '')]);
+    var totals = [[t('cash_in'), money(tot.cashIn), 'in'], [t('cash_out'), money(tot.cashOut), 'out']];
+    if (r.filtered) totals.push([t('net'), money(tot.balance)]);
+    else { totals.unshift([t('opening_balance'), money(open)]); totals.push([t('closing_balance'), money(L.round2(open + tot.balance))]); }
+    var last = r.filtered ? [] : [{ h: t('bal_short'), w: 17, n: true }], sec;
+    var sum = { bold: true, cells: [t('total'), '', money(tot.cashIn), money(tot.cashOut)].concat(r.filtered ? [] : [money(L.round2(open + tot.balance))]) };
+    if (r.kind === 'days') {
+      sec = { title: t('day_by_day'), cols: [{ h: t('date'), w: 26 }, { h: t('cash_in'), w: 18, n: true }, { h: t('cash_out'), w: 18, n: true }, { h: r.filtered ? t('net') : t('bal_short'), w: 18, n: true }],
+        rows: L.dailySummary(list, open).map(function (d) { return { cells: [fmtDate(d.date), d.cashIn ? money(d.cashIn) : '', d.cashOut ? money(d.cashOut) : '', money(r.filtered ? d.net : d.balance)], color: ['', 'in', 'out', ''] }; }) };
+      if (!r.filtered) sec.rows.unshift({ cells: [t('opening_balance'), '', '', money(open)] });
+      sec.rows.push({ bold: true, cells: [t('total'), money(tot.cashIn), money(tot.cashOut), money(r.filtered ? tot.balance : L.round2(open + tot.balance))] });
+    } else if (r.kind === 'cats') {
       var m = {};
-      list.forEach(function (e) {
-        var k = fn(e) || '-';
-        m[k] = m[k] || { i: 0, o: 0 };
-        if (e.type === 'in') m[k].i += e.amount; else m[k].o += e.amount;
-      });
-      return { title: title, rows: Object.keys(m).sort().map(function (k) { return [k, L.round2(m[k].i), L.round2(m[k].o), L.round2(m[k].i - m[k].o)]; }) };
+      list.forEach(function (e) { var k = e.category || t('uncategorized'); m[k] = m[k] || { i: 0, o: 0 }; if (e.type === 'in') m[k].i += e.amount; else m[k].o += e.amount; });
+      sec = { title: t('by_category'), cols: [{ h: t('category'), w: 30 }, { h: t('cash_in'), w: 18, n: true }, { h: t('cash_out'), w: 18, n: true }, { h: t('net'), w: 18, n: true }],
+        rows: Object.keys(m).sort(function (a, b) { return (m[b].i + m[b].o) - (m[a].i + m[a].o); }).map(function (k) { return { cells: [k, m[k].i ? money(L.round2(m[k].i)) : '', m[k].o ? money(L.round2(m[k].o)) : '', money(L.round2(m[k].i - m[k].o))], color: ['', 'in', 'out', ''] }; }) };
+      sec.rows.push({ bold: true, cells: [t('total'), money(tot.cashIn), money(tot.cashOut), money(tot.balance)] });
+    } else {
+      var bal = open;
+      sec = { title: t('r_entries'), cols: [{ h: t('date'), w: 19 }, { h: t('details'), w: 32 }, { h: t('cash_in'), w: 17, n: true }, { h: t('cash_out'), w: 17, n: true }].concat(last),
+        rows: list.map(function (e) {
+          bal = L.round2(bal + (e.type === 'in' ? e.amount : -e.amount));
+          var small = [many ? e.book : '', e.contactId ? names[e.contactId] || e.party : e.party, e.mode ? t('mode_' + e.mode) : '', e.by, e.note].filter(Boolean).join(' · ');
+          return { cells: [fmtDate(e.date), { a: e.category || (e.type === 'in' ? t('cash_in') : t('cash_out')), b: small }, e.type === 'in' ? money(e.amount) : '', e.type === 'out' ? money(e.amount) : ''].concat(r.filtered ? [] : [money(bal)]), color: ['', '', 'in', 'out', ''] };
+        }) };
+      if (!r.filtered) sec.rows.unshift({ cells: ['', t('opening_balance'), '', '', money(open)] });
+      sec.rows.push(sum);
     }
-    printDoc(t('report_title'), window.CBPrint.reportHtml({
-      t: t, money: money, lang: state.settings.lang, title: t('report_title'), date: L.todayStr(),
-      periodLabel: t('period') + ': ' + (r.from ? fmtDate(r.from) : '…') + ' – ' + (r.to ? fmtDate(r.to) : '…'),
-      scopeLabel: r.ids ? book().name : t('all_books_opt'),
-      totals: L.totals(list), opening: L.broughtForward(state, r.from, r.ids),
-      groups: [group(t('by_category'), function (e) { return e.category; }), group(t('by_mode'), function (e) { return e.mode ? t('mode_' + e.mode) : ''; }),
-        group(t('by_member'), function (e) { return e.by; }), group(t('by_contact'), function (e) { return e.contactId ? cn[e.contactId] : e.party; })],
-      entries: list, fmt: function (d) { return fmtDate(d); }
-    }));
+    return { title: t('report_title'), meta: meta, totals: totals, sections: [sec], foot: 'CallaaBook · ' + (r.ids ? book().name : t('all_books_opt')), lang: state.settings.lang,
+      file: 'CallaaBook-' + (r.ids ? safeName(book().name) : 'all') + '-' + L.todayStr() };
+  }
+  var pdfBusy = false;
+  function makePdf(done) {
+    if (pdfBusy) return;
+    pdfBusy = true;
+    var m = reportModel();
+    toast(t('making_pdf'));
+    setTimeout(function () {
+      window.CBPdf.build(m).then(function (bytes) { pdfBusy = false; done(m.file + '.pdf', bytes); }).catch(function () { pdfBusy = false; toast(t('save_failed')); });
+    }, 30);
+  }
+  $('rShare').addEventListener('click', function () { makePdf(function (name, bytes) { shareBinary(name, PDF_MIME, bytes); }); });
+  $('rPdf').addEventListener('click', function () { makePdf(function (name, bytes) { saveBinary(name, PDF_MIME, bytes); }); });
+  $('rPrint').addEventListener('click', function () { var m = reportModel(); printDoc(m.title, window.CBPrint.reportHtml(m)); });
+  $('rXlsx').addEventListener('click', function () {
+    var r = readExport();
+    saveWorkbook('CallaaBook-' + (r.ids ? safeName(book().name) : 'all'), window.CBExcel.reportWorkbook({ state: state, from: r.from, to: r.to, bookIds: r.ids, filter: r.f, filterText: r.filtered ? filterWords(r.f) : '', title: t('report_title') }));
   });
 
   /* ---------- reports nav ---------- */
@@ -1298,7 +1396,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.1.0', APP_BUILD = 57;
+  var APP_VERSION = '3.2.0', APP_BUILD = 58;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -1435,11 +1533,26 @@
   }
 
   /* binary files (.xlsx): Android gets base64, the browser a normal download */
+  function toB64(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    return btoa(bin);
+  }
+  /* opens the phone's share list (WhatsApp, Telegram, email ...); a browser without one saves the file instead */
+  function shareBinary(name, mime, bytes) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.shareFileB64 === 'function') {
+      if (!window.AndroidBridge.shareFileB64(name, mime, toB64(bytes))) toast(t('save_failed'));
+      return;
+    }
+    try {
+      var file = new File([bytes], name, { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(function () { /* closed by the user */ }); return; }
+    } catch (e) { /* no sharing here */ }
+    saveBinary(name, mime, bytes);
+  }
   function saveBinary(name, mime, bytes) {
     if (window.AndroidBridge && typeof window.AndroidBridge.saveFileB64 === 'function') {
-      var bin = '';
-      for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-      var where = window.AndroidBridge.saveFileB64(name, mime, btoa(bin));
+      var where = window.AndroidBridge.saveFileB64(name, mime, toB64(bytes));
       toast(where ? t('saved') + ' ' + where : t('save_failed'));
       return;
     }
@@ -1449,8 +1562,9 @@
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast(t('xlsx_saved'));
+    toast(t('saved') + ' ' + name);
   }
+  var PDF_MIME = 'application/pdf';
   var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   function saveWorkbook(base, wb) {
     if (!wb) return;
@@ -1458,7 +1572,7 @@
   }
 
   $('exportBtn').addEventListener('click', function () {
-    saveFile('cashbook-' + safeName(book().name) + '-' + L.todayStr() + '.csv', 'text/csv', L.buildCsv(book().entries));
+    saveFile('callaabook-' + safeName(book().name) + '-' + L.todayStr() + '.csv', 'text/csv', L.buildCsv(book().entries));
   });
 
   /* ---------- backup: one file with all data and photos ---------- */
@@ -1491,7 +1605,7 @@
   }
   function doBackup() {
     return buildBackup().then(function (r) {
-      var ok = saveFile('cashbook-backup-' + L.todayStr() + '.json', 'application/json', r.text);
+      var ok = saveFile('callaabook-backup-' + L.todayStr() + '.json', 'application/json', r.text);
       if (ok) {
         var c = dataCount();
         setBackupInfo({ last: Date.now(), entries: c.entries, photos: r.photos, snooze: 0 });
@@ -2203,7 +2317,7 @@
           onSubmit: function (v) { b.opening = L.money2(v.o); save(); renderAll(); return null; } });
       } },
       { label: t('m_export'), run: function () {
-        saveFile('cashbook-' + safeName(b.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.buildCsv(b.entries));
+        saveFile('callaabook-' + safeName(b.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.buildCsv(b.entries));
       } },
       { label: t('m_share'), run: function () {
         state.current = b.id; ui.bookOpen = false; save(); showView('settings'); renderAll();

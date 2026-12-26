@@ -1,4 +1,4 @@
-/* Pure data logic for CashBook: no DOM access, so it can be unit-tested in Node. */
+/* Pure data logic for CallaaBook: no DOM access, so it can be unit-tested in Node. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.CBLogic = factory();
@@ -424,16 +424,33 @@
   }
 
   /* All entries of the given books (or all books) inside a date range, newest last, with the book name. */
-  function rangeEntries(state, from, to, bookIds) {
-    var out = [];
+  function rangeEntries(state, from, to, bookIds, extra) {
+    var out = [], names = {}, f = { from: from, to: to };
+    Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; });
+    state.contacts.forEach(function (c) { names[c.id] = (c.name + ' ' + c.phone + ' ' + c.email).toLowerCase(); });
+    f.contactText = function (e) { return names[e.contactId] || ''; };
     state.books.forEach(function (b) {
       if (bookIds && bookIds.indexOf(b.id) < 0) return;
-      filterEntries(b.entries, { from: from, to: to }).forEach(function (e) {
+      filterEntries(b.entries, f).forEach(function (e) {
         var c = {}; Object.keys(e).forEach(function (k) { c[k] = e[k]; });
         c.bookId = b.id; c.book = b.name; out.push(c);
       });
     });
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
+  }
+  /* true when a report shows only some of the entries (then a balance would be misleading) */
+  function isFiltered(f) { return !!(f && ((f.type && f.type !== 'all') || f.category || f.mode || f.by || f.contactId || String(f.q || '').trim())); }
+  /* One row per day that has entries, oldest first: { date, cashIn, cashOut, net, balance } (balance counts on from `opening`). */
+  function dailySummary(entries, opening) {
+    var rows = [], map = {}, bal = opening || 0;
+    entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }).forEach(function (e) {
+      var r = map[e.date];
+      if (!r) { r = map[e.date] = { date: e.date, cashIn: 0, cashOut: 0, net: 0, balance: 0 }; rows.push(r); }
+      if (e.type === 'in') r.cashIn = round2(r.cashIn + e.amount); else r.cashOut = round2(r.cashOut + e.amount);
+      r.net = round2(r.cashIn - r.cashOut);
+    });
+    rows.forEach(function (r) { bal = round2(bal + r.net); r.balance = bal; });
+    return rows;
   }
 
   function monthOf(date) { return date.slice(0, 7); }
@@ -542,7 +559,7 @@
     rowsToCsv: rowsToCsv, calcEval: calcEval, searchAll: searchAll,
     MODES: MODES, KINDS: KINDS, STAFF_ROLES: STAFF_ROLES,
     sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,
-    rangeEntries: rangeEntries,
+    rangeEntries: rangeEntries, isFiltered: isFiltered, dailySummary: dailySummary,
     LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS,
     newId: newId, todayStr: todayStr, isDate: isDate, round2: round2,
     sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,

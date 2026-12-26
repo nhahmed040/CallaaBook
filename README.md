@@ -1,4 +1,6 @@
-# CashBook – Balance & Expense
+# CallaaBook – Cash & Expense
+
+*Called CashBook until 3.1.0. "Callaa" means cash in Afaan Oromoo. The package id (`com.nhahmed.cashbook`), signing key, saved data and online data keep their old names, so it installs over CashBook and nothing is lost.*
 
 A simple, offline cash book for Android (and the browser). Record cash in and cash out, see your balance, and keep several books.
 
@@ -19,6 +21,14 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
+
+## 3.2.0 – New name, PDF sharing, reports from any filter
+
+- **CallaaBook**: new name and icon.
+- **Export report**: quick periods (today, week from Monday, month, year, all), kind of report (all entries, day by day, by category) and filters (type, category, contact, mode, member, search word). **Report of these** in a book's list opens it with the list's filters.
+- A filtered report shows cash in, cash out and net only: an opening or running balance would be misleading when entries are left out.
+- **Share PDF** opens Android's share list (`shareFileB64` in `MainActivity.java`). The PDF is made in the app (`web/pdf.js`): pages are drawn with the phone's fonts and stored as pictures, so text in it cannot be selected. Print (`web/print.js`) uses the same report data.
+- Excel has a **Day by day** sheet. Reports has a **Day by day** panel for the chosen month.
 
 ## 3.1.0 – Opening balance, balance after each entry, simpler screens
 
@@ -81,10 +91,10 @@ The Entries tab opens on a list of your books, newest change first: a business s
 The APK is built automatically by GitHub Actions.
 
 1. Open the **Actions** tab of this repo and choose the latest **Build APK** run
-2. Download the **CashBook-apk** artifact (a zip containing `CashBook.apk`)
-3. Unzip it on your phone and open `CashBook.apk`; allow "Install unknown apps" if Android asks
+2. Download the **CallaaBook-apk** artifact (a zip containing `CallaaBook.apk`)
+3. Unzip it on your phone and open `CallaaBook.apk`; allow "Install unknown apps" if Android asks
 
-To publish a downloadable release, push a tag such as `v1.3`: the workflow attaches `CashBook.apk` to that release. You can also run a build manually from the Actions tab.
+To publish a downloadable release, push a tag such as `v1.3`: the workflow attaches `CallaaBook.apk` to that release. You can also run a build manually from the Actions tab.
 
 ### Updating
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>CashBook – Balance &amp; Expense</title>
+  <title>CallaaBook</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
   </div>
 
   <header class="top">
-    <h1>CashBook</h1>
+    <h1>CallaaBook</h1>
     <div class="bookbar">
       <button type="button" id="searchBtn" class="icon" aria-label="Search" title="Search">🔍</button>
       <button type="button" id="syncDot" class="sync" aria-label="Sync" hidden></button>
@@ -93,7 +93,10 @@
           <select id="byFilter" aria-label="Member"></select>
         </div>
         <p id="filterTotals" class="muted small" hidden></p>
-        <button type="button" id="clearFilters" class="block" data-i18n="clear_filters" hidden>Clear filters</button>
+        <div id="filterActs" class="row" hidden>
+          <button type="button" id="clearFilters" data-i18n="clear_filters">Clear filters</button>
+          <button type="button" id="reportThese" data-i18n="report_these">Report of these</button>
+        </div>
       </div>
 
       <ul id="list" class="list"></ul>
@@ -121,16 +124,48 @@
         <p class="legend small"><span class="dot in"></span><span data-i18n="cash_in">Cash in</span> &nbsp; <span class="dot out"></span><span data-i18n="cash_out">Cash out</span></p>
       </div>
 
+      <details class="panel daypanel"><summary data-i18n="day_by_day">Day by day</summary><div id="dayList"></div></details>
+
       <div class="panel" id="exportPanel">
         <h2 data-i18n="export_report">Export report</h2>
+        <div id="rPeriods" class="chips periods">
+          <button type="button" data-p="today" data-i18n="today">Today</button>
+          <button type="button" data-p="week" data-i18n="p_week">This week</button>
+          <button type="button" data-p="month" data-i18n="p_month">This month</button>
+          <button type="button" data-p="year" data-i18n="p_year">This year</button>
+          <button type="button" data-p="all" data-i18n="all">All</button>
+        </div>
         <div class="row">
           <label class="field"><span data-i18n="from">From</span><input type="date" id="rFrom"></label>
           <label class="field"><span data-i18n="to">To</span><input type="date" id="rTo"></label>
         </div>
-        <label class="field"><span data-i18n="books">Books</span><select id="rScope"></select></label>
         <div class="row">
-          <button type="button" id="rXlsx" class="primary" data-i18n="export_excel">Excel</button>
-          <button type="button" id="rPdf" data-i18n="export_pdf">PDF / print</button>
+          <label class="field"><span data-i18n="books">Books</span><select id="rScope"></select></label>
+          <label class="field"><span data-i18n="r_kind">Report</span><select id="rKind"></select></label>
+        </div>
+        <details id="rMore" class="more entrymore">
+          <summary><b data-i18n="filter">Filter</b> <span id="rFilterText" class="muted"></span></summary>
+          <div class="row">
+            <select id="rType" aria-label="Type">
+              <option value="all" data-i18n="all">All</option>
+              <option value="in" data-i18n="cash_in">Cash in</option>
+              <option value="out" data-i18n="cash_out">Cash out</option>
+            </select>
+            <select id="rCat" aria-label="Category"></select>
+          </div>
+          <div class="row">
+            <select id="rContact" aria-label="Contact"></select>
+            <select id="rMode" aria-label="Payment mode"></select>
+          </div>
+          <select id="rBy" aria-label="Member"></select>
+          <input type="search" id="rQ" data-i18n-ph="search" placeholder="Search category or remark">
+        </details>
+        <p id="rPreview" class="muted small"></p>
+        <button type="button" id="rShare" class="primary block"><span aria-hidden="true">📤</span> <span data-i18n="share_pdf">Share PDF</span></button>
+        <div class="row three">
+          <button type="button" id="rPdf" data-i18n="save_pdf">Save PDF</button>
+          <button type="button" id="rXlsx" data-i18n="export_excel">Excel</button>
+          <button type="button" id="rPrint" data-i18n="print">Print</button>
         </div>
       </div>
     </section>
@@ -254,8 +289,9 @@
   <!-- About -->
   <div id="aboutModal" class="overlay">
     <div class="modal about">
-      <div class="aboutlogo">📒</div>
-      <h2>CashBook – Balance &amp; Expense</h2>
+      <img class="aboutlogo" src="icon.svg" alt="">
+      <h2>CallaaBook</h2>
+      <p class="muted small" data-i18n="app_tag">Cash &amp; Expense</p>
       <p class="muted small" data-i18n="about_desc">Cash books for your money in and out: entries, reports, contacts, sharing and backup.</p>
       <dl class="aboutlist">
         <div><dt data-i18n="app_version">Version</dt><dd id="aboutVersion"></dd></div>
@@ -266,10 +302,12 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_12">New name: CashBook is now CallaaBook. Your data is unchanged</li>
+          <li data-i18n="about_new_13">Share a report as PDF, with any filter, and a day-by-day summary</li>
           <li data-i18n="about_new_10">Opening balance for each book, and the balance after every entry</li>
           <li data-i18n="about_new_11">Shorter entry form, and one Filter button</li>
           <li data-i18n="about_new_8">One backup file with data and photos, a 7-day backup reminder, and Recently deleted (30 days, with Undo)</li>
-          <li data-i18n="about_new_1">Projects were removed: CashBook is now a simple cash book for everyone</li>
+          <li data-i18n="about_new_1">Projects were removed: the app is now a simple cash book for everyone</li>
           <li data-i18n="about_new_2">Contact picker with app users and the phone book, and a call link</li>
           <li data-i18n="about_new_3">The Android Back button no longer loses data or closes the app by accident</li>
           <li data-i18n="about_new_5">Confirmation before anything that cannot be undone</li>
@@ -340,6 +378,7 @@
   <script src="i18n-om.js"></script>
   <script src="i18n-am.js"></script>
   <script src="print.js"></script>
+  <script src="pdf.js"></script>
   <script src="xlsx.js"></script>
   <script src="excel.js"></script>
   <script src="photos.js"></script>

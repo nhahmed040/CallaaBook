@@ -15,7 +15,7 @@
   var HEAD_FILL = 'D9D9D9', SEC_FILL = 'F2F2F2';
 
   function reportWorkbook(opts) {
-    var state = opts.state, list = L.rangeEntries(state, opts.from, opts.to, opts.bookIds);
+    var state = opts.state, list = L.rangeEntries(state, opts.from, opts.to, opts.bookIds, opts.filter), part = L.isFiltered(opts.filter);
     var contactName = {};
     state.contacts.forEach(function (c) { contactName[c.id] = c.name; });
     var tot = L.totals(list);
@@ -23,12 +23,17 @@
     var cell = { border: 'thin' }, num = { border: 'thin', fmt: MONEY, h: 'right' };
 
     var rows = [];
-    rows.push([{ v: opts.title || 'CashBook report', s: { b: true, sz: 16 } }]);
+    rows.push([{ v: opts.title || 'CallaaBook report', s: { b: true, sz: 16 } }]);
     rows.push([{ v: 'Period: ' + (opts.from || '…') + ' to ' + (opts.to || '…') }]);
-    rows.push([]);
-    var open = L.broughtForward(state, opts.from, opts.bookIds);
-    rows.push([{ v: 'Opening balance', s: hs }, { v: 'Cash in', s: hs }, { v: 'Cash out', s: hs }, { v: 'Closing balance', s: hs }]);
-    rows.push([{ v: open, s: num }, { v: tot.cashIn, s: num }, { v: tot.cashOut, s: num }, { f: 'A5+B5-C5', v: r2(open + tot.balance), s: num }]);
+    rows.push(opts.filterText ? [{ v: 'Filter: ' + opts.filterText }] : []);
+    var open = part ? 0 : L.broughtForward(state, opts.from, opts.bookIds);   // a filtered report has no opening or closing balance
+    if (part) {
+      rows.push([{ v: 'Cash in', s: hs }, { v: 'Cash out', s: hs }, { v: 'Net', s: hs }]);
+      rows.push([{ v: tot.cashIn, s: num }, { v: tot.cashOut, s: num }, { f: 'A5-B5', v: tot.balance, s: num }]);
+    } else {
+      rows.push([{ v: 'Opening balance', s: hs }, { v: 'Cash in', s: hs }, { v: 'Cash out', s: hs }, { v: 'Closing balance', s: hs }]);
+      rows.push([{ v: open, s: num }, { v: tot.cashIn, s: num }, { v: tot.cashOut, s: num }, { f: 'A5+B5-C5', v: r2(open + tot.balance), s: num }]);
+    }
     rows.push([]);
     function group(title, keyFn) {
       var m = {};
@@ -70,7 +75,20 @@
       { f: 'SUM(I2:I' + (list.length + 2) + ')', v: tot.cashIn, s: st({ b: true }, num) },
       { f: 'SUM(J2:J' + (list.length + 2) + ')', v: tot.cashOut, s: st({ b: true }, num) },
       { f: 'K2+I' + (list.length + 3) + '-J' + (list.length + 3), v: r2(open + tot.balance), s: st({ b: true }, num) }]);
-    return { sheets: [summary, { name: 'Entries', cols: [12, 16, 10, 18, 22, 10, 16, 26, 14, 14, 14], rows: er, landscape: true }] };
+    if (part) {                       // no running balance: drop the opening row's text and the Balance column
+      er[1] = [{ s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: num }, { s: num }];
+      er = er.map(function (r) { return r.slice(0, 10); });
+    }
+    var days = [[{ v: 'Date', s: hs }, { v: 'Cash in', s: hs }, { v: 'Cash out', s: hs }, { v: part ? 'Net' : 'Balance', s: hs }]];
+    if (!part) days.push([{ v: 'Opening balance', s: cell }, { s: num }, { s: num }, { v: open, s: num }]);
+    L.dailySummary(list, open).forEach(function (d) {
+      var rr = days.length + 1;
+      days.push([{ v: d.date, s: cell }, { v: d.cashIn, s: num }, { v: d.cashOut, s: num }, part ? { f: 'B' + rr + '-C' + rr, v: d.net, s: num } : { f: 'D' + (rr - 1) + '+B' + rr + '-C' + rr, v: d.balance, s: num }]);
+    });
+    var bs = st({ b: true }, num), nd = days.length;
+    days.push([{ v: 'TOTAL', s: { b: true, border: 'thin' } }, { f: 'SUM(B2:B' + nd + ')', v: tot.cashIn, s: bs }, { f: 'SUM(C2:C' + nd + ')', v: tot.cashOut, s: bs },
+      part ? { f: 'SUM(D2:D' + nd + ')', v: tot.balance, s: bs } : { f: 'D2+B' + (nd + 1) + '-C' + (nd + 1), v: r2(open + tot.balance), s: bs }]);
+    return { sheets: [summary, { name: 'Day by day', cols: [18, 16, 16, 16], rows: days }, { name: 'Entries', cols: [12, 16, 10, 18, 22, 10, 16, 26, 14, 14, 14], rows: er, landscape: true }] };
   }
 
   function toBytes(wb) { return X.build(wb); }

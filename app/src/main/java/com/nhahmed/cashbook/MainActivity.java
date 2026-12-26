@@ -53,7 +53,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * Hosts the CashBook web app (bundled from /web) inside a WebView.
+ * Hosts the CallaaBook web app (bundled from /web) inside a WebView.
  * Everything runs offline. The Internet permission is only used by the optional online sync
  * (Settings), and the page can ask for a Google sign-in token (Google blocks sign-in inside a WebView).
  */
@@ -355,12 +355,66 @@ public class MainActivity extends Activity {
 
         @android.webkit.JavascriptInterface
         public String saveFileB64(String name, String mime, String base64) {
-            String type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mime) ? mime : "application/octet-stream";
+            String type = isShareable(mime) ? mime : "application/octet-stream";
             try {
                 byte[] data = android.util.Base64.decode(base64 == null ? "" : base64, android.util.Base64.DEFAULT);
-                return writeDownload(name, type, data, "cashbook.xlsx");
+                return writeDownload(name, type, data, "application/pdf".equals(mime) ? "report.pdf" : "report.xlsx");
             } catch (Exception e) {
                 return "";
+            }
+        }
+
+        private boolean isShareable(String mime) {
+            return "application/pdf".equals(mime)
+                    || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mime);
+        }
+
+        /** Opens Android's share list (WhatsApp, Telegram, email ...) with a file given as base64. False if it could not. */
+        @android.webkit.JavascriptInterface
+        public boolean shareFileB64(String name, final String mime, String base64) {
+            if (!isShareable(mime) || base64 == null) {
+                return false;
+            }
+            try {
+                String safe = name == null ? "" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+                if (safe.isEmpty() || safe.startsWith(".")) {
+                    safe = "report" + ("application/pdf".equals(mime) ? ".pdf" : ".xlsx");
+                }
+                File dir = new File(getCacheDir(), "share");
+                if (!dir.isDirectory() && !dir.mkdirs()) {
+                    return false;
+                }
+                File[] old = dir.listFiles();
+                if (old != null) {
+                    for (File f : old) {
+                        // earlier shares are not needed any more; an hour leaves time for a slow upload
+                        if (System.currentTimeMillis() - f.lastModified() > 3600000L) {
+                            f.delete();
+                        }
+                    }
+                }
+                File file = new File(dir, safe);
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    out.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                }
+                final Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", file);
+                runOnUiThread(() -> {
+                    try {
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType(mime);
+                        send.putExtra(Intent.EXTRA_STREAM, uri);
+                        send.setClipData(ClipData.newRawUri("", uri));
+                        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(send, null);
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Could not open the share list", Toast.LENGTH_LONG).show();
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                return false;
             }
         }
 
@@ -418,7 +472,7 @@ public class MainActivity extends Activity {
         public void printHtml(final String title, final String html) {
             runOnUiThread(() -> {
                 try {
-                    final String name = title == null || title.isEmpty() ? "CashBook" : title;
+                    final String name = title == null || title.isEmpty() ? "CallaaBook" : title;
                     if (printView != null) {
                         printView.destroy();
                     }
