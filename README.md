@@ -22,6 +22,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.3.1
+
+- Buttons on a person's page fit narrow phones in every language; "Amount" no longer reads "Total" in Afaan Oromoo and Amharic.
+
 ## 3.3.0 – Debts and person statement
 
 - New **Debts** tab: a running account per person. *I gave* / *I got* (goods or money) with amount, date, pay-back date and what it was for; the difference is what they owe you or you owe. Payments settle the oldest amounts first.
