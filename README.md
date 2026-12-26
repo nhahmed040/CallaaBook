@@ -28,7 +28,7 @@ The online backup is now saved in `backups/<uid>/cashbook`. Before, it replaced 
 
 **Do not use 3.0.0.** On its first sync it deleted the user's online projects, but the same Firebase database is used by the Construction Project Management app. 3.0.1 removes that clean-up: CashBook no longer reads or changes `projects/`, `pinvites/` or `users/<uid>/projects`.
 
-Do not publish this repository's `firebase-rules.json` over the live rules, and do not remove the `projects` / `pinvites` rules: the Construction Project Management app needs them and its own rules file is newer.
+`firebase-rules.json` in this repository now holds the rules of all apps on this Firebase (CashBook, Construction Project Management and TruckBook) and is safe to publish. Do not remove the `projects`, `pinvites`, `plog` or `truckbook` parts: the other apps need them.
 
 ## 3.0.0 – Projects removed
 
