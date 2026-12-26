@@ -104,6 +104,45 @@
       </div>
     </section>
 
+    <!-- DEBTS -->
+    <section id="view-debts" class="view" hidden>
+      <div id="debtHome">
+        <div class="summary">
+          <div class="card in"><span class="label" data-i18n="d_they_owe">They owe you</span><span class="value" id="dThey"></span></div>
+          <div class="card out"><span class="label" data-i18n="d_you_owe">You owe</span><span class="value" id="dMe"></span></div>
+        </div>
+        <div id="debtForeign" class="bkbanner" hidden><p data-i18n="d_foreign"></p><button type="button" id="debtClaim" data-i18n="d_claim">Save them to this account</button></div>
+        <div id="debtTabs" class="chips periods">
+          <button type="button" data-d="open" data-i18n="d_open">Open</button>
+          <button type="button" data-d="late" data-i18n="d_overdue">Overdue</button>
+          <button type="button" data-d="done" data-i18n="d_settled">Settled</button>
+        </div>
+        <input type="search" id="debtQ" data-i18n-ph="d_search" placeholder="Search a person" hidden>
+        <ul id="debtList" class="list"></ul>
+        <p id="debtEmpty" class="empty"></p>
+        <button type="button" id="debtSharePdf" class="block"><span aria-hidden="true">📤</span> <span data-i18n="d_list_pdf">List of debts (PDF)</span></button>
+        <div id="debtNotif" class="panel"><label class="check"><input type="checkbox" id="debtNotifOn"> <span data-i18n="d_nt_on">Remind me on due dates</span></label><p id="debtNotifNote" class="muted small"></p></div>
+      </div>
+      <div id="debtPerson" hidden>
+        <div class="booktitle">
+          <button type="button" id="dpBack" class="icon" data-i18n-aria="back" aria-label="Back">←</button>
+          <div class="btext"><b id="dpName"></b><small id="dpPhone"></small></div>
+          <button type="button" id="dpMenu" class="icon dpmenu" aria-label="Menu">⋮</button>
+        </div>
+        <div class="summary"><div id="dpCard" class="card balance"><span class="label" id="dpOwes"></span><span class="value" id="dpNet"></span><small id="dpDue" class="openline"></small></div></div>
+        <div class="row dpacts">
+          <button type="button" id="dpGave" class="gave">↑ <span data-i18n="d_gave">I gave</span></button>
+          <button type="button" id="dpGot" class="got">↓ <span data-i18n="d_got">I got</span></button>
+        </div>
+        <div class="row dpacts2">
+          <a id="dpCall" class="btnlike"><span aria-hidden="true">📞</span> <span data-i18n="call">Call</span></a>
+          <button type="button" id="dpRemind"><span aria-hidden="true">💬</span> <span data-i18n="d_remind">Remind</span></button>
+          <button type="button" id="dpPdf"><span aria-hidden="true">📤</span> <span data-i18n="d_statement">Statement</span></button>
+        </div>
+        <ul id="dpList" class="list"></ul>
+      </div>
+    </section>
+
     <!-- REPORTS -->
     <section id="view-reports" class="view" hidden>
       <div class="monthnav">
@@ -233,6 +272,7 @@
 
   <nav class="tabs">
     <button type="button" data-view="entries" class="active"><span>📒</span><b data-i18n="entries">Entries</b></button>
+    <button type="button" data-view="debts"><span>🤝</span><b data-i18n="debts">Debts</b><i id="debtBadge" class="badge" hidden></i></button>
     <button type="button" data-view="reports"><span>📊</span><b data-i18n="reports">Reports</b></button>
     <button type="button" data-view="settings"><span>⚙️</span><b data-i18n="settings">Settings</b></button>
   </nav>
@@ -302,6 +342,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_14">Debts: who owes you and whom you owe, with due dates, reminders and statements</li>
           <li data-i18n="about_new_12">New name: CashBook is now CallaaBook. Your data is unchanged</li>
           <li data-i18n="about_new_13">Share a report as PDF, with any filter, and a day-by-day summary</li>
           <li data-i18n="about_new_10">Opening balance for each book, and the balance after every entry</li>

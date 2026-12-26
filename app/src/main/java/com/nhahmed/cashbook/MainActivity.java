@@ -101,9 +101,9 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Stay inside the bundled app; only phone and email links open the dialer / mail app.
+                // Stay inside the bundled app; only phone, email, SMS and WhatsApp links open their own app.
                 String url = request.getUrl().toString();
-                if (url.startsWith("mailto:") || url.startsWith("tel:")) {
+                if (url.startsWith("mailto:") || url.startsWith("tel:") || url.startsWith("sms:") || url.startsWith("https://wa.me/")) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
                     } catch (Exception e) {

@@ -34,7 +34,7 @@ window.CB_I18N = {
   om: {
     entries: 'Galmeewwan', reports: 'Gabaasa', settings: 'Qindaa\'ina',
     balance: 'Hafaa (balansii)', net: 'Hafaa', cash_in: 'Galii', cash_out: 'Baasii',
-    add_entry: 'Galmee itti dabali', edit_entry: 'Galmee sirreessi', amount: 'Hanga', date: 'Guyyaa',
+    add_entry: 'Galmee itti dabali', edit_entry: 'Galmee sirreessi', amount: 'Hanga maallaqaa', date: 'Guyyaa',
     category: 'Gosa', remark: 'Yaada (dirqama miti)', save: 'Olkaa\'i', cancel: 'Dhiisi', delete: 'Haqi',
     search: 'Gosa yookaan yaada barbaadi', all: 'Hunda', from: 'Eegaluu', to: 'Hanga', clear_filters: 'Calaltuu haqi',
     no_entries: 'Galmeen hin jiru. Dabaluuf + tuqi.', no_match: 'Galmeen calaltuu keessan wajjin walsimu hin jiru.', filtered: 'Calalame',

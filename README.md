@@ -22,6 +22,13 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.3.0 – Debts and person statement
+
+- New **Debts** tab: a running account per person. *I gave* / *I got* (goods or money) with amount, date, pay-back date and what it was for; the difference is what they owe you or you owe. Payments settle the oldest amounts first.
+- **Separate from the books** until money really moves: "Did money move?" records a cash entry in the book you choose. The record and that entry stay in step when either is edited.
+- **Statement** of a person as PDF or print (debts only, or with all other cash entries of that person), and a list of all debts. **Remind** opens WhatsApp or SMS with the text ready. Phone notifications at 9:00 on the pay-back date and the day before (Android, off until switched on).
+- Online the debts are in `users/<uid>/callaabook/debts/<id>` as `{u, d}` or `{u, x: 1}` (deleted); the newest version of a record wins. They are private to the account: they are on all your phones but are not part of a shared book. No change to the database rules.
+
 ## 3.2.0 – New name, PDF sharing, reports from any filter
 
 - **CallaaBook**: new name and icon.

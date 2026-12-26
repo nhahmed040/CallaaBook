@@ -112,6 +112,85 @@
     return { id: str(b.id, 40) || ('biz' + newId()), name: name, staff: mapList(b.staff, sanitizeStaff, 200) };
   }
 
+  /* ---------- debts ----------
+     A running account per person. Every record says what moved: 'gave' = I gave goods or money, 'got' = I got goods or money.
+     gave - got = what the person owes me (negative: what I owe). It is separate from the cash books; `entryId` points to the
+     cash entry when money really moved. `u` = time of the last change (the newest version wins when phones sync); a deleted
+     record stays as { id, u, x: 1 } so that the deletion reaches the other phones too. */
+  function sanitizeDebt(d) {
+    if (!d || typeof d !== 'object' || !validId(d.id)) return null;
+    var u = typeof d.u === 'number' && isFinite(d.u) && d.u > 0 ? d.u : 1;
+    if (d.x === 1) return { id: d.id, u: u, x: 1 };
+    var amt = round2(Number(d.amount)), name = str(d.person, 60).replace(/\s+/g, ' ');
+    if (!isFinite(amt) || amt <= 0 || !name) return null;
+    return { id: d.id, u: u, person: name, phone: str(d.phone, 30), type: d.type === 'got' ? 'got' : 'gave', amount: amt,
+      date: isDate(d.date) ? d.date : todayStr(), due: isDate(d.due) ? d.due : '', note: str(d.note, 80), entryId: validId(d.entryId) ? d.entryId : 0 };
+  }
+  function personKey(name) { return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function byDate(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }
+  /* One account per person: totals, records (oldest first, with the balance after each) and what is due.
+     Payments settle the oldest amounts first, so a due date only counts while its amount is still open. */
+  function debtPeople(debts, today) {
+    var map = {}, out = [], soon = addDaysStr(today, 3);
+    (debts || []).forEach(function (d) {
+      if (d.x) return;
+      var k = personKey(d.person), p = map[k];
+      if (!p) { p = map[k] = { key: k, name: d.person, phone: '', records: [], gave: 0, got: 0, net: 0, open: [], due: '', overdue: 0, level: '' }; out.push(p); }
+      p.records.push(d);
+    });
+    out.forEach(function (p) {
+      var bal = 0;
+      p.records.sort(byDate);
+      p.records = p.records.map(function (d) {
+        if (d.type === 'gave') p.gave = round2(p.gave + d.amount); else p.got = round2(p.got + d.amount);
+        bal = round2(bal + (d.type === 'gave' ? d.amount : -d.amount));
+        p.name = d.person; if (d.phone) p.phone = d.phone;
+        return { d: d, balance: bal };
+      });
+      p.net = bal;
+      if (!p.net) return;
+      var side = p.net > 0 ? 'gave' : 'got', paid = p.net > 0 ? p.got : p.gave;
+      p.records.forEach(function (r) {
+        if (r.d.type !== side) return;
+        var use = Math.min(paid, r.d.amount), left = round2(r.d.amount - use);
+        paid = round2(paid - use);
+        if (left > 0) p.open.push({ id: r.d.id, left: left, due: r.d.due });
+      });
+      p.open.forEach(function (o) {
+        if (!o.due) return;
+        if (!p.due || o.due < p.due) p.due = o.due;
+        if (o.due < today) p.overdue = round2(p.overdue + o.left);
+      });
+      p.level = !p.due ? '' : p.due < today ? 'overdue' : p.due <= soon ? 'soon' : 'later';
+    });
+    return out;
+  }
+  /* local list + online copy { id: {u, d: text | x: 1} } -> { list, push, changed }: for every record the newest version wins */
+  function mergeDebts(local, remote) {
+    var list = [], push = {}, changed = false, seen = {};
+    remote = remote && typeof remote === 'object' ? remote : {};
+    function wire(d) { if (d.x) return { u: d.u, x: 1 }; var c = {}; Object.keys(d).forEach(function (k) { if (k !== 'u') c[k] = d[k]; }); return { u: d.u, d: JSON.stringify(c) }; }
+    function read(id, r) {
+      if (!r || typeof r !== 'object') return null;
+      if (r.x === 1) return sanitizeDebt({ id: Number(id), u: r.u, x: 1 });
+      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; return sanitizeDebt(o); } catch (e) { return null; }
+    }
+    local.forEach(function (d) {
+      seen[d.id] = 1;
+      var r = read(d.id, remote[d.id]);
+      if (r && r.u > d.u) { list.push(r); changed = true; return; }
+      if (!r || r.u < d.u) push[d.id] = wire(d);
+      list.push(d);
+    });
+    Object.keys(remote).forEach(function (id) {
+      if (seen[id]) return;
+      var r = read(id, remote[id]);
+      if (r) { list.push(r); if (!r.x) changed = true; }
+    });
+    return { list: list, push: push, changed: changed };
+  }
+  function addDaysStr(s, n) { var d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
   /* ---------- whole state ---------- */
   function defaultState() {
     return {
@@ -120,6 +199,7 @@
       settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '' },
       books: [{ id: 'main', name: 'Main', businessId: '', opening: 0, entries: [] }],
       contacts: [],
+      debts: [],
       businesses: [],
       business: '',
       trash: []
@@ -244,6 +324,7 @@
         s.current = typeof raw.current === 'string' && seenIds[raw.current] ? raw.current : books[0].id;
       }
     }
+    s.debts = mapList(raw.debts, sanitizeDebt, 20000);
     s.trash = sanitizeTrash(raw.trash);
     return s;
   }
@@ -568,6 +649,7 @@
     totals: totals, bookBalance: bookBalance, runningBalances: runningBalances, broughtForward: broughtForward, money2: money2, filterEntries: filterEntries, monthOf: monthOf,
     monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
     photoIds: photoIds,
+    sanitizeDebt: sanitizeDebt, personKey: personKey, debtPeople: debtPeople, mergeDebts: mergeDebts,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

@@ -654,3 +654,21 @@ img.aboutlogo { width: 76px; height: 76px; display: block; margin: 0 auto 8px; }
 body.view-reports .top h1, body.view-settings .top h1 { font-size: 0; gap: 0; }
 #exportPanel details.entrymore { margin-bottom: 0; }
 #rPreview { margin: 6px 0 10px; }
+
+/* ---- v3.3: debts ---- */
+body.view-debts .bookbar select, body.view-debts #bookBtn { display: none; }
+.tabs button { position: relative; }
+.badge { position: absolute; top: 4px; right: calc(50% - 26px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--out); color: #fff; font: 700 .68rem/18px inherit; font-style: normal; font-size: .68rem; line-height: 18px; text-align: center; }
+.detail.late { color: var(--out); font-weight: 600; }
+#debtQ { margin-bottom: 12px; }
+#debtSharePdf, #debtNotif { margin-top: 14px; }
+#debtNotifNote { margin: 6px 0 0; }
+.booktitle .dpmenu { margin-left: auto; }
+.card.balance.iowe { background: linear-gradient(120deg, #b03a2e, #e06a4f); }
+.dpacts, .dpacts2 { margin-bottom: 12px; }
+.dpacts button { font-weight: 700; color: #fff; border: 0; }
+.dpacts .gave { background: #c0392b; } .dpacts .got { background: #12805c; }
+.dpacts2 > * { padding-left: 6px; padding-right: 6px; font-size: .9rem; }
+.btnlike { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; padding: 10px 6px; }
+.item .ico { flex: none; }
+.dpacts2 > * { white-space: nowrap; flex-wrap: nowrap; font-size: .84rem; }

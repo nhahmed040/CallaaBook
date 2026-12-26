@@ -234,6 +234,10 @@
       });
     }
 
+    /* debts: private to the account, the same on all its phones */
+    function debtsGet() { return db('GET', 'users/' + cfg().uid + '/callaabook/debts'); }
+    function debtsPush(map) { return Object.keys(map).length ? db('PATCH', 'users/' + cfg().uid + '/callaabook/debts', map) : Promise.resolve(null); }
+
     /* shared books */
     function createBook(id, name) {
       var me = cfg(), pr = me.profile || {};
@@ -277,6 +281,7 @@
 
     return {
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
+      debtsGet: debtsGet, debtsPush: debtsPush,
       backupPut: backupPut, backupGet: backupGet,
       createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
