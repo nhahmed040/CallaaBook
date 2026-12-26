@@ -34,7 +34,6 @@
     <!-- ENTRIES -->
     <section id="view-entries" class="view">
       <div id="booksHome">
-        <button type="button" id="remindBanner" class="remind" hidden></button>
         <div id="backupBanner" class="bkbanner" hidden></div>
         <div class="bizbar">
           <button type="button" id="bizBar" class="bizcard">
@@ -100,13 +99,6 @@
       <ul id="list" class="list"></ul>
       <p id="empty" class="empty" data-i18n="no_entries">No entries yet. Tap + to add one.</p>
       </div>
-    </section>
-
-    <!-- PROJECTS -->
-    <section id="view-projects" class="view" hidden>
-      <div id="remindBox"></div>
-      <div id="projList"></div>
-      <div id="projDetail" hidden></div>
     </section>
 
     <!-- REPORTS -->
@@ -186,14 +178,6 @@
 
       <button type="button" id="aboutBtn" class="block"><span aria-hidden="true">ℹ️</span> <span data-i18n="about">About</span></button>
 
-      <div class="panel" id="notifPanel" hidden>
-        <h2>🔔 <span data-i18n="nt_title">Phone notifications</span></h2>
-        <p class="muted small" id="notifNote"></p>
-        <label class="check"><input type="checkbox" id="notifOn"> <span data-i18n="nt_on">Remind me on my phone</span></label>
-        <button type="button" id="notifTest" class="block" data-i18n="nt_test">Send a test notification</button>
-        <button type="button" id="remReset" class="block" data-i18n="rem_show_hidden">Show hidden reminders again</button>
-      </div>
-
       <div class="panel">
         <h2 data-i18n="data">Data</h2>
         <p id="backupState" class="muted small"></p>
@@ -201,7 +185,6 @@
         <button type="button" id="restoreBtn" class="block" data-i18n="restore">Restore from file</button>
         <button type="button" id="prerestoreBtn" class="block" data-i18n="prerestore" hidden>Undo last restore</button>
         <button type="button" id="trashBtn" class="block">Recently deleted</button>
-        <input type="file" id="boqFile" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" hidden>
         <input type="file" id="restoreFile" accept=".json,.csv,application/json,text/csv,text/plain" hidden>
         <button type="button" id="exportBtn" class="block" data-i18n="export_csv">Export this book (CSV)</button>
         <button type="button" id="clearBtn" class="block danger" data-i18n="clear_book">Clear this book</button>
@@ -215,7 +198,6 @@
 
   <nav class="tabs">
     <button type="button" data-view="entries" class="active"><span>📒</span><b data-i18n="entries">Entries</b></button>
-    <button type="button" data-view="projects"><span>🏗️</span><b data-i18n="projects">Projects</b></button>
     <button type="button" data-view="reports"><span>📊</span><b data-i18n="reports">Reports</b></button>
     <button type="button" data-view="settings"><span>⚙️</span><b data-i18n="settings">Settings</b></button>
   </nav>
@@ -245,13 +227,6 @@
       </div>
       <input type="text" id="note" data-i18n-ph="remark" placeholder="Remark (optional)" maxlength="80">
       <div id="entryPhotos"></div>
-      <div id="entryProject" class="stack" hidden>
-        <label class="field"><span data-i18n="cost_code">Cost code</span><select id="codeSel"></select></label>
-        <label class="field" id="secField" hidden><span data-i18n="boq_section">BoQ section</span><select id="secSel"></select></label>
-        <input type="text" id="party" list="partyList" data-i18n-ph="payee" placeholder="Payee / supplier" maxlength="60">
-        <datalist id="partyList"></datalist>
-        <label class="field"><span id="linkLabel"></span><select id="linkSel"></select></label>
-      </div>
       <div class="row">
         <button type="button" id="cancelEntry" data-i18n="cancel">Cancel</button>
         <button type="submit" class="primary" data-i18n="save">Save</button>
@@ -265,7 +240,6 @@
     <div class="modal">
       <h2 data-i18n="books">Books</h2>
       <input type="text" id="bookName" data-i18n-ph="book_name" placeholder="Book name" maxlength="40">
-      <label class="field"><span data-i18n="project">Project</span><select id="bookProject"></select></label>
       <label class="field" id="bookBizField"><span data-i18n="business">Business</span><select id="bookBiz"></select></label>
       <button type="button" id="newBook" class="primary block" data-i18n="new_book">New book</button>
       <button type="button" id="renameBook" class="block" data-i18n="rename_book">Rename</button>
@@ -279,7 +253,7 @@
     <div class="modal about">
       <div class="aboutlogo">📒</div>
       <h2>CashBook – Balance &amp; Expense</h2>
-      <p class="muted small" data-i18n="about_desc">Cash books, projects, bills of quantities and payment certificates for contractors.</p>
+      <p class="muted small" data-i18n="about_desc">Cash books for your money in and out: entries, reports, contacts, sharing and backup.</p>
       <dl class="aboutlist">
         <div><dt data-i18n="app_version">Version</dt><dd id="aboutVersion"></dd></div>
         <div><dt data-i18n="created_by">Created by</dt><dd>Nuh Ahmed</dd></div>
@@ -289,23 +263,21 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
-          <li data-i18n="about_new_9">Share a whole project: view only or can edit</li>
           <li data-i18n="about_new_8">One backup file with data and photos, a 7-day backup reminder, and Recently deleted (30 days, with Undo)</li>
-          <li data-i18n="about_new_1">Summary lines and group titles in the BoQ build the Summary sheet</li>
-          <li data-i18n="about_new_2">Variation Order per certificate with its own Excel sheet</li>
-          <li data-i18n="about_new_3">Due from client counts tax once receipts are entered</li>
-          <li data-i18n="about_new_4">Contractor name from project details on every sheet and printout</li>
+          <li data-i18n="about_new_1">Projects were removed: CashBook is now a simple cash book for everyone</li>
+          <li data-i18n="about_new_2">Contact picker with app users and the phone book, and a call link</li>
+          <li data-i18n="about_new_3">The Android Back button no longer loses data or closes the app by accident</li>
           <li data-i18n="about_new_5">Confirmation before anything that cannot be undone</li>
         </ul>
       </details>
       <details class="aboutsec">
         <summary data-i18n="about_help_title">How to</summary>
         <ul>
-          <li data-i18n="about_help_1">Certificate: Projects → Client → ➕. Work before VAT + VAT − retention − advance repayment − penalty = net pay. Withholding and VAT withheld come off after it.</li>
-          <li data-i18n="about_help_2">Variation orders: when executed BoQ quantity goes over the contract quantity, the excess is shown as Variation order 1, 2, … on the certificate. For extra work not in the BoQ tap “Extra items”.</li>
-          <li data-i18n="about_help_3">BoQ: the ⋯ on a row inserts items or summary rows above or below, and moves rows. A summary row adds up the rows above it back to the previous one.</li>
+          <li data-i18n="about_help_1">Add an entry: open a book and tap +. Tap a recent category to fill it fast; 🧮 opens a calculator.</li>
+          <li data-i18n="about_help_2">Contacts: choose one in an entry (saved, app users or phone book). Tap the call link to phone them.</li>
+          <li data-i18n="about_help_3">Reports: month totals and charts, and Excel or PDF export for any date range.</li>
           <li data-i18n="about_help_4">Share a book: Entries → ⋮ on a book → Share with people. Sign in under Settings → Online sync first.</li>
-          <li data-i18n="about_help_5">Excel and PDF: certificate and Summary BOQ buttons are in Projects; the report export is in Reports.</li>
+          <li data-i18n="about_help_5">Backup all data in Settings keeps entries and photos. Deleted things stay 30 days in Recently deleted.</li>
         </ul>
       </details>
       <p class="muted small" data-i18n="about_privacy">Your data stays on this phone. It goes online only if you sign in to Online sync.</p>
@@ -328,7 +300,7 @@
     </form>
   </div>
 
-  <!-- Generic form (projects, bills, certificates, workers, payments) -->
+  <!-- Generic form (contacts, businesses, staff) -->
   <div id="formModal" class="overlay">
     <form id="formForm" class="modal" autocomplete="off">
       <h2 id="formTitle"></h2>
@@ -358,14 +330,12 @@
 
   <script src="logic.js"></script>
   <script src="i18n.js"></script>
-  <script src="i18n-projects.js"></script>
   <script src="i18n-more.js"></script>
   <script src="i18n-contacts.js"></script>
   <script src="i18n-om.js"></script>
   <script src="i18n-am.js"></script>
   <script src="print.js"></script>
   <script src="xlsx.js"></script>
-  <script src="xlsxread.js"></script>
   <script src="excel.js"></script>
   <script src="photos.js"></script>
   <script src="calendar.js"></script>

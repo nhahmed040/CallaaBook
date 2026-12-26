@@ -4,16 +4,6 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 ## Features
 
-- **Construction projects** (Projects tab), separate from your cash books:
-  - **Budget vs actual** by cost code (materials, labour, equipment, subcontract, transport, fuel, permits, overhead, other), with over-budget warnings
-  - **Supplier bills** with part payments and a "who you owe" list; paying a bill can create the cash-out entry in a linked book
-  - **Client payments**: contract sum, advance, payment certificates with retention, VAT and withholding, and what the client still owes
-  - **Daily labour**: workers, daily rates, attendance by day, and weekly wages that post to your costs
-  - **Linked cash books**: link one or more cash books to a project so real cash and project costs agree
-  - **Bill of quantities (BoQ)**: add items or import them from CSV, record work done to date per item, see physical progress, and create the next payment certificate from the progress (only work not yet certified)
-  - **Printable payment certificate and project statement** (A4): opens the Android print dialog, where you choose "Save as PDF" or print
-  - **Photos** on cash entries, supplier bills and the project (site progress), stored on the phone
-  - Project report export (CSV)
 - **Multiple cashbooks** (Shop, Home, Project…), each with its own balance
 - **Add, edit and delete entries** (tap an entry to edit it)
 - **Search and filters** by category, remark, type and date range
@@ -27,9 +17,20 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 - **Online sync and backup** (optional, Settings → Online sync & backup): sign up with your name, phone, company and role. After that **all your books sync automatically** to your account and appear on any phone where you sign in, you can back up and restore everything, and you can share a book with another person. The owner chooses per invite whether the other person can **edit** or **view only**, can change a person's role later, remove them, or stop sharing. Changes sync automatically (and with "Sync now"); edits made on both phones merge entry by entry, the newest edit wins. Photos, projects and PINs are not uploaded.
 - Data stays on your device unless you turn on online backup or sharing. The only permission is Internet, used only for that.
 
-> The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-projects.js`, `web/i18n-more.js`).
-> New projects start with VAT 15% and retention 5% as placeholders. Set VAT, withholding tax, retention and advance to what your contract says.
+> The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
+
+## 3.0.0 – Projects removed
+
+CashBook is now a plain cash book for everyone. The whole **Projects** part is gone: construction projects, the bill of quantities and its Excel import, payment certificates, advance payment, retention and final payment, variation orders, supplier bills, labour, site diary, project sharing, reminders and phone notifications.
+
+- **Your cash books are untouched**: books, entries, photos, contacts, businesses, Reports, the Excel/PDF report export, backup and restore, sharing a book, the contact picker and the Back button all work as before.
+- **Project data is deleted** the first time 3.0.0 opens: projects, their trash entries, the old reminder settings and the phone-notification alarms are removed from the phone. There is no backup of this data. Older backup files that contain projects can still be restored; the projects in them are ignored.
+- **Online**: the first time you sync after updating, projects you own online (and their invites) are deleted, projects you only joined are left (your own membership is removed) and your project list is cleared. Books are not touched. The `projects` rules in `firebase-rules.json` stay so this clean-up can run; they can be deleted from the Firebase rules later.
+- Entries lose the old cost-code, section, bill and certificate fields; the payee/contact stays.
+- The code of the removed features is still in the git history (up to 2.25.2).
+
+_Older notes below describe features that no longer exist in the app (Projects) up to 2.25.2._
 
 ## New in 2.0
 

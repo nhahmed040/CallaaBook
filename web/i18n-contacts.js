@@ -3,13 +3,14 @@
 (function () {
   var add = {
     en: {
+      required: 'Please fill in the required fields',
       pg_previous: 'Previous', pg_current: 'Current (this payment)', pg_upto: 'Up to date', pg_cols: 'Box = Current quantity for this payment',
       cert_refresh: 'Refresh from progress', cert_refresh_confirm: 'Update this draft certificate from the current progress? Its quantities and amount will be recalculated.', cert_refreshed: 'Certificate {no} updated. Work: {gross}', cert_locked: '🔒 Locked: quantities are frozen. New progress counts for the next payment.', cert_stale: 'Progress changed since this certificate was made', cert_refresh_then: 'Refresh from progress, then continue', cert_keep_asis: 'Continue without refreshing', cert_unlock_confirm: 'Set this certificate back to Draft? Its quantities can then change.', cert_unlock_old: 'Only the latest certificate can be set back to Draft.', qty_locked: 'Quantity is locked by certificates: at least {n}. Set the latest certificate back to Draft first.',
       rem_open: 'Open', rem_paid: 'Mark as paid (record payment)', rem_received: 'Mark as received (record payment)', rem_snooze: 'Remind me again in {n} day(s)', rem_snoozed: 'Hidden for {n} day(s)', rem_hide: 'Hide this reminder', rem_hidden: 'Reminder hidden. Settings → Show hidden reminders again.', rem_show_hidden: 'Show hidden reminders again', rem_restored: 'All reminders are shown again',
       nt_title: 'Phone notifications', nt_on: 'Remind me on my phone', nt_note: 'A notification at 8:00 each morning when something is overdue or due soon, and one at 9:00 on the day a bill or payment is due. The list refreshes whenever you open the app (it covers the next 14 days).', nt_blocked: 'Notifications are blocked for CashBook. Allow them in Android Settings → Apps → CashBook → Notifications.', nt_test: 'Send a test notification', nt_test_title: 'CashBook test', nt_test_text: 'Notifications work. You will get reminders here.', nt_test_sent: 'A test notification will arrive in a few seconds',
       nt_summary_title: 'CashBook: {n} need attention', nt_overdue: '{n} overdue', nt_due_bill: 'Bill due today', nt_due_cert: 'Client payment due', nt_due_wages: 'Workers: unpaid wages',
       boq_section: 'BoQ section', pf_sections: 'Cost against each BoQ section (cost / contract value)', pf_untagged: 'Not tagged to a section',
-      cn_wages: 'Oldest unpaid day was {n} days ago', guide_title: 'Welcome to CashBook', guide_1: '📒 Cash books: record cash in and cash out. Tap + on any book. Tap a recent category to add fast. 🧮 helps you calculate.', guide_2: '🏗️ Projects: BoQ, progress, payment certificates, bills, workers and the site diary for each job.', guide_3: '📸 Add photos of receipts with the camera. 🔍 finds anything fast.', guide_4: '💾 Back up often (Settings → Backup all data). Deleted things stay 30 days in Recently deleted.', guide_ok: 'Start', guide_show: 'Show the quick guide',
+      cn_wages: 'Oldest unpaid day was {n} days ago', guide_title: 'Welcome to CashBook', guide_1: '📒 Cash books: record cash in and cash out. Tap + on any book. Tap a recent category to add fast. 🧮 helps you calculate.', guide_2: '🔍 Search finds any entry fast. Contacts: pick from your saved contacts, app users or phone book.', guide_3: '📸 Add photos of receipts with the camera. 🔍 finds anything fast.', guide_4: '💾 Back up often (Settings → Backup all data). Deleted things stay 30 days in Recently deleted.', guide_ok: 'Start', guide_show: 'Show the quick guide',
       diary: 'Diary', diary_add: 'Add diary entry', diary_empty: 'No diary entries yet. Write what happened on site today.', diary_weather: 'Weather', diary_workers: 'Workers on site', diary_workers_short: 'workers', diary_work: 'Work done', diary_problems: 'Problems / delays', diary_visitors: 'Visitors / inspections', diary_report: 'Progress report', diary_confirm_delete: 'Delete this diary entry?',
       wx_sunny: 'Sunny', wx_cloudy: 'Cloudy', wx_rain: 'Rain', wx_windy: 'Windy', wx_hot: 'Very hot',
       supplier_stmt: 'Supplier statement', worker_stmt: 'Worker statement', stmt_print: 'Print / share', stmt_csv: 'Export CSV', stmt_billed: 'Billed', stmt_earned: 'Earned', stmt_unpaid: 'Not yet paid', stmt_this_week: 'This week', stmt_this_month: 'This month', stmt_all: 'All time', worker: 'Worker', edit: 'Edit',
@@ -52,7 +53,7 @@
       trash_days_left: '{n} days left', restore_item: 'Restore', trash_forever: 'Delete “{name}” for good? It cannot be restored afterwards.',
       trash_no_parent: 'Restore the project first, then this item.', trash_kind_entry: 'Entry', trash_kind_boqrow: 'BoQ row', trash_kind_bill: 'Bill',
       trash_kind_cert: 'Certificate', trash_kind_contact: 'Contact', trash_kind_project: 'Project', trash_kind_book: 'Book',
-      last_backup: 'Last backup: {d} ({e} entries, {p} projects)', no_backup_yet: 'No backup yet. Back up now so your work is safe.',
+      last_backup: 'Last backup: {d} ({e} entries)', no_backup_yet: 'No backup yet. Back up now so your work is safe.',
       backup_overdue: 'Your last backup was {n} days ago. Save a backup file.', backup_never: 'You have no backup yet. Save one now.',
       backup_now: 'Back up now', bk_later: 'Later', prerestore: 'Undo last restore',
       prerestore_confirm: 'Go back to the data you had before the last restore?',
@@ -97,17 +98,18 @@
       variation_note: 'Added to this certificate’s work before VAT.', variation_total_all: 'Variation orders (all certificates)',
       cl_adv_repay: 'Advance repayment {p} – recovered', cl_adv_balance: 'Advance still to recover', cl_vat: 'VAT {p}', cl_retention: 'Retention {p} – held',
       cl_wht: 'Withholding tax {p}', cl_vat_wht: 'VAT withheld {p} of VAT', cl_amounts_note: 'Amounts are totals from the certificates so far.',
-      about_desc: 'Cash books, projects, bills of quantities and payment certificates for contractors.', about_new_title: 'What’s new', about_help_title: 'How to',
-      about_new_1: 'Summary lines and group titles in the BoQ build the Summary sheet', about_new_2: 'Variation Order per certificate with its own Excel sheet',
-      about_new_3: 'Due from client counts tax once receipts are entered', about_new_4: 'Contractor name from project details on every sheet and printout', about_new_5: 'Confirmation before anything that cannot be undone',
-      about_help_1: 'Certificate: Projects → Client → ➕. Work before VAT + VAT − retention − advance repayment − penalty = net pay. Withholding and VAT withheld come off after it.',
-      about_help_2: 'Variation orders: when executed BoQ quantity goes over the contract quantity, the excess is shown as Variation order 1, 2, … on the certificate. For extra work not in the BoQ tap “Extra items”.',
-      about_help_3: 'BoQ: the ⋯ on a row inserts items or summary rows above or below, and moves rows. A summary row adds up the rows above it back to the previous one.',
+      about_desc: 'Cash books for your money in and out: entries, reports, contacts, sharing and backup.', about_new_title: 'What’s new', about_help_title: 'How to',
+      about_new_1: 'Projects were removed: CashBook is now a simple cash book for everyone', about_new_2: 'Contact picker with app users and the phone book, and a call link',
+      about_new_3: 'The Android Back button no longer loses data or closes the app by accident', about_new_4: 'Contractor name from project details on every sheet and printout', about_new_5: 'Confirmation before anything that cannot be undone',
+      about_help_1: 'Add an entry: open a book and tap +. Tap a recent category to fill it fast; 🧮 opens a calculator.',
+      about_help_2: 'Contacts: choose one in an entry (saved, app users or phone book). Tap the call link to phone them.',
+      about_help_3: 'Reports: month totals and charts, and Excel or PDF export for any date range.',
       about_help_4: 'Share a book: Entries → ⋮ on a book → Share with people. Sign in under Settings → Online sync first.',
-      about_help_5: 'Excel and PDF: certificate and Summary BOQ buttons are in Projects; the report export is in Reports.',
+      about_help_5: 'Backup all data in Settings keeps entries and photos. Deleted things stay 30 days in Recently deleted.',
       about_privacy: 'Your data stays on this phone. It goes online only if you sign in to Online sync.'
     },
     om: {
+      required: 'Maaloo iddoowwan barbaachisoo guuti',
       contacts: 'Quunnamtoota', contact: 'Quunnamtaa', add_contact: 'Quunnamtaa dabali', no_contacts: 'Ammaaf quunnamtaan hin jiru.',
       kind_customer: 'Maamilaa', kind_supplier: 'Dhiyeessaa', kind_other: 'Kan biraa', contact_name: 'Maqaa', contact_phone: 'Bilbila',
       payment_mode: 'Akkaataa kaffaltii', mode_cash: 'Maallaqa harkaa', mode_bank: 'Baankii', mode_mobile: 'Maallaqa bilbilaa', mode_cheque: 'Chequ', mode_other: 'Kan biraa',
@@ -115,6 +117,7 @@
       export_report: 'Gabaasa baasi', export_excel: 'Excel', export_pdf: 'PDF / maxxansi', export_boq_xlsx: 'Cuunfaa BOQ baasi (Excel)', export_cert_xlsx: 'Ragaa kaffaltii (Excel)'
     },
     am: {
+      required: 'እባክዎ አስፈላጊ መስኮችን ይሙሉ',
       contacts: 'እውቂያዎች', contact: 'እውቂያ', add_contact: 'እውቂያ ጨምር', no_contacts: 'ገና እውቂያ የለም።',
       kind_customer: 'ደንበኛ', kind_supplier: 'አቅራቢ', kind_other: 'ሌላ', contact_name: 'ስም', contact_phone: 'ስልክ',
       payment_mode: 'የክፍያ መንገድ', mode_cash: 'ጥሬ ገንዘብ', mode_bank: 'ባንክ', mode_mobile: 'ሞባይል ገንዘብ', mode_cheque: 'ቼክ', mode_other: 'ሌላ',
