@@ -32,6 +32,7 @@
 
   /* small "pop" animation when a number changes */
   function setVal(node, text) {
+    node.style.setProperty('--n', String(Math.max(8, text.length)));   // style.css shrinks long amounts so they stay on one line
     if (node.textContent === text) return;
     var had = node.textContent !== '';
     node.textContent = text;
@@ -45,7 +46,7 @@
   /* each book remembers the day it last changed: a cheap fingerprint of its name and entries is compared on every save */
   var bookFp = {};
   function fingerprint(b) {
-    var s = JSON.stringify([b.name, b.entries]), h = 5381;
+    var s = JSON.stringify([b.name, b.entries, b.opening || 0]), h = 5381;
     for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return h + ':' + s.length;
   }
@@ -647,7 +648,10 @@
     var b = book();
     $('fab').classList.toggle('vo', !canEdit(b));
     var tot = L.totals(b.entries);
-    setVal($('balance'), money(tot.balance));
+    setVal($('balance'), money(L.bookBalance(b)));
+    $('openLine').hidden = !b.opening;
+    $('openLine').textContent = b.opening ? t('opening_balance') + ': ' + money(b.opening) : '';
+    var runBal = L.runningBalances(b);
     setVal($('totalIn'), money(tot.cashIn));
     setVal($('totalOut'), money(tot.cashOut));
 
@@ -661,7 +665,11 @@
     });
 
     var active = !!(ui.q || ui.type !== 'all' || ui.from || ui.to || ui.mode || ui.by || ui.category || ui.contactId);
-    if (ui.mode || ui.by || ui.category || ui.contactId) $('moreFilters').open = true;
+    var nFilters = (ui.type !== 'all' ? 1 : 0) + (ui.from || ui.to ? 1 : 0) + (ui.mode ? 1 : 0) + (ui.by ? 1 : 0) + (ui.category ? 1 : 0) + (ui.contactId ? 1 : 0);
+    $('filterBtn').textContent = t('filter') + (nFilters ? ' (' + nFilters + ')' : '');
+    $('filterBtn').classList.toggle('on', nFilters > 0);
+    $('filterBtn').setAttribute('aria-expanded', String(!$('filterPanel').hidden));
+    $('clearFilters').hidden = !active;
     var ft = $('filterTotals');
     if (active) {
       var s = L.totals(shown);
@@ -692,8 +700,7 @@
       li.appendChild(el('span', 'ico ' + e.type, e.type === 'in' ? '\u2193' : '\u2191'));
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', e.category || (e.type === 'in' ? t('cash_in') : t('cash_out'))));
-      var bits = [fmtDate(e.date)];
-      if (e.code) bits.push(codeLabel(e.code));
+      var bits = [];                     // the date is in the day heading above
       if (e.party) bits.push(e.party);
       if (e.mode) bits.push(t('mode_' + e.mode));
       if (e.by) bits.push('👤 ' + e.by);
@@ -701,7 +708,10 @@
       if (e.photos && e.photos.length) bits.push('📷' + e.photos.length);
       meta.appendChild(el('div', 'detail', bits.join(' · ')));
       li.appendChild(meta);
-      li.appendChild(el('span', 'amt ' + e.type, (e.type === 'in' ? '+' : '−') + money(e.amount)));
+      var right = el('div', 'amtcol');
+      right.appendChild(el('span', 'amt ' + e.type, (e.type === 'in' ? '+' : '−') + money(e.amount)));
+      right.appendChild(el('small', 'runbal', t('bal_short') + ' ' + money(runBal[e.id])));
+      li.appendChild(right);
       var open = function () { openEntry(e.id); };
       li.addEventListener('click', open);
       li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
@@ -899,10 +909,20 @@
     var byNames = [myName()].concat(biz ? biz.staff.map(function (m) { return m.name; }) : [], book().entries.map(function (x) { return x.by; }));
     byNames.forEach(function (n) { if (n && !bySeen[n]) { bySeen[n] = true; bl.appendChild(option(n, '')); } });
 
+    $('entryMore').open = false;
+    entryMoreText();
     openModal('entryModal');
     if (!e) setTimeout(function () { $('amount').focus(); }, 50);
   }
 
+  /* "More" line of the entry form: shows what is inside while it is folded */
+  function entryMoreText() {
+    var d = $('date').value, c = Number($('contactSel').value) || 0, ct = c ? byId(state.contacts, c) : null, m = $('modeSel').value;
+    $('entryMoreText').textContent = [d === L.todayStr() ? t('today') : d ? fmtDate(d) : '', m ? t('mode_' + m) : '', ct ? ct.name : '', $('by').value.trim(), entryPhotoSt.ids.length ? '📷' + entryPhotoSt.ids.length : ''].filter(Boolean).join(' · ');
+  }
+  $('entryMore').addEventListener('toggle', entryMoreText);
+  $('entryMore').addEventListener('change', entryMoreText);
+  $('entryForm').addEventListener('invalid', function (ev) { if ($('entryMore').contains(ev.target)) $('entryMore').open = true; }, true);   // a folded field cannot show its message
   $('fab').addEventListener('click', buzz);
   $('fab').addEventListener('click', function () {
     openEntry(null);
@@ -967,6 +987,7 @@
   $('modeFilter').addEventListener('change', function () { ui.mode = this.value; renderEntries(); });
   $('byFilter').addEventListener('change', function () { ui.by = this.value; renderEntries(); });
   $('catFilter').addEventListener('change', function () { ui.category = this.value; renderEntries(); });
+  $('filterBtn').addEventListener('click', function () { $('filterPanel').hidden = !$('filterPanel').hidden; this.setAttribute('aria-expanded', String(!$('filterPanel').hidden)); });
   $('clearFilters').addEventListener('click', function () {
     ui.mode = ''; ui.by = ''; ui.category = ''; ui.contactId = 0;
     ui.q = ''; ui.type = 'all'; ui.from = ''; ui.to = '';
@@ -1174,7 +1195,7 @@
       t: t, money: money, lang: state.settings.lang, title: t('report_title'), date: L.todayStr(),
       periodLabel: t('period') + ': ' + (r.from ? fmtDate(r.from) : '…') + ' – ' + (r.to ? fmtDate(r.to) : '…'),
       scopeLabel: r.ids ? book().name : t('all_books_opt'),
-      totals: L.totals(list),
+      totals: L.totals(list), opening: L.broughtForward(state, r.from, r.ids),
       groups: [group(t('by_category'), function (e) { return e.category; }), group(t('by_mode'), function (e) { return e.mode ? t('mode_' + e.mode) : ''; }),
         group(t('by_member'), function (e) { return e.by; }), group(t('by_contact'), function (e) { return e.contactId ? cn[e.contactId] : e.party; })],
       entries: list, fmt: function (d) { return fmtDate(d); }
@@ -1277,7 +1298,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.0.3', APP_BUILD = 56;
+  var APP_VERSION = '3.1.0', APP_BUILD = 57;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -1761,12 +1782,18 @@
           if (b.name !== sy.nm && nameOnline !== b.name) { chain = chain.then(function () { return cloud.setBookName(sy.id, b.name); }); renamed = true; }   // renamed on this phone
           else if (b.name === sy.nm && nameOnline && nameOnline !== b.name) adopt = nameOnline;                                                        // renamed on my other phone
         } else if (nameOnline && nameOnline !== b.name) adopt = nameOnline;
+        // the opening balance follows the same rule as the name: only the owner sets it, everyone else takes it over
+        var openOnline = L.money2(data.meta.opening), openHere = b.opening || 0, openTake = null;
+        if (role === 'owner' && openHere !== (sy.op || 0)) { if (openOnline !== openHere) chain = chain.then(function () { return cloud.setBookOpening(sy.id, openHere); }); }
+        else if (openOnline !== openHere) openTake = openOnline;
         if (!sy.ix || renamed) chain = chain.then(function () { return cloud.indexPut(sy.id, renamed ? b.name : (adopt || b.name), role); });
         return chain.then(function () {
           if (rev !== startRev) { again = true; return { changed: false }; }   // edited meanwhile: merge again next round
           var changed = r.changed || sy.role !== role;
           b.entries = r.entries; sy.S = r.S; sy.U = r.U; sy.role = role; sy.last = Date.now(); sy.ix = true;
           if (adopt) { b.name = adopt; changed = true; }
+          if (openTake !== null) { b.opening = openTake; changed = true; }
+          sy.op = b.opening || 0;
           sy.nm = b.name;
           return { changed: changed };
         });
@@ -2170,6 +2197,11 @@
         openForm({ title: t('m_rename'), fields: [{ key: 'name', label: t('book_name'), type: 'text', value: b.name, required: true, max: 40 }],
           onSubmit: function (v) { b.name = v.name.slice(0, 40); save(); renderAll(); return null; } });
       } },
+      { label: t('opening_balance') + (b.opening ? ': ' + money(b.opening) : ''), run: function () {
+        if (b.sync && b.sync.role !== 'owner') { toast(t('opening_owner')); return; }
+        openForm({ title: t('opening_balance') + ' – ' + b.name, fields: [{ type: 'note', text: t('opening_note') }, { key: 'o', label: t('opening_balance'), type: 'number', value: b.opening || '' }],
+          onSubmit: function (v) { b.opening = L.money2(v.o); save(); renderAll(); return null; } });
+      } },
       { label: t('m_export'), run: function () {
         saveFile('cashbook-' + safeName(b.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.buildCsv(b.entries));
       } },
@@ -2207,7 +2239,7 @@
     sortSel.value = ui.bookSort;
     var q = ui.bookQ.trim().toLowerCase();
     var rows = visibleBooks().filter(function (b) { return !q || b.name.toLowerCase().indexOf(q) >= 0; }).map(function (b) {
-      return { b: b, bal: L.totals(b.entries).balance, upd: b.updated || lastEntryDate(b) };
+      return { b: b, bal: L.bookBalance(b), upd: b.updated || lastEntryDate(b) };
     });
     rows.sort(function (x, y) {
       if (ui.bookSort === 'name') return x.b.name.localeCompare(y.b.name);
@@ -2244,10 +2276,10 @@
   });
   $('bookSearch').addEventListener('input', function () { ui.bookQ = this.value; renderBookList(); });
   $('addBookCard').addEventListener('click', function () {
-    var fields = [{ key: 'name', label: t('book_name'), type: 'text', value: '', required: true, max: 40 }];
+    var fields = [{ key: 'name', label: t('book_name'), type: 'text', value: '', required: true, max: 40 }, { key: 'o', label: t('opening_balance') + ' (' + t('optional') + ')', type: 'number', value: '' }];
     openForm({ title: t('add_new_book'), fields: fields, onSubmit: function (v) {
       var id = 'b' + L.newId();
-      state.books.push({ id: id, name: v.name.slice(0, 40), businessId: state.business || '', updated: L.todayStr(), entries: [] });
+      state.books.push({ id: id, name: v.name.slice(0, 40), opening: L.money2(v.o), businessId: state.business || '', updated: L.todayStr(), entries: [] });
       state.current = id; ui.bookOpen = true;
       save(); renderAll();
       return null;

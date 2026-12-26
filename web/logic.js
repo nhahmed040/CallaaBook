@@ -20,6 +20,7 @@
   }
 
   function round2(n) { return Math.round(n * 100) / 100; }
+  function money2(v) { var n = Number(v); return isFinite(n) && Math.abs(n) <= 1e12 ? round2(n) : 0; }
   function str(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
   function num(v, min, max) {
     var n = Number(v);
@@ -117,7 +118,7 @@
       v: 3,
       current: 'main',
       settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '' },
-      books: [{ id: 'main', name: 'Main', businessId: '', entries: [] }],
+      books: [{ id: 'main', name: 'Main', businessId: '', opening: 0, entries: [] }],
       contacts: [],
       businesses: [],
       business: '',
@@ -185,7 +186,8 @@
       S: map(x.S, false), U: map(x.U, true),
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
       ix: x.ix === true,
-      nm: typeof x.nm === 'string' ? x.nm.slice(0, 40) : ''
+      nm: typeof x.nm === 'string' ? x.nm.slice(0, 40) : '',
+      op: money2(x.op)            // opening balance at the last sync
     };
   }
 
@@ -228,6 +230,7 @@
           id: id,
           name: str(b.name, 40) || ('Book ' + (books.length + 1)),
           businessId: bSeen[b.businessId] ? b.businessId : '',
+          opening: money2(b.opening),            // money already there when the book was started (can be negative)
           updated: isDate(b.updated) ? b.updated : '',
           entries: uniqueEntries(b.entries).map(function (e) { if (e.contactId && !cIds[e.contactId]) e.contactId = 0; return e; })
         };
@@ -362,6 +365,26 @@
     entries.forEach(function (e) { if (e.type === 'in') i += e.amount; else o += e.amount; });
     i = round2(i); o = round2(o);
     return { cashIn: i, cashOut: o, balance: round2(i - o) };
+  }
+
+  /* A book's own balance: its opening balance plus everything recorded in it. */
+  function bookBalance(b) { return round2((b.opening || 0) + totals(b.entries).balance); }
+  /* Balance of the book right after each entry, by date and then by order of recording: { entry id: balance }. */
+  function runningBalances(b) {
+    var bal = b.opening || 0, out = {};
+    b.entries.slice().sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id; })
+      .forEach(function (e) { bal = round2(bal + (e.type === 'in' ? e.amount : -e.amount)); out[e.id] = bal; });
+    return out;
+  }
+  /* Money already in the given books (or all books) before the first day of a report. */
+  function broughtForward(state, from, bookIds) {
+    var sum = 0;
+    state.books.forEach(function (b) {
+      if (bookIds && bookIds.indexOf(b.id) < 0) return;
+      sum += b.opening || 0;
+      if (from) b.entries.forEach(function (e) { if (e.date < from) sum += e.type === 'in' ? e.amount : -e.amount; });
+    });
+    return round2(sum);
   }
 
   function filterEntries(entries, f) {
@@ -525,7 +548,7 @@
     sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,
     hashPin: hashPin, newSalt: newSalt, validPin: validPin,
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,
-    totals: totals, filterEntries: filterEntries, monthOf: monthOf,
+    totals: totals, bookBalance: bookBalance, runningBalances: runningBalances, broughtForward: broughtForward, money2: money2, filterEntries: filterEntries, monthOf: monthOf,
     monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
     photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem

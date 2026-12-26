@@ -20,6 +20,14 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.1.0 – Opening balance, balance after each entry, simpler screens
+
+- **Opening balance** per book (New book, or ⋮ → Opening balance): money that was there before the first entry; it can be negative. It counts in the book's balance, not in Cash in or the monthly reports. In a shared book only the owner sets it; it is stored in `books/<id>/meta/opening`.
+- **Balance after each entry** in the list, in date order, also while a filter is on.
+- **Reports**: Excel and PDF start with the opening balance (everything before the first day of the report), show the balance after each entry and end with the closing balance.
+- **Entry form**: amount, category and remark in front; date, contact, payment mode, member and photos under **More**, whose line shows what is set.
+- One **Filter** button instead of the always-open filter panel; amounts shrink to stay on one line; the search button keeps its shape in Reports and Settings.
+
 ## 3.0.3 – Fixed Firebase connection
 
 The Advanced boxes (database URL and Web API key) are gone; the app always uses the connection built into it.

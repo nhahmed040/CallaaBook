@@ -239,6 +239,7 @@
       var me = cfg(), pr = me.profile || {};
       return db('PUT', 'books/' + id + '/meta', { owner: me.uid, ownerEmail: me.email || '', ownerName: pr.name || '', name: name, created: now() });
     }
+    function setBookOpening(id, n) { return db('PUT', 'books/' + id + '/meta/opening', n); }
     function setBookName(id, name) { return db('PUT', 'books/' + id + '/meta/name', name); }
 
     /* my profile and my list of books (so a new phone finds them) */
@@ -277,7 +278,7 @@
     return {
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
       backupPut: backupPut, backupGet: backupGet,
-      createBook: createBook, setBookName: setBookName, profilePut: profilePut, profileGet: profileGet,
+      createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
       createInvite: createInvite, revokeInvites: revokeInvites, join: join,
       setRole: setRole, removeMember: removeMember, deleteBook: deleteBook

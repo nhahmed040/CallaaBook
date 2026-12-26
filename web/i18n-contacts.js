@@ -3,6 +3,7 @@
 (function () {
   var add = {
     en: {
+      filter: 'Filter', more_details: 'More', opening_balance: 'Opening balance', closing_balance: 'Closing balance', bal_short: 'Balance', optional: 'optional', opening_note: 'Money already in this book before the first entry. Use a minus sign if the book starts below zero.', opening_owner: 'Only the owner of a shared book can change its opening balance', about_new_10: 'Opening balance for each book, and the balance after every entry', about_new_11: 'Shorter entry form, and one Filter button',
       required: 'Please fill in the required fields',
       pg_previous: 'Previous', pg_current: 'Current (this payment)', pg_upto: 'Up to date', pg_cols: 'Box = Current quantity for this payment',
       cert_refresh: 'Refresh from progress', cert_refresh_confirm: 'Update this draft certificate from the current progress? Its quantities and amount will be recalculated.', cert_refreshed: 'Certificate {no} updated. Work: {gross}', cert_locked: '🔒 Locked: quantities are frozen. New progress counts for the next payment.', cert_stale: 'Progress changed since this certificate was made', cert_refresh_then: 'Refresh from progress, then continue', cert_keep_asis: 'Continue without refreshing', cert_unlock_confirm: 'Set this certificate back to Draft? Its quantities can then change.', cert_unlock_old: 'Only the latest certificate can be set back to Draft.', qty_locked: 'Quantity is locked by certificates: at least {n}. Set the latest certificate back to Draft first.',
@@ -109,6 +110,7 @@
       about_privacy: 'Your data stays on this phone. It goes online only if you sign in to Online sync.'
     },
     om: {
+      filter: 'Calali', more_details: 'Dabalata', opening_balance: 'Haftee jalqabaa', closing_balance: 'Haftee xumuraa', bal_short: 'Haftee', optional: 'filannoo', opening_note: 'Maallaqa galmee jalqabaa dura kitaaba kana keessa ture. Yoo zeeroo gadi jalqabe mallattoo hir\'isuu (-) fayyadami.', opening_owner: 'Haftee jalqabaa kitaaba qoodamee kan jijjiiruu danda\'u abbaa kitaabaa qofa', about_new_10: 'Haftee jalqabaa kitaaba hundaaf, akkasumas haftee galmee hunda booda', about_new_11: 'Unka galmee gabaabaa fi furtuu Calali tokko',
       required: 'Maaloo iddoowwan barbaachisoo guuti',
       contacts: 'Quunnamtoota', contact: 'Quunnamtaa', add_contact: 'Quunnamtaa dabali', no_contacts: 'Ammaaf quunnamtaan hin jiru.',
       kind_customer: 'Maamilaa', kind_supplier: 'Dhiyeessaa', kind_other: 'Kan biraa', contact_name: 'Maqaa', contact_phone: 'Bilbila',
@@ -117,6 +119,7 @@
       export_report: 'Gabaasa baasi', export_excel: 'Excel', export_pdf: 'PDF / maxxansi', export_boq_xlsx: 'Cuunfaa BOQ baasi (Excel)', export_cert_xlsx: 'Ragaa kaffaltii (Excel)'
     },
     am: {
+      filter: 'አጣራ', more_details: 'ተጨማሪ', opening_balance: 'የመነሻ ቀሪ ሂሳብ', closing_balance: 'የመዝጊያ ቀሪ ሂሳብ', bal_short: 'ቀሪ', optional: 'አማራጭ', opening_note: 'ከመጀመሪያው መዝገብ በፊት በዚህ ደብተር የነበረ ገንዘብ። ከዜሮ በታች ከጀመረ የመቀነስ ምልክት (-) ይጠቀሙ።', opening_owner: 'የተጋራ ደብተር የመነሻ ቀሪ ሂሳብን መቀየር የሚችለው ባለቤቱ ብቻ ነው', about_new_10: 'ለእያንዳንዱ ደብተር የመነሻ ቀሪ ሂሳብ፣ እና ከእያንዳንዱ መዝገብ በኋላ ያለ ቀሪ', about_new_11: 'አጭር የመዝገብ ቅጽ እና አንድ የማጣሪያ ቁልፍ',
       required: 'እባክዎ አስፈላጊ መስኮችን ይሙሉ',
       contacts: 'እውቂያዎች', contact: 'እውቂያ', add_contact: 'እውቂያ ጨምር', no_contacts: 'ገና እውቂያ የለም።',
       kind_customer: 'ደንበኛ', kind_supplier: 'አቅራቢ', kind_other: 'ሌላ', contact_name: 'ስም', contact_phone: 'ስልክ',

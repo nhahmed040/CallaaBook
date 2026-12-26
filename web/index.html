@@ -63,37 +63,37 @@
         <div class="btext"><b id="bookTitle"></b><small id="bookSub"></small></div>
       </div>
       <div class="summary">
-        <div class="card balance"><span class="label" data-i18n="balance">Net balance</span><span class="value" id="balance"></span></div>
+        <div class="card balance"><span class="label" data-i18n="balance">Net balance</span><span class="value" id="balance"></span><small id="openLine" class="openline" hidden></small></div>
         <div class="card in"><span class="label" data-i18n="cash_in">Cash in</span><span class="value" id="totalIn"></span></div>
         <div class="card out"><span class="label" data-i18n="cash_out">Cash out</span><span class="value" id="totalOut"></span></div>
       </div>
 
       <div class="panel">
-        <input type="search" id="q" data-i18n-ph="search" placeholder="Search category or remark">
-        <div class="row">
-          <select id="typeFilter" aria-label="Type">
-            <option value="all" data-i18n="all">All</option>
-            <option value="in" data-i18n="cash_in">Cash in</option>
-            <option value="out" data-i18n="cash_out">Cash out</option>
-          </select>
-          <button type="button" id="clearFilters" data-i18n="clear_filters">Clear filters</button>
+        <div class="filterrow">
+          <input type="search" id="q" data-i18n-ph="search" placeholder="Search category or remark">
+          <button type="button" id="filterBtn" aria-expanded="false" aria-controls="filterPanel">Filter</button>
         </div>
-        <div class="row">
-          <label class="field"><span data-i18n="from">From</span><input type="date" id="fromDate"></label>
-          <label class="field"><span data-i18n="to">To</span><input type="date" id="toDate"></label>
-        </div>
-        <details id="moreFilters" class="more">
-          <summary data-i18n="more_filters">More filters</summary>
+        <div id="filterPanel" class="filterpanel" hidden>
+          <div class="row">
+            <select id="typeFilter" aria-label="Type">
+              <option value="all" data-i18n="all">All</option>
+              <option value="in" data-i18n="cash_in">Cash in</option>
+              <option value="out" data-i18n="cash_out">Cash out</option>
+            </select>
+            <select id="catFilter" aria-label="Category"></select>
+          </div>
+          <div class="row">
+            <label class="field"><span data-i18n="from">From</span><input type="date" id="fromDate"></label>
+            <label class="field"><span data-i18n="to">To</span><input type="date" id="toDate"></label>
+          </div>
           <div class="row">
             <select id="contactFilter" aria-label="Contact"></select>
             <select id="modeFilter" aria-label="Payment mode"></select>
           </div>
-          <div class="row">
-            <select id="byFilter" aria-label="Member"></select>
-            <select id="catFilter" aria-label="Category"></select>
-          </div>
-        </details>
+          <select id="byFilter" aria-label="Member"></select>
+        </div>
         <p id="filterTotals" class="muted small" hidden></p>
+        <button type="button" id="clearFilters" class="block" data-i18n="clear_filters" hidden>Clear filters</button>
       </div>
 
       <ul id="list" class="list"></ul>
@@ -214,19 +214,22 @@
         <input type="number" id="amount" data-i18n-ph="amount" placeholder="Amount" min="0.01" step="0.01" inputmode="decimal" required>
         <button type="button" id="calcBtn" class="calcbtn" aria-label="Calculator" title="Calculator">🧮</button>
       </div>
-      <input type="date" id="date" required>
       <input type="text" id="category" list="catList" data-i18n-ph="category" placeholder="Category" maxlength="40">
       <datalist id="catList"></datalist>
       <div id="catChips" class="chips"></div>
-      <select id="contactSel" aria-label="Contact"></select>
-      <a id="contactCall" class="calllink" hidden></a>
-      <div class="row">
-        <select id="modeSel" aria-label="Payment mode"></select>
-        <input type="text" id="by" list="byList" data-i18n-ph="member" placeholder="Member" maxlength="40">
-        <datalist id="byList"></datalist>
-      </div>
       <input type="text" id="note" data-i18n-ph="remark" placeholder="Remark (optional)" maxlength="80">
-      <div id="entryPhotos"></div>
+      <details id="entryMore" class="more entrymore">
+        <summary><b data-i18n="more_details">More</b> <span id="entryMoreText" class="muted"></span></summary>
+        <input type="date" id="date" required>
+        <select id="contactSel" aria-label="Contact"></select>
+        <a id="contactCall" class="calllink" hidden></a>
+        <div class="row">
+          <select id="modeSel" aria-label="Payment mode"></select>
+          <input type="text" id="by" list="byList" data-i18n-ph="member" placeholder="Member" maxlength="40">
+          <datalist id="byList"></datalist>
+        </div>
+        <div id="entryPhotos"></div>
+      </details>
       <div class="row">
         <button type="button" id="cancelEntry" data-i18n="cancel">Cancel</button>
         <button type="submit" class="primary" data-i18n="save">Save</button>
@@ -263,6 +266,8 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_10">Opening balance for each book, and the balance after every entry</li>
+          <li data-i18n="about_new_11">Shorter entry form, and one Filter button</li>
           <li data-i18n="about_new_8">One backup file with data and photos, a 7-day backup reminder, and Recently deleted (30 days, with Undo)</li>
           <li data-i18n="about_new_1">Projects were removed: CashBook is now a simple cash book for everyone</li>
           <li data-i18n="about_new_2">Contact picker with app users and the phone book, and a call link</li>
