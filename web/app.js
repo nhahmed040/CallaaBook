@@ -1277,7 +1277,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.0.0', APP_BUILD = 53;
+  var APP_VERSION = '3.0.1', APP_BUILD = 54;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -1772,26 +1772,8 @@
         });
       });
     }
-    /* ----- projects were removed from the app (v3): delete the ones you own online, leave the ones you joined ----- */
-    var PROJ_GONE_KEY = 'cashbook.projgone.v1';
-    function purgeCloudProjects() {
-      try { if (localStorage.getItem(PROJ_GONE_KEY) === '1') return Promise.resolve(); } catch (e) { /* ignore */ }
-      var me = cloud.cfg().uid;
-      return cloud.pIndexGet().then(function (idx) {
-        var chain = Promise.resolve();
-        Object.keys(idx || {}).forEach(function (id) {
-          chain = chain.then(function () {
-            return cloud.getProject(id).catch(function (e) { if (e && e.code === 'permission') return null; throw e; }).then(function (data) {
-              var owner = data && data.meta && data.meta.owner === me;
-              if (owner) return cloud.deleteProject(id);
-              if (data && data.members && data.members[me]) return cloud.removePMember(id, me);
-              return null;
-            }).then(function () { return cloud.pIndexDelete(id); });
-          });
-        });
-        return chain;
-      }).then(function () { try { localStorage.setItem(PROJ_GONE_KEY, '1'); } catch (e) { /* ignore */ } }, function (e) { if (e && e.code === 'network') throw e; });
-    }
+    /* The same Firebase database also serves the Construction Project Management app, which keeps its projects under
+       projects/, pinvites/ and users/<uid>/projects. This app must never read, change or delete anything there. */
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
       if (busy) { again = true; return Promise.resolve(); }
@@ -1813,8 +1795,6 @@
           });
         });
         return chain;
-      }).then(function () {
-        return purgeCloudProjects();
       }).then(function () {
         busy = false; status = t('synced'); dot('ok');
         saveRaw();

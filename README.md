@@ -20,13 +20,19 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.0.1 – Online projects are left alone
+
+**Do not use 3.0.0.** On its first sync it deleted the user's online projects, but the same Firebase database is used by the Construction Project Management app. 3.0.1 removes that clean-up: CashBook no longer reads or changes `projects/`, `pinvites/` or `users/<uid>/projects`.
+
+Do not publish this repository's `firebase-rules.json` over the live rules, and do not remove the `projects` / `pinvites` rules: the Construction Project Management app needs them and its own rules file is newer.
+
 ## 3.0.0 – Projects removed
 
 CashBook is now a plain cash book for everyone. The whole **Projects** part is gone: construction projects, the bill of quantities and its Excel import, payment certificates, advance payment, retention and final payment, variation orders, supplier bills, labour, site diary, project sharing, reminders and phone notifications.
 
 - **Your cash books are untouched**: books, entries, photos, contacts, businesses, Reports, the Excel/PDF report export, backup and restore, sharing a book, the contact picker and the Back button all work as before.
 - **Project data is deleted** the first time 3.0.0 opens: projects, their trash entries, the old reminder settings and the phone-notification alarms are removed from the phone. There is no backup of this data. Older backup files that contain projects can still be restored; the projects in them are ignored.
-- **Online**: the first time you sync after updating, projects you own online (and their invites) are deleted, projects you only joined are left (your own membership is removed) and your project list is cleared. Books are not touched. The `projects` rules in `firebase-rules.json` stay so this clean-up can run; they can be deleted from the Firebase rules later.
+- **Online**: nothing is deleted. Online projects belong to the Construction Project Management app, which uses the same Firebase database (see 3.0.1).
 - Entries lose the old cost-code, section, bill and certificate fields; the payee/contact stays.
 - The code of the removed features is still in the git history (up to 2.25.2).
 

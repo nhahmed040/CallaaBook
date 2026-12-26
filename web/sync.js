@@ -266,15 +266,8 @@
     function removeMember(id, uid) { return db('DELETE', 'books/' + id + '/members/' + uid); }
     function deleteBook(id) { return db('DELETE', 'invites/' + id).then(function () { return db('DELETE', 'books/' + id); }); }   // invites first: their rule needs the book's owner
 
-    function getProject(id) { return db('GET', 'projects/' + id); }
-    function pIndexGet() { return db('GET', 'users/' + cfg().uid + '/projects'); }
-    function pIndexDelete(id) { return db('DELETE', 'users/' + cfg().uid + '/projects/' + id); }
-    /* projects were removed from the app; these four only let the app clean up the ones left online */
-    function removePMember(id, uid) { return db('DELETE', 'projects/' + id + '/members/' + uid); }
-    function deleteProject(id) { return db('DELETE', 'pinvites/' + id).then(function () { return db('DELETE', 'projects/' + id); }); }
 
     return {
-      getProject: getProject, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, removePMember: removePMember, deleteProject: deleteProject,
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
       backupPut: backupPut, backupGet: backupGet,
       createBook: createBook, setBookName: setBookName, profilePut: profilePut, profileGet: profileGet,
