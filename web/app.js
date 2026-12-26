@@ -1861,6 +1861,21 @@
   $('closeBook').addEventListener('click', function () { closeModal('bookModal'); });
 
   /* About */
+  /* ---------- the bell: news about people and sharing; it is there only while there is something ---------- */
+  window.__newsBell = function () {
+    var b = $('newsBtn'), n = window.__news ? window.__news.count() : 0, bd = b.querySelector('.badge');
+    b.hidden = !(window.__news && window.__news.any()); bd.textContent = String(n); bd.hidden = !n;
+  };
+  window.__openNews = function () {
+    if (!window.__news || document.querySelector('.nwmodal')) return;
+    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal nwmodal'), box = el('div', 'nwbox');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(el('h2', null, '🔔')); m.appendChild(box); m.appendChild(btn(t('close'), '', close));
+    (function draw() { box.textContent = ''; if (!window.__news.rows(box, draw)) box.appendChild(el('p', 'muted', window.CBPeople.tr(state.settings.lang, 'nonews'))); })();
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); }); ov.appendChild(m); document.body.appendChild(ov);
+  };
+  $('newsBtn').addEventListener('click', function () { window.__openNews(); });
+
   /* ---------- Android Back button ----------
      The Android wrapper calls window.cbBack() and acts on the answer:
        'handled' = the page used the press, 'exit' = close the app, 'bg' = send the app to the background (PIN screen). */
@@ -1910,7 +1925,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.6.0', APP_BUILD = 63;
+  var APP_VERSION = '3.7.0', APP_BUILD = 64;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2535,21 +2550,17 @@
       timer = setTimeout(function () { syncAll(false); }, ms == null ? 2500 : ms);
     }
     /* ----- people: a shared list for the three apps ----- */
-    var people = window.CBPeople.create({ app: 'callaa', cloud: cloud }), reqSeen = {};
+    var people = window.CBPeople.create({ app: 'callaa', cloud: cloud }), news = window.CBPeople.createNews({ people: people, cloud: cloud, app: 'callaa', title: 'CallaaBook', lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast,
+      fail: function (e) { fail(e); }, users: function () { return window.__appUsers ? window.__appUsers() : knownUsers(); }, ready: function () { return ready(); }, changed: function () { if (window.__newsBell) window.__newsBell(); }, open: function () { if (window.__openNews) window.__openNews(); } });
+    window.__news = news; window.__peopleOpened = news.opened;
     function ptr(k, v) { return window.CBPeople.tr(state.settings.lang, k, v); }
-    function peopleHost(redraw) { return { people: people, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, redraw: redraw }; }
+    function peopleHost(redraw) { return { people: people, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, redraw: redraw, news: news }; }
     function pullInbox() {
       return people.pull(function (it) { return cloud.indexPut(it.id, it.name, it.role); }).then(function (got) {
-        got.forEach(function (it) { toast(ptr('got', { b: it.by || ptr('someone'), n: it.name })); });
+        if (got.length) news.fresh();
       }, function (e) { if (e && e.code === 'network') throw e; });
     }
-    function peopleTick() {
-      if (Date.now() - people.state().at < 300000) return null;
-      return people.load().then(function () {
-        Object.keys(people.state().reqs).forEach(function (u) { if (!reqSeen[u]) { reqSeen[u] = 1; var r = people.state().reqs[u]; toast(ptr('req_toast', { n: r.name || r.email })); } });
-        return people.adopt(window.__appUsers ? window.__appUsers() : knownUsers());
-      }).catch(function () { /* tried again later */ });
-    }
+    function peopleTick() { return news.tick(); }
     /* everyone I already share with */
     function knownUsers() {
       var out = [];
@@ -2845,7 +2856,7 @@
         P.appendChild(field(t('join_ph'), 'text', '', 'cJoin'));
         P.appendChild(btn(t('join'), 'block primary', function () { joinBook(val('cJoin')); }));
         if (status) P.appendChild(el('p', 'muted small', status));
-        P.appendChild(btn(t('sign_out'), 'block', function () { if (WEB) { signOutWeb(); return; } if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); people.reset(); reqSeen = {}; info = {}; invite = ''; status = ''; renderAll(); }));
+        P.appendChild(btn(t('sign_out'), 'block', function () { if (WEB) { signOutWeb(); return; } if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); people.reset(); news.reset(); info = {}; invite = ''; status = ''; renderAll(); }));
       }
 
     }
@@ -2876,8 +2887,9 @@
     $('syncDot').addEventListener('click', function () { syncAll(true); });
 
     /* ----- start: sync when the app opens / returns, then every 30 s ----- */
-    function auto() { if (!document.hidden) syncAll(false); }
-    document.addEventListener('visibilitychange', auto);
+    function auto() { if (!document.hidden || news.desk) syncAll(false); }   // on Windows also while the window is minimized
+    document.addEventListener('visibilitychange', function () { auto(); if (!document.hidden) news.opened(); else news.watch(); });
+    setTimeout(function () { news.watch(); news.opened(); if (window.__newsBell) window.__newsBell(); }, 1200);
     setInterval(auto, 30000);
     setTimeout(function () {
       auto();
