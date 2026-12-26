@@ -294,6 +294,9 @@
     }
     function setRole(id, uid, role) { return db('PUT', 'books/' + id + '/members/' + uid + '/role', cleanRole(role)); }
     function removeMember(id, uid) { return db('DELETE', 'books/' + id + '/members/' + uid); }
+    /* the owner puts a person from his People list straight into the book */
+    function who(p, role) { return { role: cleanRole(role), name: String(p.name || '').slice(0, 60), email: String(p.email || '').slice(0, 120) }; }
+    function addMember(id, p, role) { var m = who(p, role); return db('PUT', 'books/' + id + '/members/' + p.uid, m).then(function () { return m; }); }
     function deleteBook(id) { return db('DELETE', 'invites/' + id).then(function () { return db('DELETE', 'books/' + id); }); }   // invites first: their rule needs the book's owner
 
 
@@ -304,7 +307,7 @@
       createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, setBookBudgets: setBookBudgets, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
       createInvite: createInvite, revokeInvites: revokeInvites, join: join,
-      setRole: setRole, removeMember: removeMember, deleteBook: deleteBook
+      setRole: setRole, removeMember: removeMember, addMember: addMember, db: db, authCall: authCall, token: token, deleteBook: deleteBook
     };
   }
 
