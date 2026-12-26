@@ -20,6 +20,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.0.2 – Own place for the online backup
+
+The online backup is now saved in `backups/<uid>/cashbook`. Before, it replaced everything in `backups/<uid>`, including the backup of the Construction Project Management app. An older CashBook backup is still found by Restore until the first new one is saved. The database rules do not need a change.
+
 ## 3.0.1 – Online projects are left alone
 
 **Do not use 3.0.0.** On its first sync it deleted the user's online projects, but the same Firebase database is used by the Construction Project Management app. 3.0.1 removes that clean-up: CashBook no longer reads or changes `projects/`, `pinvites/` or `users/<uid>/projects`.

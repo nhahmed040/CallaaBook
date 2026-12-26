@@ -221,11 +221,18 @@
       });
     }
 
-    /* online backup of one user's whole state */
+    /* online backup of one user's whole state. The database is shared with other apps, which keep their own backup under
+       backups/<uid> too, so this app only ever writes to its own child: backups/<uid>/cashbook. */
     function backupPut(text) {
-      return db('PUT', 'backups/' + cfg().uid, { u: now(), data: text });
+      return db('PUT', 'backups/' + cfg().uid + '/cashbook', { u: now(), data: text });
     }
-    function backupGet() { return db('GET', 'backups/' + cfg().uid); }
+    /* up to 3.0.1 the backup was directly in backups/<uid>: still read when there is no new one yet */
+    function backupGet() {
+      return db('GET', 'backups/' + cfg().uid + '/cashbook').then(function (b) {
+        if (b) return b;
+        return db('GET', 'backups/' + cfg().uid + '/data').then(function (d) { return typeof d === 'string' ? { data: d } : null; });
+      });
+    }
 
     /* shared books */
     function createBook(id, name) {

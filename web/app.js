@@ -1277,7 +1277,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.0.1', APP_BUILD = 54;
+  var APP_VERSION = '3.0.2', APP_BUILD = 55;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
