@@ -307,7 +307,7 @@
       return out;
     }
     return {
-      id: x.id,
+      id: x.id, uid: str(x.uid, 60),
       role: x.role === 'owner' || x.role === 'edit' || x.role === 'add' ? x.role : 'view',
       S: map(x.S, false), U: map(x.U, true),
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
