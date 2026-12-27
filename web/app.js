@@ -1969,7 +1969,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.8.1', APP_BUILD = 66;
+  var APP_VERSION = '3.8.2', APP_BUILD = 67;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2457,11 +2457,15 @@
       });
       return chain;
     }
+    function untouchedMain(b) {
+      return b.id === 'main' && b.name === 'Main' && !b.sync && !b.nolink && !b.entries.length && !b.opening && !b.businessId && !L.budgetsText(b) &&
+        !state.repeats.some(function (r) { return !r.x && r.bk === b.id; }) && state.books.indexOf(b) >= 0;
+    }
     /* books of mine (and ones shared with me) that this phone does not have yet */
     function pullIndex() {
       return cloud.indexGet().then(function (idx) {
         idx = idx || {};
-        var have = {}, added = false;
+        var have = {}, added = false, mine = false, before = state.books.slice();
         state.books.forEach(function (b) { if (b.sync) have[b.sync.id] = 1; });
         var chain = Promise.resolve();
         Object.keys(idx).filter(function (id) { return !have[id]; }).forEach(function (id) {
@@ -2472,18 +2476,16 @@
               info[id] = { meta: data.meta, members: data.members || {} };
               var nb = { id: 'b' + L.newId(), name: String(data.meta.name || 'Book').slice(0, 40), entries: [],
                          sync: { id: id, role: role, S: {}, U: {}, last: 0, ix: true } };
-              state.books.push(nb); added = true;
+              state.books.push(nb); added = true; if (role === 'owner') mine = true;
             });
           });
         });
         return chain.then(function () {
-          if (added && state.books.length > 1) {
-            // a brand-new phone starts with one empty "Main" book: drop it once real books arrived
-            var empties = state.books.filter(function (b) { return !b.sync && !b.nolink && !b.entries.length; });
-            if (empties.length === 1 && state.books.filter(function (b) { return !b.sync; }).length === 1) {
-              state.books = state.books.filter(function (b) { return b !== empties[0]; });
-              if (!state.books.some(function (b) { return b.id === state.current; })) state.current = state.books[0].id;
-            }
+          // A brand-new phone starts with one untouched "Main" book: drop it when my own books arrive from my other phone.
+          // Never any other book, however empty, and never because somebody shared a book with me.
+          if (mine && before.length === 1 && untouchedMain(before[0])) {
+            state.books = state.books.filter(function (b) { return b !== before[0]; });
+            if (!bookById(state.current)) state.current = state.books[0].id;
           }
           if (added) saveRaw();
           return added;

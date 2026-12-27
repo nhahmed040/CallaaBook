@@ -22,6 +22,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 > The Afaan Oromoo and Amharic text should be checked by a native speaker (`web/i18n.js`, `web/i18n-more.js`, `web/i18n-contacts.js`).
 > The PIN is a simple lock for casual privacy, not strong encryption.
 
+## 3.8.2 – A shared book never replaces yours
+
+When a book arrived from the account (shared by someone, or made on another phone), a single book without entries was taken for the unused starter book and removed. Now only the untouched "Main" book of a new phone is dropped, and only when your own books arrive.
+
 ## 3.5.0 – Computer version
 
 The same app in a browser: **https://nhahmed040.github.io/CallaaBook/**, published by `.github/workflows/web.yml` on every push that changes `web/` (once: Settings → Pages → Source: GitHub Actions).
