@@ -56,7 +56,8 @@ android {
         store {
             dimension 'channel'
             applicationId 'com.callaabook.app'
-            signingConfig = signingConfigs.findByName('playKey')
+            def playKey = signingConfigs.findByName('playKey')      // only there in store.yml; assigning null is an error
+            if (playKey != null) { signingConfig = playKey }
         }
     }
 
