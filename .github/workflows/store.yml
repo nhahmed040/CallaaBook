@@ -37,6 +37,8 @@ jobs:
           cp app/build/outputs/bundle/storeRelease/app-store-release.aab CallaaBook-store.aab
           if [ -n "$STORE_KEY_B64" ]; then
             jarsigner -verify CallaaBook-store.aab | grep -q "jar verified"
+            keytool -printcert -jarfile CallaaBook-store.aab | grep "SHA256:"
+            grep -E "applicationId|versionCode|versionName|targetSdk" app/build.gradle; ls -l CallaaBook-store.aab
             echo "SIGNED=1" >> "$GITHUB_ENV"
           fi
           rm -f "$RUNNER_TEMP/store.p12"
