@@ -847,3 +847,9 @@ body:not(.wide) .tabs button { min-width: 0; flex: 1 1 min-content; padding-left
 .shacts { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; } .shacts select { min-width: 0; flex: 1 1 auto; max-width: 190px; }
 .shmsg { width: 100%; font: inherit; font-size: .85rem; } .shsend button { flex: 1; } .shmail { width: 100%; }
 .shareopen { margin-left: auto; flex: none; }
+
+/* ---- deleting the account (account.js) ---- */
+.delwin .modal button { margin-top: 0; } .delpick { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 14px; } .delpick.on { border-color: var(--out); background: var(--out-soft); }
+.delpick input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; } .delpick span { display: flex; flex-direction: column; } .delpick small { opacity: .75; }
+a.setrow { text-decoration: none; color: inherit; }
+.delwin .check { display: flex; gap: 10px; align-items: center; } .delwin .check input { width: 20px; height: 20px; flex: none; margin: 0; }

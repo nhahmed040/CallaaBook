@@ -4,6 +4,13 @@
 
 A simple, offline cash book for Android (and the browser). Record cash in and cash out, see your balance, and keep several books.
 
+## 3.10.0: ready for Google Play
+
+- **Android 16** (`targetSdk 36`): the page stays between the system bars (`frame()` in `MainActivity`), and Back goes through the back dispatcher.
+- **Delete account and data** (Settings, `web/account.js`; on the web `delete-account.html`): only the CallaaBook data, or the whole login with everything in the three apps. Any new place where one of the apps stores something online must be added to `eraseAll`.
+- **Privacy policy:** `web/privacy.html`. Change it when the app stores or sends something new.
+- **Two versions of the app:** `side` (`com.nhahmed.cashbook`, the APK that is passed around, public key) and `store` (`com.callaabook.app`, Google Play). `.github/workflows/store.yml` builds the signed store file from the secrets `STORE_KEY_B64` and `STORE_KEY_PASSWORD`. The store key is never committed.
+
 ## Easy sharing (3.9.0)
 
 Sharing is one small window (`web/share.js`, the same file in CallaaBook, Construction PM and TruckBook), opened with 👥 from the thing itself.

@@ -2,7 +2,7 @@
    It never touches Firebase requests. BUILD is replaced when the site is published. */
 var BUILD = 'dev', NAME = 'callaabook-' + BUILD;
 var FILES = ['./', 'index.html', 'style.css', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'store.js', 'logic.js', 'i18n.js', 'i18n-more.js',
-  'i18n-contacts.js', 'i18n-om.js', 'i18n-am.js', 'i18n-web.js', 'print.js', 'pdf.js', 'xlsx.js', 'excel.js', 'photos.js', 'calendar.js', 'sync.js', 'people.js', 'share.js', 'join.html', 'restore.js', 'i18n-share.js', 'cloud-config.js', 'app.js'];
+  'i18n-contacts.js', 'i18n-om.js', 'i18n-am.js', 'i18n-web.js', 'print.js', 'pdf.js', 'xlsx.js', 'excel.js', 'photos.js', 'calendar.js', 'sync.js', 'people.js', 'share.js', 'account.js', 'join.html', 'privacy.html', 'delete-account.html', 'restore.js', 'i18n-share.js', 'cloud-config.js', 'app.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(NAME).then(function (c) {
     return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); }));   // all files of one version, or none

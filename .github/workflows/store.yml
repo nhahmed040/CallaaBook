@@ -1,0 +1,47 @@
+name: Build store file
+
+# The signed .aab for Google Play. Needs two Actions secrets: STORE_KEY_B64 (the key file as base64) and STORE_KEY_PASSWORD.
+# Without them it only checks that the store version compiles.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build
+        env:
+          STORE_KEY_B64: ${{ secrets.STORE_KEY_B64 }}
+          STORE_KEY_PASSWORD: ${{ secrets.STORE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$STORE_KEY_B64" ]; then
+            printf '%s' "$STORE_KEY_B64" | base64 -d > "$RUNNER_TEMP/store.p12"
+            export STORE_KEY_FILE="$RUNNER_TEMP/store.p12"
+          else
+            echo "::warning::No store key yet: the file is not signed and is not kept."
+          fi
+          gradle bundleStoreRelease --no-daemon
+          cp app/build/outputs/bundle/storeRelease/app-store-release.aab CallaaBook-store.aab
+          if [ -n "$STORE_KEY_B64" ]; then
+            jarsigner -verify CallaaBook-store.aab | grep -q "jar verified"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          fi
+          rm -f "$RUNNER_TEMP/store.p12"
+      - uses: actions/upload-artifact@v4
+        if: env.SIGNED == '1'
+        with:
+          name: CallaaBook-store
+          path: CallaaBook-store.aab

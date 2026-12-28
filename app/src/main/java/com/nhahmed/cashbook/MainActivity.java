@@ -72,6 +72,12 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
+        goBack();
+    }
+
+    /** Android 13 and newer calls this through the back dispatcher (onBackPressed is not used any more from Android 16 on). */
+    private void goBack() {
+        if (web == null) { finish(); return; }
         web.evaluateJavascript("(window.cbBack ? window.cbBack() : 'exit')", new ValueCallback<String>() {
             @Override
             public void onReceiveValue(String value) {
@@ -119,7 +125,11 @@ public class MainActivity extends Activity {
         if (savedInstanceState == null) noteIntent(getIntent());
 
         web = new WebView(this);
-        setContentView(web);
+        setContentView(frame());
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        }
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -134,7 +144,8 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // Stay inside the bundled app; only phone, email, SMS and WhatsApp links open their own app.
                 String url = request.getUrl().toString();
-                if (url.startsWith("mailto:") || url.startsWith("tel:") || url.startsWith("sms:") || url.startsWith("https://wa.me/")) {
+                if (url.startsWith("mailto:") || url.startsWith("tel:") || url.startsWith("sms:") || url.startsWith("https://wa.me/")
+                        || url.startsWith("https://nhahmed040.github.io/CallaaBook/")) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
                     } catch (Exception e) {
@@ -189,6 +200,43 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    private android.view.View bottomBar;
+
+    /**
+     * From Android 15 on, an app is drawn behind the status bar, the navigation bar and the keyboard. The page is kept between them:
+     * the strip on top has the colour of the page's header, the strip at the bottom that of the page. Older versions do this by themselves.
+     */
+    private android.view.View frame() {
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setBackgroundColor(0xFF5A4FF0);
+        final android.view.View top = new android.view.View(this);
+        bottomBar = new android.view.View(this);
+        bottomBar.setBackgroundColor(0xFFF1F3FB);
+        int full = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+        box.addView(top, new android.widget.LinearLayout.LayoutParams(full, 0));
+        box.addView(web, new android.widget.LinearLayout.LayoutParams(full, 0, 1));
+        box.addView(bottomBar, new android.widget.LinearLayout.LayoutParams(full, 0));
+        if (Build.VERSION.SDK_INT >= 35) {
+            box.setOnApplyWindowInsetsListener((v, in) -> {
+                android.graphics.Insets bars = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                v.setPadding(bars.left, 0, bars.right, 0);
+                size(top, bars.top);
+                size(bottomBar, bars.bottom);
+                return android.view.WindowInsets.CONSUMED;
+            });
+        }
+        return box;
+    }
+
+    private static void size(android.view.View v, int height) {
+        android.view.ViewGroup.LayoutParams p = v.getLayoutParams();
+        if (p.height == height) return;
+        p.height = height;
+        v.setLayoutParams(p);
     }
 
     private static final int REQ_PICK_CONTACT = 9102;
@@ -346,6 +394,18 @@ public class MainActivity extends Activity {
                     try { startActivity(new Intent(s).setPackage(app)); return; } catch (Exception ignored) { /* not installed: the list */ }
                 }
                 try { startActivity(Intent.createChooser(s, null)); } catch (Exception ignored) { /* no app takes text */ }
+            });
+        }
+
+        /** The page went dark or light: the strip behind the navigation bar follows. */
+        @android.webkit.JavascriptInterface
+        public void setDark(final boolean dark) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 35 || bottomBar == null) return;
+                bottomBar.setBackgroundColor(dark ? 0xFF0E1020 : 0xFFF1F3FB);
+                android.view.WindowInsetsController c = getWindow().getInsetsController();
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                if (c != null) c.setSystemBarsAppearance(dark ? 0 : light, light | android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
             });
         }
 

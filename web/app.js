@@ -134,6 +134,7 @@
     var th = state.settings.theme;
     var dark = th === 'dark' || (th === 'system' && darkQuery && darkQuery.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    try { if (window.AndroidBridge && window.AndroidBridge.setDark) window.AndroidBridge.setDark(dark); } catch (e) { /* older app */ }
   }
   if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
 
@@ -1971,7 +1972,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.9.1', APP_BUILD = 69;
+  var APP_VERSION = '3.10.0', APP_BUILD = 70;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2563,7 +2564,7 @@
     }
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
-      if (paused) return Promise.resolve();
+      if (paused || erasing) return Promise.resolve();
       if (busy) { again = true; return Promise.resolve(); }
       busy = true; again = false; dot('busy');
       var changed = false;
@@ -2624,7 +2625,7 @@
       join: function (c) { joinBook(c, true); }, locked: function () { return $('lock').classList.contains('open'); } });
     window.__joinLook = joiner.look;
     function giveWish(id, who, r) { return cloud.getBook(id).then(function (d) { return !d || roleOf(d) !== 'owner' ? false : cloud.addMember(id, who, r.role); }); }
-    function peopleTick() { return news.tick().then(function () { return window.CBShare.settle({ people: people, cloud: cloud, lang: function () { return state.settings.lang; }, toast: toast, ekey: window.CBPeople.ekey, give: giveWish }); }).catch(function () { /* next time */ }); }
+    function peopleTick() { if (erasing) return Promise.resolve(); return news.tick().then(function () { return window.CBShare.settle({ people: people, cloud: cloud, lang: function () { return state.settings.lang; }, toast: toast, ekey: window.CBPeople.ekey, give: giveWish }); }).catch(function () { /* next time */ }); }
     /* everyone I already share with */
     function knownUsers() {
       var out = [];
@@ -2657,7 +2658,7 @@
       return JSON.stringify(copy);
     }
     function backupNow(quiet) {
-      if (WEB) return Promise.resolve();                     // the online backup is the phone's
+      if (WEB || erasing) return Promise.resolve();          // the online backup is the phone's
       return cloud.backupPut(backupText()).then(function () {
         cloud.patchCfg({ lastBackup: Date.now() });
         if (!quiet) toast(t('cloud_backup_done'));
@@ -2744,6 +2745,7 @@
       status = '';
       if (WEB) showView('entries');
       renderAll(); syncAll(false); joiner.go(false);
+      if (wantDelete) { wantDelete = false; openDelete(); }
       if (fresh) cloud.patchCfg({ lastBackup: Date.now() }); else backupNow(true);
     }
     function isEmpty() { return !state.contacts.length && !state.businesses.length && state.books.every(function (b) { return !b.entries.length; }); }
@@ -2768,15 +2770,46 @@
           if (n) left.push(t('w_left_photos', { n: n }));
           if (state.contacts.length || state.businesses.length) left.push(t('w_left_biz'));
           if (left.length && !window.confirm(t('w_left') + '\n\n• ' + left.join('\n• ') + '\n\n' + t('w_left_ask'))) return;
-          var st = state.settings, keep = L.sanitizeState({ settings: { lang: st.lang, currency: st.currency, calendar: st.calendar, theme: st.theme } }, {});
-          cloud.signOut(); paused = true;
-          Store.wipe();
-          try { Store.setItem(STORAGE_KEY, JSON.stringify(keep)); Store.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
-          window.CBPhotos.wipe().then(function () { location.reload(); });
+          cloud.signOut(); wipeWeb();
         });
       }
       finish();
     }
+    function wipeWeb() {
+      var st = state.settings, keep = L.sanitizeState({ settings: { lang: st.lang, currency: st.currency, calendar: st.calendar, theme: st.theme } }, {});
+      paused = true;
+      Store.wipe();
+      try { Store.setItem(STORAGE_KEY, JSON.stringify(keep)); Store.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
+      window.CBPhotos.wipe().then(function () { location.reload(); });
+    }
+
+    /* deleting the online data or the whole account (account.js) */
+    var erasing = false, wantDelete = false;
+    function openDelete() {
+      window.CBAccount.open({ cloud: cloud, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, web: WEB, googleClientId: (window.CB_CLOUD_DEFAULTS || {}).googleClientId,
+        ids: function () { return state.books.filter(function (b) { return b.sync; }).map(function (b) { return b.sync.id; }); },
+        backup: function () { doBackup(); }, hold: function (on) { erasing = on; }, ready: whenIdle,
+        forgot: function () { var m = cloud.cfg().email; if (window.confirm(t('forgot_ask', { m: m }))) cloud.resetPassword(m).then(function () { window.alert(t('forgot_sent')); }, fail); },
+        done: function (mode, here) {
+          cloud.signOut(); people.reset(); news.reset(); cloud.patchCfg({ profile: null, wishes: null, join: null, lastBackup: 0 });
+          if (WEB) { wipeWeb(); return; }
+          if (here) { wipePhone(); return; }
+          /* the phone keeps its own books, off the internet; what was shared with me goes */
+          state.books = state.books.filter(function (b) { return !b.sync || b.sync.role === 'owner'; });
+          state.books.forEach(function (b) { if (b.sync) { delete b.sync; b.nolink = true; } });
+          if (!state.books.length) state.books = L.sanitizeState({}, {}).books;
+          if (!bookById(state.current)) state.current = state.books[0].id;
+          info = {}; erasing = false; save(); renderAll();
+        } });
+    }
+    function wipePhone() {
+      paused = true;
+      try { if (window.AndroidBridge) window.AndroidBridge.setNotifications('[]'); } catch (e) { /* ignore */ }
+      deletePhotoIds(allPhotoIds());
+      try { localStorage.clear(); } catch (e) { /* ignore */ }       // the app's own storage: nothing else lives in it
+      location.reload();
+    }
+    window.__wantDelete = function () { if (ready()) openDelete(); else { wantDelete = true; toSignIn(); } };
 
     function submitAuth() {
       var c = cloud.cfg();
@@ -2800,6 +2833,7 @@
 
     /* one line of the Settings page: icon, name, a short explanation; with `run` it is a button */
     var SIC = {
+      trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>',
       cloud: '<path d="M7 18a4 4 0 01-.5-8 6 6 0 0111.5-1A4.5 4.5 0 0117 18z"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>', people: '<circle cx="9" cy="9" r="3"/><path d="M3 19c.6-3 3-5 6-5s5.4 2 6 5M16 6.5a3 3 0 010 5.5M18 14.5c1.7.8 2.7 2.4 3 4.5"/>',
       key: '<circle cx="8" cy="14" r="4"/><path d="M11 11l8-8M16 6l3 3"/>', out: '<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>', book: '<path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h12M9 8h6"/>', share: '<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.3 10.8l6.4-3.6M8.3 13.2l6.4 3.6"/>', back: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 3M6 3v4h4"/>' };
     var acc = {}, authOpen = !!WEB, syncedAt = 0, syncBad = false;
@@ -2912,6 +2946,8 @@
         fold('people', 'people', ptr('title'), nPeople ? t('st_people_n', { n: nPeople }) : t('st_people_sub'), nReq ? t('st_req', { n: nReq }) : '', function (B) { B.classList.add('ppbody'); window.CBPeople.panel(B, peopleHost(renderCloud)); });
         var out = setRow('out', t('sign_out'), WEB ? '' : t('st_signout_sub'), function () { if (WEB) { signOutWeb(); return; } if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); people.reset(); news.reset(); info = {}; invite = ''; status = ''; syncedAt = 0; syncBad = false; acc = {}; authOpen = false; renderAll(); });
         out.classList.add('risk'); P.appendChild(out);
+        var dl = setRow('trash', window.CBAccount.tr(state.settings.lang, 'row'), window.CBAccount.tr(state.settings.lang, 'row_sub'), openDelete);
+        dl.id = 'delAccount'; dl.classList.add('risk'); P.appendChild(dl);
       }
 
     }
@@ -2946,6 +2982,7 @@
     document.addEventListener('visibilitychange', function () { auto(); if (!document.hidden) news.opened(); else news.watch(); });
     setTimeout(function () { news.watch(); news.opened(); if (window.__newsBell) window.__newsBell(); }, 1200);
     setTimeout(joiner.look, 400);      // an invite link opened the app
+    if (WEB && location.hash === '#delete') { history.replaceState(null, '', location.pathname); setTimeout(window.__wantDelete, 500); }      // from delete-account.html
     setInterval(auto, 30000);
     setTimeout(function () {
       auto();

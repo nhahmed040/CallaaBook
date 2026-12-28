@@ -32,7 +32,7 @@
        It only hands the code to the app; joining happens there, after signing in and a question. */
     var GH = 'https://github.com/nhahmed040/';
     var APPS = {
-      callaa: { t: 'CallaaBook', scheme: 'callaabook', pkg: 'com.nhahmed.cashbook', apk: GH + 'CallaaBook/releases/download/latest-apk/CallaaBook.apk', web: './' },
+      callaa: { t: 'CallaaBook', scheme: 'callaabook', pkg: '', apk: GH + 'CallaaBook/releases/download/latest-apk/CallaaBook.apk', web: './' },
       cpm: { t: 'Construction PM', scheme: 'constructionpm', pkg: 'com.nhahmed.constructionpm', apk: GH + 'Construction-Project-Management-Android-App/releases/download/latest-apk/ConstructionPM.apk' },
       truck: { t: 'TruckBook', scheme: 'truckbook', pkg: 'com.truckbook.fleet', apk: GH + 'CashBook-Truck-Machinery-Management-App/releases/download/latest-apk/TruckBook.apk' }
     };
@@ -51,7 +51,7 @@
       function link(label, href, main) { var a = el('a', 'b' + (main ? ' main' : ''), label); a.href = href; M.appendChild(a); return a; }
       var tail = p.code + '/' + encodeURIComponent(p.name).replace(/'/g, '%27');
       M.appendChild(el('h1', '', t(p.name ? 'h' : 'h0'))); M.appendChild(el('p', '', t('in')));
-      if (android) link(t('open'), 'intent://join/' + tail + '#Intent;scheme=' + A.scheme + ';package=' + A.pkg + ';S.browser_fallback_url=' + encodeURIComponent(A.apk) + ';end', true).id = 'open';
+      if (android) link(t('open'), 'intent://join/' + tail + '#Intent;scheme=' + A.scheme + (A.pkg ? ';package=' + A.pkg : '') + ';S.browser_fallback_url=' + encodeURIComponent(A.apk) + ';end', true).id = 'open';
       if (A.web) { link(t('web'), A.web + '#join=' + tail, !android).id = 'web'; M.appendChild(el('p', '', t('web_note'))); }
       if (android) { M.appendChild(el('hr')); link(t('install'), A.apk).id = 'apk'; M.appendChild(el('p', '', t('inst_note'))); }
       else if (!A.web) M.appendChild(el('p', '', t('phone')));

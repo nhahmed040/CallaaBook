@@ -28,13 +28,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleSideDebug --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk CallaaBook.apk
+        run: cp app/build/outputs/apk/side/debug/app-side-debug.apk CallaaBook.apk
+
+      # Another key would mean: cannot be installed over the old app.
+      - name: Check the signature
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          want=$(keytool -list -v -keystore app/cashbook.keystore -storepass cashbook-sideload -alias cashbook | sed -n 's/.*SHA256: //p' | tr -d ': ' | tr 'A-F' 'a-f' | head -1)
+          "$signer" verify --print-certs CallaaBook.apk | tee /dev/stderr | grep -q "$want"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

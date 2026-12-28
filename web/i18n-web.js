@@ -10,6 +10,7 @@
       w_left: 'NOT saved online yet, and will be LOST if you sign out now:', w_left_sync: 'The last changes (no connection or sync error)', w_left_photos: 'Photos added on this computer: {n}', w_left_biz: 'Contacts and businesses on this computer', w_left_ask: 'Sign out anyway and lose this?',
       w_other_tab: 'CallaaBook is open in another tab', w_other_text: 'Only one tab can be used at a time, so that nothing is overwritten.', w_use_here: 'Use it here',
       w_new_version: 'New version ready', w_reload: 'Reload', w_keys: 'On a computer: N = new entry, I = cash in, O = cash out, / = search, Enter = save, Esc = close.',
+      privacy_policy: 'Privacy policy', privacy_sub: 'What is stored, and who can see it', about_new_23: 'Delete your online data or your account yourself (Settings), and a privacy policy',
       about_new_16: 'Computer version: the same books in a browser, with the same login'
     },
     om: {
@@ -20,6 +21,7 @@
       w_left: 'Ammayyuu online HIN KUUFAMNE, amma yoo baate NI BADA:', w_left_sync: 'Jijjiirama dhumaa (interneetiin hin jiru ykn dogoggora)', w_left_photos: 'Suuraawwan kompiitara kanatti dabalaman: {n}', w_left_biz: 'Quunnamtootaa fi daldalawwan kompiitara kanaa', w_left_ask: 'Ta\'us baatee kana dhabdaa?',
       w_other_tab: 'CallaaBook taabii biraatti banaadha', w_other_text: 'Wanti tokkollee akka hin badneef yeroo tokkotti taabii tokko qofatu hojjeta.', w_use_here: 'Asitti fayyadami',
       w_new_version: 'Gosti haaraan qophaa\'eera', w_reload: 'Haaromsi', w_keys: 'Kompiitara irratti: N = galmee haaraa, I = galii, O = baasii, / = barbaadi, Enter = kuusi, Esc = cufi.',
+      privacy_policy: 'Imaammata dhuunfaa', privacy_sub: 'Maaltu kuufama, eenyutu arguu danda\'a', about_new_23: 'Daataa online ykn herrega kee ofuma keetiin haqi (Qindaa\'ina), akkasumas imaammata dhuunfaa',
       about_new_16: 'Gosa kompiitaraa: kitaabota wal fakkaatan biraawzara keessatti, seensa tokkoon'
     },
     am: {
@@ -30,6 +32,7 @@
       w_left: 'ገና በኦንላይን ያልተቀመጡ፤ አሁን ከወጡ ይጠፋሉ፦', w_left_sync: 'የመጨረሻ ለውጦች (ግንኙነት የለም ወይም ስህተት)', w_left_photos: 'በዚህ ኮምፒውተር የተጨመሩ ፎቶዎች፦ {n}', w_left_biz: 'በዚህ ኮምፒውተር ያሉ እውቂያዎችና ንግዶች', w_left_ask: 'ቢሆንም ወጥተው ይህን ይጡ?',
       w_other_tab: 'CallaaBook በሌላ ትር ተከፍቷል', w_other_text: 'ምንም እንዳይጠፋ በአንድ ጊዜ አንድ ትር ብቻ ይሠራል።', w_use_here: 'እዚህ ተጠቀም',
       w_new_version: 'አዲስ ስሪት ዝግጁ ነው', w_reload: 'እንደገና ጫን', w_keys: 'በኮምፒውተር ላይ፦ N = አዲስ መዝገብ፣ I = ገቢ፣ O = ወጪ፣ / = ፈልግ፣ Enter = አስቀምጥ፣ Esc = ዝጋ።',
+      privacy_policy: 'የግላዊነት ፖሊሲ', privacy_sub: 'ምን እንደሚቀመጥና ማን ማየት እንደሚችል', about_new_23: 'የኦንላይን መረጃዎን ወይም መለያዎን በራስዎ ይሰርዙ (ቅንብሮች)፣ እና የግላዊነት ፖሊሲ',
       about_new_16: 'የኮምፒውተር ስሪት፦ ተመሳሳይ ደብተሮች በአሳሽ ውስጥ፣ በተመሳሳይ መግቢያ'
     }
   };

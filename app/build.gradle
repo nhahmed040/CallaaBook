@@ -4,21 +4,30 @@ plugins {
 
 android {
     namespace 'com.nhahmed.cashbook'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.nhahmed.cashbook'
         minSdk 26
-        targetSdk 34
-        versionCode 69
-        versionName '3.9.1'
+        targetSdk 36
+        versionCode 70
+        versionName '3.10.0'
     }
 
     // A fixed key, so every build is signed the same way and a new APK can be
     // installed over the old one without uninstalling (which would erase your data).
     // This key is committed to the repo on purpose: it is for sideloading your own
     // build, not for publishing to an app store.
+    // The store key is private. It exists only in the owner's hands and in the repo's Actions secrets (.github/workflows/store.yml).
     signingConfigs {
+        store {
+            if (System.getenv('STORE_KEY_FILE')) {
+                storeFile file(System.getenv('STORE_KEY_FILE'))
+                storePassword System.getenv('STORE_KEY_PASSWORD')
+                keyAlias 'callaabook'
+                keyPassword System.getenv('STORE_KEY_PASSWORD')
+            }
+        }
         sideload {
             storeFile file('cashbook.keystore')
             storePassword 'cashbook-sideload'
@@ -29,11 +38,25 @@ android {
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.sideload
+            signingConfig signingConfigs.sideload      // stays: a build type's own key goes before the flavour's
         }
         release {
             minifyEnabled false
+        }
+    }
+
+    // side:  the APK that is passed around (installs over every earlier one)
+    // store: Google Play. Another id, because its key is another one: the two apps can stand side by side.
+    flavorDimensions = ['channel']
+    productFlavors {
+        side {
+            dimension 'channel'
             signingConfig signingConfigs.sideload
+        }
+        store {
+            dimension 'channel'
+            applicationId 'com.callaabook.app'
+            if (System.getenv('STORE_KEY_FILE')) signingConfig signingConfigs.store
         }
     }
 
