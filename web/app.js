@@ -1971,7 +1971,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.9.0', APP_BUILD = 68;
+  var APP_VERSION = '3.9.1', APP_BUILD = 69;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
