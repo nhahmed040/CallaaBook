@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#5a4ff0">
+  <title>Invitation</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light dark; --bg: #f1f3fb; --card: #fff; --text: #1b1f3b; --mut: #5b6080; --line: #d9ddee; --acc: #5a4ff0; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #10122a; --card: #1b1e3c; --text: #eef0ff; --mut: #a9aecd; --line: #343960; --acc: #7d74ff; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, "Noto Sans Ethiopic", sans-serif; }
+    main { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px; display: grid; gap: 12px; }
+    h1 { margin: 0; font-size: 1.35rem; overflow-wrap: anywhere; } p { margin: 0; color: var(--mut); overflow-wrap: anywhere; }
+    a.b, button.b { display: block; width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; }
+    a.main { background: var(--acc); border-color: var(--acc); color: #fff; }
+    code { font-size: 1rem; user-select: all; color: var(--text); overflow-wrap: anywhere; }
+    nav { display: flex; gap: 14px; } nav button { background: none; border: 0; padding: 4px 0; color: var(--mut); font: inherit; font-size: .9rem; cursor: pointer; } nav button[aria-pressed=true] { color: var(--acc); font-weight: 700; }
+    hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+  </style>
+</head>
+<body>
+  <main id="m"><h1>…</h1></main>
+  <script src="share.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    /* The page behind an invite link: join.html#<app>/<code>/<name>.  The code stays after the #, so it is never sent to a server.
+       It only hands the code to the app; joining happens there, after signing in and a question. */
+    var GH = 'https://github.com/nhahmed040/';
+    var APPS = {
+      callaa: { t: 'CallaaBook', scheme: 'callaabook', pkg: 'com.nhahmed.cashbook', apk: GH + 'CallaaBook/releases/download/latest-apk/CallaaBook.apk', web: './' },
+      cpm: { t: 'Construction PM', scheme: 'constructionpm', pkg: 'com.nhahmed.constructionpm', apk: GH + 'Construction-Project-Management-Android-App/releases/download/latest-apk/ConstructionPM.apk' },
+      truck: { t: 'TruckBook', scheme: 'truckbook', pkg: 'com.truckbook.fleet', apk: GH + 'CashBook-Truck-Machinery-Management-App/releases/download/latest-apk/TruckBook.apk' }
+    };
+    var T = {
+      en: { h: 'You are invited to “{n}”', h0: 'You are invited', in: 'in {a}', open: 'Open in the app', web: 'Open in the browser', web_note: 'No installation: sign in or make an account, then join.', install: 'Install the app', inst_note: 'First time? Install the app, then come back here and tap “Open in the app”. Android may ask you to allow installing from your browser.', code: 'Or paste this code in the app:', copy: 'Copy the code', copied: 'Copied', phone: 'Open this link on your Android phone, or paste the code in the app.', bad: 'This invite link is not complete', bad2: 'Ask the person who sent it to send it again.' },
+      om: { h: 'Gara “{n}” affeeramteetta', h0: 'Affeeramteetta', in: '{a} keessatti', open: 'Appii keessatti bani', web: 'Biraawzaraan bani', web_note: 'Fe’uun hin barbaachisu: seeni ykn akkaawuntii bani, sana booda makami.', install: 'Appii fe’i', inst_note: 'Yeroo jalqabaaf? Appii fe’i, sana booda asitti deebi’ii “Appii keessatti bani” tuqi. Android biraawzara kee irraa fe’uuf hayyama si gaafachuu danda’a.', code: 'Ykn koodii kana appii keessatti maxxansi:', copy: 'Koodii garagalchi', copied: 'Garagalfameera', phone: 'Geessituu kana bilbila Android kee irratti bani, ykn koodii appii keessatti maxxansi.', bad: 'Geessituun affeerraa kun guutuu miti', bad2: 'Nama siif erge akka irra deebi’ee ergu gaafadhu.' },
+      am: { h: 'ወደ “{n}” ተጋብዘዋል', h0: 'ተጋብዘዋል', in: 'በ{a} ውስጥ', open: 'በመተግበሪያው ክፈት', web: 'በአሳሽ ክፈት', web_note: 'መጫን አያስፈልግም፦ ይግቡ ወይም መለያ ይክፈቱ፣ ከዚያ ይቀላቀሉ።', install: 'መተግበሪያውን ጫን', inst_note: 'የመጀመሪያ ጊዜዎ ነው? መተግበሪያውን ይጫኑ፣ ከዚያ ወደዚህ ተመልሰው “በመተግበሪያው ክፈት”ን ይንኩ። Android ከአሳሽዎ ለመጫን ፈቃድ ሊጠይቅ ይችላል።', code: 'ወይም ይህን ኮድ በመተግበሪያው ይለጥፉ፦', copy: 'ኮዱን ቅዳ', copied: 'ተቀድቷል', phone: 'ይህን ሊንክ በAndroid ስልክዎ ይክፈቱ፣ ወይም ኮዱን በመተግበሪያው ይለጥፉ።', bad: 'ይህ የግብዣ ሊንክ ሙሉ አይደለም', bad2: 'የላከልዎትን ሰው እንደገና እንዲልክ ይጠይቁ።' }
+    };
+    var lang = /^(om|am)/.exec(navigator.language || ''); lang = lang ? lang[1] : 'en';
+    var android = /Android/i.test(navigator.userAgent), M = document.getElementById('m');
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function draw() {
+      var p = window.CBShare.parse(location.hash.slice(1)), A = p && APPS[p.app], t = function (k) { return T[lang][k].split('{n}').join(p ? p.name : '').split('{a}').join(A ? A.t : ''); };
+      M.textContent = ''; document.documentElement.lang = lang;
+      if (!A) { M.appendChild(el('h1', '', t('bad'))); M.appendChild(el('p', '', t('bad2'))); langs(); return; }
+      function link(label, href, main) { var a = el('a', 'b' + (main ? ' main' : ''), label); a.href = href; M.appendChild(a); return a; }
+      var tail = p.code + '/' + encodeURIComponent(p.name).replace(/'/g, '%27');
+      M.appendChild(el('h1', '', t(p.name ? 'h' : 'h0'))); M.appendChild(el('p', '', t('in')));
+      if (android) link(t('open'), 'intent://join/' + tail + '#Intent;scheme=' + A.scheme + ';package=' + A.pkg + ';S.browser_fallback_url=' + encodeURIComponent(A.apk) + ';end', true).id = 'open';
+      if (A.web) { link(t('web'), A.web + '#join=' + tail, !android).id = 'web'; M.appendChild(el('p', '', t('web_note'))); }
+      if (android) { M.appendChild(el('hr')); link(t('install'), A.apk).id = 'apk'; M.appendChild(el('p', '', t('inst_note'))); }
+      else if (!A.web) M.appendChild(el('p', '', t('phone')));
+      M.appendChild(el('hr')); M.appendChild(el('p', '', t('code'))); var c = el('code', '', p.code); M.appendChild(c);
+      var b = el('button', 'b', t('copy')); b.type = 'button'; M.appendChild(b);
+      b.addEventListener('click', function () {
+        function ok() { b.textContent = t('copied'); }
+        function old() { var r = document.createRange(); r.selectNodeContents(c); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { if (document.execCommand('copy')) ok(); } catch (e) { /* selected: copy by hand */ } }
+        if (navigator.clipboard) navigator.clipboard.writeText(p.code).then(ok, old); else old();
+      });
+      langs();
+    }
+    function langs() {
+      var n = el('nav'); [['en', 'English'], ['om', 'Afaan Oromoo'], ['am', 'አማርኛ']].forEach(function (x) { var b = el('button', '', x[1]); b.type = 'button'; b.setAttribute('aria-pressed', x[0] === lang ? 'true' : 'false'); b.addEventListener('click', function () { lang = x[0]; draw(); }); n.appendChild(b); });
+      M.appendChild(n);
+    }
+    window.addEventListener('hashchange', draw); draw();
+  })();
+  </script>
+</body>
+</html>
