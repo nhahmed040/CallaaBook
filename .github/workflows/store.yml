@@ -30,10 +30,11 @@ jobs:
           if [ -n "$STORE_KEY_B64" ]; then
             printf '%s' "$STORE_KEY_B64" | base64 -d > "$RUNNER_TEMP/store.p12"
             export STORE_KEY_FILE="$RUNNER_TEMP/store.p12"
+            keytool -list -keystore "$STORE_KEY_FILE" -storepass:env STORE_KEY_PASSWORD -alias callaabook | grep SHA-256
           else
             echo "::warning::No store key yet: the file is not signed and is not kept."
           fi
-          gradle bundleStoreRelease --no-daemon
+          gradle bundleStoreRelease --no-daemon --stacktrace
           cp app/build/outputs/bundle/storeRelease/app-store-release.aab CallaaBook-store.aab
           if [ -n "$STORE_KEY_B64" ]; then
             jarsigner -verify CallaaBook-store.aab | grep -q "jar verified"

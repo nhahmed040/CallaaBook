@@ -20,12 +20,12 @@ android {
     // build, not for publishing to an app store.
     // The store key is private. It exists only in the owner's hands and in the repo's Actions secrets (.github/workflows/store.yml).
     signingConfigs {
-        store {
-            if (System.getenv('STORE_KEY_FILE')) {
-                storeFile file(System.getenv('STORE_KEY_FILE'))
-                storePassword System.getenv('STORE_KEY_PASSWORD')
-                keyAlias 'callaabook'
-                keyPassword System.getenv('STORE_KEY_PASSWORD')
+        if (System.getenv('STORE_KEY_FILE')) {
+            playKey {
+                storeFile = new File(System.getenv('STORE_KEY_FILE'))
+                storePassword = System.getenv('STORE_KEY_PASSWORD')
+                keyAlias = 'callaabook'
+                keyPassword = System.getenv('STORE_KEY_PASSWORD')
             }
         }
         sideload {
@@ -56,7 +56,7 @@ android {
         store {
             dimension 'channel'
             applicationId 'com.callaabook.app'
-            if (System.getenv('STORE_KEY_FILE')) signingConfig signingConfigs.store
+            signingConfig = signingConfigs.findByName('playKey')
         }
     }
 
