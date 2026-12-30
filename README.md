@@ -4,6 +4,10 @@
 
 A simple, offline cash book for Android (and the browser). Record cash in and cash out, see your balance, and keep several books.
 
+## 3.11.0
+
+- Swipe a pop-up down to close it (it asks first if something was typed).
+
 ## 3.10.0: ready for Google Play
 
 - **Android 16** (`targetSdk 36`): the page stays between the system bars (`frame()` in `MainActivity`), and Back goes through the back dispatcher.
