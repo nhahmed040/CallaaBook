@@ -8,6 +8,7 @@
   var LANGS = ['en', 'om', 'am'];
   var CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'KES', 'SAR', 'AED', 'none'];
   var THEMES = ['system', 'light', 'dark'];
+  var CATS = typeof module === 'object' && module.exports ? require('./cats.js') : window.CBCats;
   var CALENDARS = ['gregorian', 'ethiopian'];
   var MODES = ['cash', 'bank', 'mobile', 'cheque', 'other'];
   var KINDS = ['customer', 'supplier', 'other'];
@@ -73,6 +74,7 @@
       type: e.type === 'out' ? 'out' : 'in',
       amount: round2(amt),
       date: isDate(e.date) ? e.date : todayStr(),
+      time: isTime(e.time) ? e.time : '',      // '' for entries from before 3.12
       category: str(e.category, 40),
       note: str(e.note, 80),
       party: str(e.party, 60),
@@ -128,6 +130,13 @@
       date: isDate(d.date) ? d.date : todayStr(), due: isDate(d.due) ? d.due : '', note: str(d.note, 80), entryId: validId(d.entryId) ? d.entryId : 0 };
   }
   function personKey(name) { return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  /* order of entries: day, then time (entries without a time come first in their day), then the order they were written */
+  function isTime(s) { return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
+  function nowTime() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function byWhen(a, b) { var x = a.time || '', y = b.time || ''; return a.date < b.date ? -1 : a.date > b.date ? 1 : x < y ? -1 : x > y ? 1 : a.id - b.id; }
+  /* Ethiopian clock: the day starts at 6 in the morning, so 20:40 is 2:40 in the evening. part = 0 morning, 1 afternoon, 2 evening, 3 night */
+  function ethTime(s) { if (!isTime(s)) return null; var h = +s.slice(0, 2); return { h: (h + 6) % 12 || 12, m: s.slice(3), part: h < 6 ? 3 : h < 12 ? 0 : h < 18 ? 1 : 2 }; }
+  function fromEthTime(part, h, m) { var base = [6, 12, 18, 0][part]; return String(base + (h % 12) % 6).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
   function byDate(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }
   /* One account per person: totals, records (oldest first, with the balance after each) and what is due.
      Payments settle the oldest amounts first, so a due date only counts while its amount is still open. */
@@ -245,6 +254,7 @@
       books: [{ id: 'main', name: 'Main', businessId: '', opening: 0, entries: [] }],
       contacts: [],
       debts: [],
+      cats: { add: [], hide: [] },      // my list of categories (cats.js)
       repeats: [],
       businesses: [],
       business: '',
@@ -328,6 +338,7 @@
     if (CURRENCIES.indexOf(rs.currency) >= 0) s.settings.currency = rs.currency;
     if (THEMES.indexOf(rs.theme) >= 0) s.settings.theme = rs.theme;
     if (CALENDARS.indexOf(rs.calendar) >= 0) s.settings.calendar = rs.calendar;
+    if (rs.clock === 'eth') s.settings.clock = 'eth';
     if (keepPin && typeof rs.pinHash === 'string' && typeof rs.pinSalt === 'string' && rs.pinHash && rs.pinSalt) {
       s.settings.pinHash = rs.pinHash.slice(0, 64);
       s.settings.pinSalt = rs.pinSalt.slice(0, 64);
@@ -373,6 +384,7 @@
       }
     }
     s.debts = mapList(raw.debts, sanitizeDebt, 20000);
+    s.cats = CATS ? CATS.sanitize(raw.cats) : { add: [], hide: [] };
     s.repeats = mapList(raw.repeats, sanitizeRepeat, 500);
     s.trash = sanitizeTrash(raw.trash);
     return s;
@@ -417,9 +429,7 @@
   }
 
   function sortedForExport(entries) {
-    return entries.slice().sort(function (a, b) {
-      return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id;
-    });
+    return entries.slice().sort(byWhen);
   }
 
   function rowsToCsv(rows) {
@@ -427,9 +437,9 @@
   }
 
   function buildCsv(entries) {
-    var rows = [['Date', 'Type', 'Amount', 'Category', 'Remark', 'Cost code', 'Payee']];
+    var rows = [['Date', 'Type', 'Amount', 'Category', 'Remark', 'Cost code', 'Payee', 'Time']];
     sortedForExport(entries).forEach(function (e) {
-      rows.push([e.date, e.type === 'in' ? 'Cash in' : 'Cash out', e.amount.toFixed(2), e.category, e.note, e.code, e.party]);
+      rows.push([e.date, e.type === 'in' ? 'Cash in' : 'Cash out', e.amount.toFixed(2), e.category, e.note, e.code, e.party, e.time]);
     });
     return rowsToCsv(rows);
   }
@@ -463,10 +473,10 @@
   /* Returns { entries: [...], skipped: n } */
   function entriesFromCsv(text) {
     var rows = parseCsv(text);
-    var idx = { date: 0, type: 1, amount: 2, category: 3, remark: 4, code: 5, payee: 6 };
+    var idx = { date: 0, type: 1, amount: 2, category: 3, remark: 4, code: 5, payee: 6, time: 7 };
     if (rows.length && /^date$/i.test(rows[0][0].trim())) {
       var head = rows.shift().map(function (h) { return h.trim().toLowerCase(); });
-      var names = { date: 'date', type: 'type', amount: 'amount', category: 'category', remark: 'remark', code: 'cost code', payee: 'payee' };
+      var names = { date: 'date', type: 'type', amount: 'amount', category: 'category', remark: 'remark', code: 'cost code', payee: 'payee', time: 'time' };
       Object.keys(names).forEach(function (k) {
         var p = head.indexOf(names[k]);
         idx[k] = p; // -1 when the column is absent
@@ -478,7 +488,7 @@
       var e = sanitizeEntry({
         type: /out/i.test(cellAt(r, 'type')) ? 'out' : 'in',
         amount: parseFloat(String(cellAt(r, 'amount')).replace(/,/g, '')),
-        date: cellAt(r, 'date').trim(),
+        date: cellAt(r, 'date').trim(), time: cellAt(r, 'time').trim(),
         category: unquoteFormula(cellAt(r, 'category')),
         note: unquoteFormula(cellAt(r, 'remark')),
         code: cellAt(r, 'code').trim().toLowerCase(),
@@ -502,7 +512,7 @@
   /* Balance of the book right after each entry, by date and then by order of recording: { entry id: balance }. */
   function runningBalances(b) {
     var bal = b.opening || 0, out = {};
-    b.entries.slice().sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id; })
+    b.entries.slice().sort(byWhen)
       .forEach(function (e) { bal = round2(bal + (e.type === 'in' ? e.amount : -e.amount)); out[e.id] = bal; });
     return out;
   }
@@ -570,14 +580,14 @@
         c.bookId = b.id; c.book = b.name; out.push(c);
       });
     });
-    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
+    return out.sort(byWhen);
   }
   /* true when a report shows only some of the entries (then a balance would be misleading) */
   function isFiltered(f) { return !!(f && ((f.type && f.type !== 'all') || f.category || f.mode || f.by || f.contactId || String(f.q || '').trim())); }
   /* One row per day that has entries, oldest first: { date, cashIn, cashOut, net, balance } (balance counts on from `opening`). */
   function dailySummary(entries, opening) {
     var rows = [], map = {}, bal = opening || 0;
-    entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }).forEach(function (e) {
+    entries.slice().sort(byWhen).forEach(function (e) {
       var r = map[e.date];
       if (!r) { r = map[e.date] = { date: e.date, cashIn: 0, cashOut: 0, net: 0, balance: 0 }; rows.push(r); }
       if (e.type === 'in') r.cashIn = round2(r.cashIn + e.amount); else r.cashOut = round2(r.cashOut + e.amount);
@@ -695,7 +705,7 @@
     sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,
     rangeEntries: rangeEntries, isFiltered: isFiltered, dailySummary: dailySummary,
     LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS,
-    newId: newId, todayStr: todayStr, isDate: isDate, round2: round2,
+    newId: newId, todayStr: todayStr, isDate: isDate, isTime: isTime, nowTime: nowTime, byWhen: byWhen, ethTime: ethTime, fromEthTime: fromEthTime, round2: round2,
     sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,
     hashPin: hashPin, newSalt: newSalt, validPin: validPin,
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,

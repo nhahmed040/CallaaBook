@@ -8,6 +8,12 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.12.0: category list, time of an entry
+
+- `web/cats.js`: the list behind the Category box (used in this book, my own, starter list per cash in / cash out). Entries keep the category as plain text; `state.cats` only holds what was added and removed, on this device and in the backup.
+- Entries have a `time` ('HH:MM', '' for older ones). It is sent only when set, so signatures and rules stay as they were. Order: `L.byWhen`. Settings → Clock shows it like the phone or as Ethiopian time.
+- The entry form has no "More" fold any more; Cancel and Save stay at the bottom.
+
 ## 3.10.0: ready for Google Play
 
 - **Android 16** (`targetSdk 36`): the page stays between the system bars (`frame()` in `MainActivity`), and Back goes through the back dispatcher.

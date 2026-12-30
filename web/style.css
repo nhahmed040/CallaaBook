@@ -70,7 +70,7 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 14px 150px; }
 .row > * { flex: 1; min-width: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
 
-input[type="number"], input[type="date"], input[type="text"], input[type="search"], input[type="password"], select {
+input[type="number"], input[type="date"], input[type="time"], input[type="text"], input[type="search"], input[type="password"], select {
   width: 100%;
   padding: 10px;
   font: inherit;
@@ -321,7 +321,7 @@ main { padding-top: 16px; animation: fadein .25s ease both; }
 .panel { border: 0; border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 16px; }
 .panel h2 { font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
 .panel h2::before { content: ""; width: 4px; height: 1em; border-radius: 2px; background: var(--grad); }
-input[type="number"], input[type="date"], input[type="text"], input[type="search"], input[type="password"], input[type="email"], input[type="url"], input[type="tel"], select, textarea {
+input[type="number"], input[type="date"], input[type="time"], input[type="text"], input[type="search"], input[type="password"], input[type="email"], input[type="url"], input[type="tel"], select, textarea {
   border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 12px; background: var(--bg); transition: border-color .15s, box-shadow .15s, background .15s;
 }
 input[type="email"], input[type="url"], input[type="tel"] { width: 100%; font: inherit; color: var(--text); }
@@ -854,3 +854,18 @@ body:not(.wide) .tabs button { min-width: 0; flex: 1 1 min-content; padding-left
 .delpick input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; } .delpick span { display: flex; flex-direction: column; } .delpick small { opacity: .75; }
 a.setrow { text-decoration: none; color: inherit; }
 .delwin .check { display: flex; gap: 10px; align-items: center; } .delwin .check input { width: 20px; height: 20px; flex: none; margin: 0; }
+
+/* ---- 3.12: date and time on top, category list ---- */
+.when { display: flex; gap: 10px; } .when > * { flex: 1 1 0; min-width: 0; margin: 0; } .when #date, .when #dateBtn { flex-grow: 1.35; }
+.when > .whenbtn { flex: 1 1 auto; padding: 10px 8px; font-size: .95rem; font-weight: 500; background: var(--bg); overflow-wrap: anywhere; line-height: 1.2; }
+.ethtime select:first-child { flex: 1.7; }
+.catbtn { width: 100%; text-align: left; position: relative; padding-right: 40px; background: var(--bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.catbtn::after { content: "\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); } .catbtn.noval { color: var(--muted); font-weight: 400; }
+#entryForm { padding-bottom: 0; } #entryForm > *, .catwin .modal > .shhead { flex-shrink: 0; }
+.entryfoot { position: sticky; bottom: 0; z-index: 2; background: var(--surface); margin: 0 -18px; padding: 12px 18px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.catwin .modal { height: 92vh; gap: 10px; padding-bottom: 0; overflow: hidden; } .catwin .modal button { margin-top: 0; } .catwin .shhead button.on { background: var(--accent); color: #fff; }
+.catq { flex: none; } .catlist { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; } .catlist > * { flex: none; margin: 0; } .catlist h3 { font-size: .9rem; color: var(--muted); font-weight: 600; margin-top: 8px; }
+.catrow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 16px; text-align: left; background: transparent; border: 1px solid var(--border); border-radius: 14px; font-weight: 500; }
+.catrow.on { background: var(--accent-soft); border-color: var(--accent); } .catn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.catrow .dot { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--muted); } .catrow.on .dot { border: 7px solid var(--accent); }
+.catrow.edit { padding-right: 8px; gap: 6px; } .catfoot { flex: none; padding: 4px 0 calc(14px + env(safe-area-inset-bottom)); } .catname { display: flex; gap: 8px; } .catname input { flex: 1; min-width: 0; } .catname button { flex: none; }

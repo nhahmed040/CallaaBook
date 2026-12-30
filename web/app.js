@@ -147,6 +147,13 @@
     return cal().formatDate(iso, state.settings.lang, suffix ? { suffix: true } : undefined);
   }
 
+  function fmtTime(s) {
+    if (!s) return '';
+    if (state.settings.clock !== 'eth') return s;
+    var e = L.ethTime(s); return e.h + ':' + e.m + ' ' + t('tp_' + e.part);
+  }
+  function fmtWhen(e) { return fmtDate(e.date) + (e.time ? ' ' + fmtTime(e.time) : ''); }
+
   var nativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
 
   function dropDate(input) {
@@ -228,7 +235,7 @@
   }
 
   function enhanceStaticDates() {
-    makeDate($('date'), false);
+    renderWhen();
     makeDate($('fromDate'), true);
     makeDate($('toDate'), true);
     makeDate($('rFrom'), true);
@@ -691,7 +698,7 @@
       contactText: function (e) { var c = e.contactId ? byId(state.contacts, e.contactId) : null; return c ? (c.name + ' ' + c.phone + ' ' + c.email).toLowerCase() : ''; }
     };
     var shown = L.filterEntries(b.entries, filters).sort(function (a, c) {
-      return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id;
+      return L.byWhen(c, a);
     });
 
     var active = !!(ui.q || ui.type !== 'all' || ui.from || ui.to || ui.mode || ui.by || ui.category || ui.contactId);
@@ -731,6 +738,7 @@
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', e.tr ? '⇄ ' + t(e.type === 'out' ? 'tr_to' : 'tr_from', { b: e.party }) : e.category || (e.type === 'in' ? t('cash_in') : t('cash_out'))));
       var bits = [];                     // the date is in the day heading above
+      if (e.time) bits.push(fmtTime(e.time));
       if (e.party && !e.tr) bits.push(e.party);
       if (e.mode) bits.push(t('mode_' + e.mode));
       if (e.by) bits.push('👤 ' + e.by);
@@ -752,12 +760,6 @@
     emptyEl.hidden = shown.length > 0;
     emptyEl.textContent = b.entries.length ? t('no_match') : t('no_entries');
 
-    var cl = $('catList');
-    cl.textContent = '';
-    var seen = {};
-    b.entries.forEach(function (e) {
-      if (e.category && !e.tr && !seen[e.category]) { seen[e.category] = true; cl.appendChild(option(e.category, '')); }
-    });
   }
 
   function renderBars(container, rows, cls) {
@@ -797,7 +799,7 @@
     var dayBox = $('dayList'), run = L.runningBalances(book()), inMonth = book().entries.filter(function (e) { return cal().monthKey(e.date) === ui.month; });
     dayBox.textContent = '';
     var endOf = {};
-    inMonth.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }).forEach(function (e) { endOf[e.date] = run[e.id]; });
+    inMonth.slice().sort(L.byWhen).forEach(function (e) { endOf[e.date] = run[e.id]; });
     if (!inMonth.length) dayBox.appendChild(el('p', 'muted small', t('no_data')));
     else {
       var dh = el('div', 'dayrow dayhd');
@@ -838,6 +840,7 @@
     $('langSel').value = state.settings.lang;
     $('themeSel').value = state.settings.theme;
     $('calSel').value = state.settings.calendar;
+    $('clockSel').value = state.settings.clock === 'eth' ? 'eth' : 'phone';
     var cs = $('curSel');
     cs.textContent = '';
     L.CURRENCIES.forEach(function (c) { cs.appendChild(option(c, c === 'none' ? '—' : c)); });
@@ -849,7 +852,7 @@
     $('removePinBtn').hidden = !hasPin;
     $('aboutVer').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')';
     $('densitySel').value = uiPrefs().density === 'compact' ? 'compact' : 'comfortable'; $('textSel').value = uiPrefs().text || 'm';
-    ['themeSel', 'textSel', 'densitySel', 'langSel', 'calSel'].forEach(pickButtons);
+    ['themeSel', 'textSel', 'densitySel', 'langSel', 'calSel', 'clockSel'].forEach(pickButtons);
     settingsNav();
   }
   /* a short list as tap buttons; the hidden select stays the one that holds the value and tells the rest of the app */
@@ -907,7 +910,7 @@
       group(t('entries'), r.entries.length);
       r.entries.forEach(function (x) {
         var e = x.entry;
-        line((e.category || e.note || e.party || (e.type === 'in' ? t('cash_in') : t('cash_out'))), x.book + ' · ' + fmtDate(e.date) + (e.note && e.category ? ' · ' + e.note : ''), (e.type === 'out' ? '−' : '+') + money(e.amount),
+        line((e.category || e.note || e.party || (e.type === 'in' ? t('cash_in') : t('cash_out'))), x.book + ' · ' + fmtWhen(e) + (e.note && e.category ? ' · ' + e.note : ''), (e.type === 'out' ? '−' : '+') + money(e.amount),
           function () { close(); state.current = x.bookId; ui.bookOpen = true; save(); showView('entries'); renderAll(); openEntry(e.id); });
       });
     }
@@ -924,8 +927,8 @@
     var box = $('catChips'), type = $('entryForm').elements.type.value, cnt = {};
     box.textContent = '';
     state.books.forEach(function (b) { b.entries.forEach(function (e) { if (e.type === type && e.category && !e.tr) cnt[e.category] = (cnt[e.category] || 0) + 1; }); });
-    Object.keys(cnt).sort(function (a, c) { return cnt[c] - cnt[a] || (a < c ? -1 : 1); }).slice(0, 6).forEach(function (c) {
-      box.appendChild(btn(c, '', function () { $('category').value = c; }));
+    Object.keys(cnt).filter(function (c) { return state.cats.hide.indexOf((type === 'in' ? 'in|' : 'out|') + c.toLowerCase()) < 0; }).sort(function (a, c) { return cnt[c] - cnt[a] || (a < c ? -1 : 1); }).slice(0, 6).forEach(function (c) {
+      box.appendChild(btn(c, '', function () { setCat(c); $('entryModal')._dirty = true; }));
     });
   }
   Array.prototype.forEach.call(document.querySelectorAll('#entryForm input[name=type]'), function (r) { r.addEventListener('change', renderCatChips); });
@@ -983,7 +986,9 @@
     $('entryForm').elements.type.value = e ? e.type : type || 'in';
     $('amount').value = e ? e.amount : '';
     $('date').value = e ? e.date : L.todayStr();
-    $('category').value = e ? e.category : '';
+    $('time').value = e ? e.time : L.nowTime();
+    renderWhen();
+    setCat(e ? e.category : '');
     $('note').value = e ? e.note : '';
     renderCatChips();
     $('deleteEntry').hidden = !e;
@@ -1001,20 +1006,68 @@
     var byNames = [myName()].concat(biz ? biz.staff.map(function (m) { return m.name; }) : [], book().entries.map(function (x) { return x.by; }));
     byNames.forEach(function (n) { if (n && !bySeen[n]) { bySeen[n] = true; bl.appendChild(option(n, '')); } });
 
-    $('entryMore').open = false;
-    entryMoreText();
     openModal('entryModal');
+    $('entryForm').scrollTop = 0;
     if (!e) setTimeout(function () { if (!$('entryForm').contains(document.activeElement) || document.activeElement.type === 'radio') $('amount').focus(); }, 50);   // not when the user is already in another box
   }
 
-  /* "More" line of the entry form: shows what is inside while it is folded */
-  function entryMoreText() {
-    var d = $('date').value, c = Number($('contactSel').value) || 0, ct = c ? byId(state.contacts, c) : null, m = $('modeSel').value;
-    $('entryMoreText').textContent = [d === L.todayStr() ? t('today') : d ? fmtDate(d) : '', m ? t('mode_' + m) : '', ct ? ct.name : '', $('by').value.trim(), entryPhotoSt.ids.length ? '📷' + entryPhotoSt.ids.length : '', $('repeatSel').value ? '🔁' : ''].filter(Boolean).join(' · ');
+  /* ----- date and time on top of the form.  The two inputs always hold the values (Gregorian, 24 hours);
+     with the Ethiopian calendar or clock a button shows them in words and opens the choice ----- */
+  function renderWhen() {
+    var ed = cal().id === 'ethiopian', et = state.settings.clock === 'eth';
+    $('date').hidden = ed; $('dateBtn').hidden = !ed; $('time').hidden = et; $('timeBtn').hidden = !et;
+    if (ed && !$('date').value) $('date').value = L.todayStr();
+    $('dateBtn').textContent = fmtDate($('date').value); $('timeBtn').textContent = fmtTime($('time').value) || t('time');
   }
-  $('entryMore').addEventListener('toggle', entryMoreText);
-  $('entryMore').addEventListener('change', entryMoreText);
-  $('entryForm').addEventListener('invalid', function (ev) { if ($('entryMore').contains(ev.target)) $('entryMore').open = true; }, true);   // a folded field cannot show its message
+  function whenSheet(title, node, done) {
+    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal'), r = el('div', 'row');
+    function close() { ov.parentNode.removeChild(ov); }
+    ov.setAttribute('data-noguard', '1'); m.appendChild(el('h2', null, title)); m.appendChild(node);
+    r.appendChild(btn(t('cancel'), '', close)); r.appendChild(btn(t('ok_btn'), 'primary', function () { done(); $('entryModal')._dirty = true; close(); renderWhen(); })); m.appendChild(r);
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    ov.appendChild(m); document.body.appendChild(ov);
+  }
+  $('dateBtn').addEventListener('click', function () {
+    var w = el('div'), i = document.createElement('input'); i.type = 'date'; i.value = $('date').value; w.appendChild(i); makeDate(i, false);
+    whenSheet(t('date'), w, function () { $('date').value = i.value; });
+  });
+  $('timeBtn').addEventListener('click', function () {
+    var v = L.ethTime($('time').value || L.nowTime()), w = el('div', 'row ethtime'), H = document.createElement('select'), M = document.createElement('select'), P = document.createElement('select');
+    /* the four parts of the day have six hours each: 12, 1, 2, 3, 4, 5 and 6, 7, 8, 9, 10, 11 */
+    function hours(keep) { var a = +P.value % 2 ? [6, 7, 8, 9, 10, 11] : [12, 1, 2, 3, 4, 5]; H.textContent = ''; a.forEach(function (h) { H.appendChild(option(String(h), String(h))); }); H.value = String(a.indexOf(keep) >= 0 ? keep : a[0]); }
+    [0, 1, 2, 3].forEach(function (p) { P.appendChild(option(String(p), t('tp_' + p))); }); P.value = String(v.part); hours(v.h);
+    for (var k = 0; k < 60; k++) M.appendChild(option(String(k).padStart(2, '0'), String(k).padStart(2, '0'))); M.value = v.m;
+    P.addEventListener('change', function () { hours(0); });
+    [[P, 'time'], [H, 'hour'], [M, 'minute']].forEach(function (x) { x[0].setAttribute('aria-label', t(x[1])); w.appendChild(x[0]); });
+    whenSheet(t('time'), w, function () { $('time').value = L.fromEthTime(+P.value, +H.value, +M.value); });
+  });
+
+  /* ----- category: the button in the form and the list behind it (cats.js) ----- */
+  function setCat(v) { $('category').value = v || ''; $('catBtn').textContent = v || t('category'); $('catBtn').classList.toggle('noval', !v); }
+  function catNames(books, type) {
+    var cnt = {}, name = {};
+    books.forEach(function (b) { b.entries.forEach(function (e) { if (e.type !== type || !e.category || e.tr) return; var k = e.category.toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; name[k] = e.category; }); });
+    return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); }).map(function (k) { return name[k]; });
+  }
+  $('catBtn').addEventListener('click', function () {
+    var type = $('entryForm').elements.type.value === 'out' ? 'out' : 'in', b = book();
+    function each(old, f) { var k = old.toLowerCase(); state.books.forEach(function (x) { x.entries.forEach(function (e) { if (e.type === type && !e.tr && e.category.toLowerCase() === k && canChange(x, e)) f(e, x); }); }); }
+    window.CBCats.open({ lang: state.settings.lang, el: el, btn: btn, toast: toast, type: type, value: $('category').value, cats: state.cats,
+      used: catNames([b], type), others: catNames(state.books.filter(function (x) { return x !== b; }), type), save: save,
+      pick: function (n) { if (n !== $('category').value) $('entryModal')._dirty = true; setCat(n); },
+      current: setCat,
+      count: function (old) { var n = 0; each(old, function () { n++; }); return n; },
+      rename: function (old, now) {
+        var k = old.toLowerCase(); each(old, function (e) { e.category = now; });
+        if (type === 'out') state.books.forEach(function (x) {
+          if (x.sync && x.sync.role !== 'owner') return;
+          Object.keys(x.budgets || {}).forEach(function (c) { if (c.toLowerCase() === k) { var v = x.budgets[c]; delete x.budgets[c]; x.budgets[now] = v; } });
+        });
+        state.repeats.forEach(function (r) { if (!r.x && r.type === type && r.category.toLowerCase() === k) { r.category = now; stampDebt(r); } });
+        if (editingEntry && editingEntry.category === now) editingEntry = byId(b.entries, editingEntry.id) || editingEntry;
+        save(); renderAll();
+      } });
+  });
   $('deskIn').addEventListener('click', function () { openEntry(null, 'in'); });
   $('deskOut').addEventListener('click', function () { openEntry(null, 'out'); });
   /* keyboard: only when nothing is being typed and no window is open; Esc closes the top window (and asks if something was typed) */
@@ -1053,7 +1106,7 @@
       id: ui.editingId || L.newId(),
       type: type,
       amount: parseFloat($('amount').value),
-      date: $('date').value,
+      date: $('date').value, time: $('time').value,
       category: $('category').value,
       note: $('note').value,
       party: party, photos: entryPhotoSt.ids
@@ -1092,6 +1145,7 @@
   });
 
   /* ---------- transfers between two books: one entry in each, tied by their ids ---------- */
+  function stampTime(date) { return date === L.todayStr() ? L.nowTime() : ''; }      // written without a time box: known only for today
   function editTransfer(e, b) {
     var other = e ? entryAnywhere(e.tr) : null, fields = [], opts = state.books.filter(canAdd).map(function (x) { return { value: x.id, label: x.name }; });
     if (e && other && !canChange(other.b, other.e)) { toast(rightsNote(other.b)); return; }
@@ -1114,8 +1168,8 @@
         } else {
           if (v.a === v.b) return t('tr_same');
           var A = bookById(v.a), B = bookById(v.b), i1 = L.newId(), i2 = L.newId();
-          A.entries.push(L.sanitizeEntry({ id: i1, tr: i2, type: 'out', amount: amt, date: v.date, category: t('transfer'), party: B.name, note: v.note, by: myName() }));
-          B.entries.push(L.sanitizeEntry({ id: i2, tr: i1, type: 'in', amount: amt, date: v.date, category: t('transfer'), party: A.name, note: v.note, by: myName() }));
+          A.entries.push(L.sanitizeEntry({ id: i1, tr: i2, type: 'out', amount: amt, date: v.date, time: stampTime(v.date), category: t('transfer'), party: B.name, note: v.note, by: myName() }));
+          B.entries.push(L.sanitizeEntry({ id: i2, tr: i1, type: 'in', amount: amt, date: v.date, time: stampTime(v.date), category: t('transfer'), party: A.name, note: v.note, by: myName() }));
         }
         save(); renderAll();
         return null;
@@ -1142,7 +1196,7 @@
   function liveRepeats() { return state.repeats.filter(function (r) { return !r.x && bookByRef(r.bk); }); }
   function takeRepeat(r, add) {
     var b = bookByRef(r.bk), date = repeatNext(r), id = r.id + CAL.isoToDays(date);     // the same id on every phone: adding it on two phones gives one entry
-    if (add && !byId(b.entries, id)) b.entries.push(L.sanitizeEntry({ id: id, type: r.type, amount: r.amount, date: date, category: r.category, note: r.note, mode: r.mode, by: myName() }));
+    if (add && !byId(b.entries, id)) b.entries.push(L.sanitizeEntry({ id: id, type: r.type, amount: r.amount, date: date, time: stampTime(date), category: r.category, note: r.note, mode: r.mode, by: myName() }));
     r.n++; stampDebt(r);
     save(); renderAll();
     toast(t(add ? 'rp_added' : 'rp_skipped', { n: repeatName(r) }));
@@ -1308,7 +1362,7 @@
           d.entryId = 0;
           var b = v.book ? bookById(v.book) : null, ct = state.contacts.filter(function (c) { return L.personKey(c.name) === L.personKey(name); })[0];
           if (b) {
-            var e = L.sanitizeEntry({ id: L.newId(), type: type === 'got' ? 'in' : 'out', amount: d.amount, date: d.date, category: t('debts'), note: d.note, party: name, contactId: ct ? ct.id : 0, by: myName(), mode: 'cash', photos: [] });
+            var e = L.sanitizeEntry({ id: L.newId(), type: type === 'got' ? 'in' : 'out', amount: d.amount, date: d.date, time: stampTime(d.date), category: t('debts'), note: d.note, party: name, contactId: ct ? ct.id : 0, by: myName(), mode: 'cash', photos: [] });
             b.entries.push(e); d.entryId = e.id;
           }
         }
@@ -1441,7 +1495,7 @@
       L.rangeEntries(state, '', '', null).forEach(function (e) {
         if (e.tr || used[e.id] || (names[e.contactId] || L.personKey(e.party)) !== p.key) return;
         if (e.type === 'in') i += e.amount; else o += e.amount;
-        rows.push({ cells: [fmtDate(e.date), { a: e.category || t(e.type === 'in' ? 'cash_in' : 'cash_out'), b: [e.book, e.note].filter(Boolean).join(' · ') }, e.type === 'in' ? money(e.amount) : '', e.type === 'out' ? money(e.amount) : ''] });
+        rows.push({ cells: [{ a: fmtDate(e.date), b: fmtTime(e.time) }, { a: e.category || t(e.type === 'in' ? 'cash_in' : 'cash_out'), b: [e.book, e.note].filter(Boolean).join(' · ') }, e.type === 'in' ? money(e.amount) : '', e.type === 'out' ? money(e.amount) : ''] });
       });
       if (rows.length) {
         rows.push({ bold: true, cells: [t('total'), '', money(L.round2(i)), money(L.round2(o))] });
@@ -1833,7 +1887,7 @@
         rows: list.map(function (e) {
           bal = L.round2(bal + (e.type === 'in' ? e.amount : -e.amount));
           var small = [many ? e.book : '', e.contactId ? names[e.contactId] || e.party : e.party, e.mode ? t('mode_' + e.mode) : '', e.by, e.note].filter(Boolean).join(' · ');
-          return { cells: [fmtDate(e.date), { a: e.category || (e.type === 'in' ? t('cash_in') : t('cash_out')), b: small }, e.type === 'in' ? money(e.amount) : '', e.type === 'out' ? money(e.amount) : ''].concat(r.filtered ? [] : [money(bal)]), color: ['', '', 'in', 'out', ''] };
+          return { cells: [{ a: fmtDate(e.date), b: fmtTime(e.time) }, { a: e.category || (e.type === 'in' ? t('cash_in') : t('cash_out')), b: small }, e.type === 'in' ? money(e.amount) : '', e.type === 'out' ? money(e.amount) : ''].concat(r.filtered ? [] : [money(bal)]), color: ['', '', 'in', 'out', ''] };
         }) };
       if (!r.filtered) sec.rows.unshift({ cells: ['', t('opening_balance'), '', '', money(open)] });
       sec.rows.push(sum);
@@ -2000,7 +2054,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.11.0', APP_BUILD = 71;
+  var APP_VERSION = '3.12.0', APP_BUILD = 72;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2051,6 +2105,7 @@
   $('langSel').addEventListener('change', function () { state.settings.lang = this.value; save(); renderAll(); });
   $('curSel').addEventListener('change', function () { state.settings.currency = this.value; save(); renderAll(); });
   $('themeSel').addEventListener('change', function () { state.settings.theme = this.value; save(); applyTheme(); });
+  $('clockSel').addEventListener('change', function () { if (this.value === 'eth') state.settings.clock = 'eth'; else delete state.settings.clock; save(); renderAll(); });
   $('calSel').addEventListener('change', function () {
     state.settings.calendar = L.CALENDARS.indexOf(this.value) >= 0 ? this.value : 'gregorian';
     ui.month = cal().monthKey(L.todayStr());

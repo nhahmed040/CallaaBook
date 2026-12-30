@@ -55,29 +55,29 @@
     group('Book', function (e) { return e.book; });
     var summary = { name: 'Summary', cols: [34, 16, 16, 16], rows: rows };
 
-    var er = [[['Date', 'Book', 'Type', 'Category', 'Contact', 'Mode', 'Member', 'Remark', 'Cash in', 'Cash out', 'Balance']
+    var er = [[['Date', 'Time', 'Book', 'Type', 'Category', 'Contact', 'Mode', 'Member', 'Remark', 'Cash in', 'Cash out', 'Balance']
       .map(function (h) { return { v: h, s: hs }; })][0]];
     var bal = open;
-    er.push([{ v: opts.from || '', s: cell }, { s: cell }, { v: 'Opening balance', s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: num }, { s: num }, { v: open, s: num }]);
+    er.push([{ v: opts.from || '', s: cell }, { s: cell }, { s: cell }, { v: 'Opening balance', s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: num }, { s: num }, { v: open, s: num }]);
     list.forEach(function (e, k) {
       bal = r2(bal + (e.type === 'in' ? e.amount : -e.amount));
       var rr = k + 3;
       er.push([
-        { v: e.date, s: cell }, { v: e.book, s: cell }, { v: e.type === 'in' ? 'Cash in' : 'Cash out', s: cell },
+        { v: e.date, s: cell }, { v: e.time, s: cell }, { v: e.book, s: cell }, { v: e.type === 'in' ? 'Cash in' : 'Cash out', s: cell },
         { v: e.category, s: cell }, { v: e.contactId ? contactName[e.contactId] || e.party : e.party, s: cell },
         { v: e.mode, s: cell }, { v: e.by, s: cell }, { v: e.note, s: cell },
         e.type === 'in' ? { v: e.amount, s: num } : { s: num },
         e.type === 'out' ? { v: e.amount, s: num } : { s: num },
-        { f: 'K' + (rr - 1) + '+I' + rr + '-J' + rr, v: bal, s: num }
+        { f: 'L' + (rr - 1) + '+J' + rr + '-K' + rr, v: bal, s: num }
       ]);
     });
-    er.push([{ s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { v: 'TOTAL', s: { b: true, border: 'thin', h: 'right' } },
-      { f: 'SUM(I2:I' + (list.length + 2) + ')', v: tot.cashIn, s: st({ b: true }, num) },
-      { f: 'SUM(J2:J' + (list.length + 2) + ')', v: tot.cashOut, s: st({ b: true }, num) },
-      { f: 'K2+I' + (list.length + 3) + '-J' + (list.length + 3), v: r2(open + tot.balance), s: st({ b: true }, num) }]);
+    er.push([{ s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { v: 'TOTAL', s: { b: true, border: 'thin', h: 'right' } },
+      { f: 'SUM(J2:J' + (list.length + 2) + ')', v: tot.cashIn, s: st({ b: true }, num) },
+      { f: 'SUM(K2:K' + (list.length + 2) + ')', v: tot.cashOut, s: st({ b: true }, num) },
+      { f: 'L2+J' + (list.length + 3) + '-K' + (list.length + 3), v: r2(open + tot.balance), s: st({ b: true }, num) }]);
     if (part) {                       // no running balance: drop the opening row's text and the Balance column
-      er[1] = [{ s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: num }, { s: num }];
-      er = er.map(function (r) { return r.slice(0, 10); });
+      er[1] = [{ s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: cell }, { s: num }, { s: num }];
+      er = er.map(function (r) { return r.slice(0, 11); });
     }
     var days = [[{ v: 'Date', s: hs }, { v: 'Cash in', s: hs }, { v: 'Cash out', s: hs }, { v: part ? 'Net' : 'Balance', s: hs }]];
     if (!part) days.push([{ v: 'Opening balance', s: cell }, { s: num }, { s: num }, { v: open, s: num }]);
@@ -88,7 +88,7 @@
     var bs = st({ b: true }, num), nd = days.length;
     days.push([{ v: 'TOTAL', s: { b: true, border: 'thin' } }, { f: 'SUM(B2:B' + nd + ')', v: tot.cashIn, s: bs }, { f: 'SUM(C2:C' + nd + ')', v: tot.cashOut, s: bs },
       part ? { f: 'SUM(D2:D' + nd + ')', v: tot.balance, s: bs } : { f: 'D2+B' + (nd + 1) + '-C' + (nd + 1), v: r2(open + tot.balance), s: bs }]);
-    return { sheets: [summary, { name: 'Day by day', cols: [18, 16, 16, 16], rows: days }, { name: 'Entries', cols: [12, 16, 10, 18, 22, 10, 16, 26, 14, 14, 14], rows: er, landscape: true }] };
+    return { sheets: [summary, { name: 'Day by day', cols: [18, 16, 16, 16], rows: days }, { name: 'Entries', cols: [12, 8, 16, 10, 18, 22, 10, 16, 26, 14, 14, 14], rows: er, landscape: true }] };
   }
 
   function toBytes(wb) { return X.build(wb); }
