@@ -1943,16 +1943,44 @@
   function photosPending() {
     return formStates.some(function (s) { return s.added.length || s.removed.length; }) || entryPhotoSt.added.length > 0 || entryPhotoSt.removed.length > 0;
   }
+  /* close a pop-up the way Back does: it asks first when something was typed */
+  var CLOSER = { photoView: 'photoClose', formModal: 'formCancel', entryModal: 'cancelEntry', pinModal: 'cancelPin', bookModal: 'closeBook' };
+  function dismiss(ov) {
+    var id = ov.id, sheet = ov.classList.contains('sheetov');
+    var go = function () { if (sheet) { if (ov.parentNode) ov.parentNode.removeChild(ov); } else if (CLOSER[id]) $(CLOSER[id]).click(); else ov.classList.remove('open'); };
+    var typed = ov._dirty || ((id === 'formModal' || id === 'entryModal') && photosPending());
+    if (!ov.classList.contains('backask') && typed) backConfirmDiscard(go); else go();
+  }
+  /* swipe down on a pop-up closes it (touch only). Not the PIN and lock screens or the photo viewer. */
+  (function () {
+    var m = null, ov = null, x0 = 0, y0 = 0, dy = 0, live = false;
+    function back() {
+      if (!m) return; var n = m, o = ov; m = null; n.style.transition = 'transform .15s'; n.style.transform = '';
+      setTimeout(function () { n.style.transition = ''; if (!o.classList.contains('open')) n.style.animation = ''; }, 200);
+    }
+    document.addEventListener('touchstart', function (e) {
+      m = null; if (e.touches.length !== 1 || !e.target.closest) return;
+      var box = e.target.closest('.modal'); ov = box && box.parentNode;
+      if (!ov || !ov.classList.contains('overlay') || ov.classList.contains('lock') || ov.id === 'pinModal' || ov.id === 'photoView') return;
+      if (e.target.closest('input, select, textarea')) return;
+      for (var n = e.target; n && n !== ov; n = n.parentNode) if (n.scrollTop > 0) return;   // further down, a swipe scrolls
+      m = box; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dy = 0; live = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!m) return; var dx = e.touches[0].clientX - x0; dy = e.touches[0].clientY - y0;
+      if (!live) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; if (dy <= 0 || Math.abs(dx) > dy) { m = null; return; } live = true; m.style.animation = 'none'; }   // the opening animation would hold the pop-up still
+      if (e.cancelable) e.preventDefault();
+      m.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+    }, { passive: false });
+    document.addEventListener('touchend', function () {
+      if (!m) return; var far = live && dy > Math.min(150, m.offsetHeight / 3), o = ov; if (far) dismiss(o); back();
+    });
+    document.addEventListener('touchcancel', back);
+  })();
   window.cbBack = function () {
     if ($('lock').classList.contains('open')) return 'bg';
     var sheets = document.querySelectorAll('.overlay.sheetov');
-    if (sheets.length) {
-      var top = sheets[sheets.length - 1];
-      if (top.classList.contains('backask')) { top.parentNode.removeChild(top); return 'handled'; }
-      var gone = function () { if (top.parentNode) top.parentNode.removeChild(top); };
-      if (top._dirty) backConfirmDiscard(gone); else gone();
-      return 'handled';
-    }
+    if (sheets.length) { dismiss(sheets[sheets.length - 1]); return 'handled'; }
     var stat = [['photoView', 'photoClose'], ['formModal', 'formCancel'], ['entryModal', 'cancelEntry'], ['pinModal', 'cancelPin'], ['bookModal', 'closeBook'], ['aboutModal', null]];
     for (var i = 0; i < stat.length; i++) {
       var node = $(stat[i][0]);
@@ -1972,7 +2000,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.10.0', APP_BUILD = 70;
+  var APP_VERSION = '3.11.0', APP_BUILD = 71;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
