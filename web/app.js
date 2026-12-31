@@ -1330,7 +1330,7 @@
     state.debts.forEach(function (d) {
       if (d.x || d.entryId !== e.id) return;
       if (d.amount === e.amount && d.date === e.date && d.time === e.time && (d.type === 'got') === (e.type === 'in')) return;
-      d.amount = e.amount; d.date = e.date; d.time = e.time; d.type = e.type === 'in' ? 'got' : 'gave'; stampDebt(d);
+      d.amount = e.amount; d.date = e.date; d.time = e.time; d.parts = L.fitParts(d.parts, d.amount); d.type = e.type === 'in' ? 'got' : 'gave'; stampDebt(d);
     });
   }
   function owesText(p) { return p.net > 0 ? t('d_owes_me') : p.net < 0 ? t('d_i_owe') : t('d_settled'); }
@@ -1349,7 +1349,7 @@
     var writable = state.books.filter(canAdd);
     window.CBDebts.form({ L: L, el: el, btn: btn, t: t, money: money, fmtDate: fmtDate, debts: state.debts, entry: entryAnywhere, owes: owesText,
       books: writable.map(function (b) { return { id: b.id, name: b.name }; }), book: canAdd(book()) ? book().id : writable.length ? writable[0].id : '',
-      when: whenField, pickDate: pickDate, nextMonth: nextMonth, photos: function (box, st) { photoWidget(box, st, null, true); }, commit: commitPhotos, rollback: rollbackPhotos, dismiss: dismiss,
+      when: whenField, pickDate: pickDate, nextMonth: nextMonth, cal: cal, photos: function (box, st) { photoWidget(box, st, null, true); }, commit: commitPhotos, rollback: rollbackPhotos, dismiss: dismiss,
       amount: function (v, on) {
         var w = el('div', 'amtrow'), i = document.createElement('input'), c = btn('', 'calcbtn', function () { openCalculator(i.value, function (x) { i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
         i.type = 'number'; i.step = '0.01'; i.min = '0.01'; i.inputMode = 'decimal'; i.placeholder = t('amount'); i.setAttribute('aria-label', t('amount')); i.className = 'damount'; i.value = v; i.addEventListener('input', on);
@@ -1369,7 +1369,7 @@
   function saveDebt(v) {
     var rec = v.rec, link = rec ? entryAnywhere(rec.entryId) : null, known = personOf(L.personKey(v.person)), name = known ? known.name : v.person;      // "ali" and "Ali" are one account
     var phone = v.phone || (known ? known.phone : ''), ct = state.contacts.filter(function (c) { return L.personKey(c.name) === L.personKey(name); })[0];
-    var d = L.sanitizeDebt({ id: rec ? rec.id : L.newId(), u: rec ? rec.u : 1, person: name, phone: phone, type: v.type, amount: v.amount, date: v.date, time: v.time, due: v.due, note: v.note, photos: v.photos, entryId: rec ? rec.entryId : 0 });
+    var d = L.sanitizeDebt({ id: rec ? rec.id : L.newId(), u: rec ? rec.u : 1, person: name, phone: phone, type: v.type, amount: v.amount, date: v.date, time: v.time, due: v.due, parts: v.parts, note: v.note, photos: v.photos, entryId: rec ? rec.entryId : 0 });
     if (!d) return t('required');
     function cash(b, x) {        // the entry in the book for a debt record
       var e = L.sanitizeEntry({ id: L.newId(), type: x.type === 'got' ? 'in' : 'out', amount: x.amount, date: x.date, time: x.time, category: t('debts'), note: x.note, party: name, contactId: ct ? ct.id : 0, by: myName(), mode: 'cash', photos: [] });
@@ -1397,10 +1397,24 @@
   function moreTime(p) {
     var today = L.todayStr(), pickFrom = p.open.filter(function (o) { return p.overdue ? o.due && o.due < today : p.due ? o.due === p.due : true; });
     var from = p.due && p.due > today ? p.due : today;
+    /* parts that come after the ones to move: move only these, or the later ones too? */
+    var ids = {}, later = false; pickFrom.forEach(function (o) { if (o.part !== undefined && ids[o.id] === undefined) ids[o.id] = o.part; });
+    p.open.forEach(function (o) { if (o.part !== undefined && ids[o.id] !== undefined && pickFrom.indexOf(o) < 0) later = true; });
     function set(due) {
-      var old = pickFrom.map(function (o) { var d = debtById(o.id), was = [d.id, d.due]; d.due = due; stampDebt(d); return was; });
+      if (!later) { move(due, false); return; }
+      actionSheet(t('d_more_time_q') + ': ' + fmtDate(due), [{ label: t('d_only_this'), run: function () { move(due, false); } }, { label: t('d_and_after'), run: function () { move(due, true); } }]);
+    }
+    function move(due, all) {
+      var seen = {}, old = [];
+      pickFrom.forEach(function (o) {
+        var d = debtById(o.id); if (!seen[d.id]) { seen[d.id] = 1; old.push([d.id, d.due, clone(d.parts || [])]); }
+        if (o.part === undefined) d.due = due;
+        else if (!all) d.parts[o.part].d = due;
+        else if (o.part === ids[o.id]) d.parts = L.shiftParts(d.parts, o.part, due, cal());
+      });
+      old.forEach(function (x) { var d = debtById(x[0]); d.parts = L.fitParts(d.parts, d.amount); if (d.parts.length) d.due = d.parts[0].d; stampDebt(d); });
       save(); renderAll();
-      toast(t('d_moved', { d: fmtDate(due) }), { label: t('undo'), run: function () { old.forEach(function (x) { var d = debtById(x[0]); if (d && !d.x) { d.due = x[1]; stampDebt(d); } }); save(); renderAll(); } });
+      toast(t('d_moved', { d: fmtDate(due) }), { label: t('undo'), run: function () { old.forEach(function (x) { var d = debtById(x[0]); if (d && !d.x) { d.due = x[1]; d.parts = L.fitParts(x[2], d.amount); stampDebt(d); } }); save(); renderAll(); } });
     }
     actionSheet(t('d_more_time_q'), [['d_w1', L.addDaysStr(from, 7)], ['d_w2', L.addDaysStr(from, 14)], ['d_m1', nextMonth(from)]].map(function (x) {
       return { label: t(x[0]) + ' · ' + fmtDate(x[1]), run: function () { set(x[1]); } };
@@ -1479,6 +1493,13 @@
     $('dTheyCard').classList.toggle('on', ui.debtShow === 'they'); $('dMeCard').classList.toggle('on', ui.debtShow === 'me');
   }
 
+  /* the parts of a debt in short: how many are paid, then the next three */
+  function partLines(box, parts) {
+    var paid = parts.filter(function (x) { return !x.left; }).length, open = parts.filter(function (x) { return x.left; });
+    if (paid || !open.length) box.appendChild(el('div', 'detail paid', '✓ ' + t('d_parts_paid', { a: paid, b: parts.length })));
+    open.slice(0, 3).forEach(function (x) { var l = el('div', 'detail part' + (x.d < L.todayStr() ? ' late' : '')); l.appendChild(el('span', null, fmtDate(x.d) + ' · ' + dueWords(x.d))); l.appendChild(el('b', null, money(x.left))); box.appendChild(l); });
+    if (open.length > 3) box.appendChild(el('div', 'detail', t('d_parts_more', { n: open.length - 3 })));
+  }
   function renderPerson(p) {
     $('dpName').textContent = p.name; $('dpPhone').textContent = p.phone;
     setVal($('dpNet'), money(Math.abs(p.net))); $('dpOwes').textContent = owesText(p);
@@ -1500,12 +1521,13 @@
       meta.appendChild(el('div', 'title', t(d.type === 'got' ? 'd_got' : 'd_gave')));
       meta.appendChild(el('div', 'detail', [fmtWhen(d), d.note, link ? '📒 ' + link.b.name : ''].filter(Boolean).join(' · ')));
       if (r.left !== undefined && r.left < d.amount) meta.appendChild(el('div', 'detail paid', r.left ? t('d_paid_of', { a: money(L.round2(d.amount - r.left)), b: money(d.amount) }) : '✓ ' + t('d_paid_full')));
-      if (d.due && open[d.id]) meta.appendChild(el('div', 'detail' + (d.due < L.todayStr() ? ' late' : ''), dueWords(d.due) + ' · ' + fmtDate(d.due)));
+      if (!r.parts && d.due && open[d.id]) meta.appendChild(el('div', 'detail' + (d.due < L.todayStr() ? ' late' : ''), dueWords(d.due) + ' · ' + fmtDate(d.due)));
       thumbsOnly(meta, d.photos);
       li.appendChild(meta);
       right.appendChild(el('span', 'amt ' + (d.type === 'got' ? 'in' : 'out'), money(d.amount)));
       right.appendChild(el('small', 'runbal', t('bal_short') + ' ' + money(r.balance)));
       li.appendChild(right);
+      if (r.parts) { var pbx = el('div', 'partbox'); partLines(pbx, r.parts); li.appendChild(pbx); }
       var edit = function () { editDebt(d); };
       li.addEventListener('click', edit);
       li.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') edit(); });
@@ -1532,10 +1554,12 @@
     var sec = { title: t('d_account'), cols: [{ h: t('date'), w: 19 }, { h: t('details'), w: 32 }, { h: t('d_given'), w: 17, n: true }, { h: t('d_received'), w: 17, n: true }, { h: t('bal_short'), w: 17, n: true }],
       rows: p.records.map(function (r) {
         var d = r.d;
-        return { cells: [fmtDate(d.date), { a: d.note || t(d.type === 'got' ? 'd_received' : 'd_given'), b: d.due ? t('due_date') + ' ' + fmtDate(d.due) : '' }, d.type === 'gave' ? money(d.amount) : '', d.type === 'got' ? money(d.amount) : '', money(r.balance)] };
+        return { cells: [fmtDate(d.date), { a: d.note || t(d.type === 'got' ? 'd_received' : 'd_given'), b: d.parts && d.parts.length ? t('d_in_parts') + ': ' + d.parts.length : d.due ? t('due_date') + ' ' + fmtDate(d.due) : '' }, d.type === 'gave' ? money(d.amount) : '', d.type === 'got' ? money(d.amount) : '', money(r.balance)] };
       }) };
     sec.rows.push({ bold: true, cells: [t('total'), '', money(p.gave), money(p.got), money(p.net)] });
-    var sections = [sec], used = {};
+    var sections = [sec], used = {}, pr = [];
+    p.records.forEach(function (r) { (r.parts || []).forEach(function (x, i) { pr.push({ cells: [fmtDate(x.d), { a: t('d_part_n', { a: i + 1, b: r.parts.length }), b: r.d.note }, money(x.a), !x.left ? t('d_paid_full') : x.left < x.a ? t('d_still', { a: money(x.left) }) : x.d < L.todayStr() ? dueWords(x.d) : t('d_open')] }); }); });
+    if (pr.length) sections.push({ title: t('d_in_parts'), cols: [{ h: t('due_date'), w: 22 }, { h: t('details'), w: 30 }, { h: t('amount'), w: 22, n: true }, { h: t('d_state'), w: 26 }], rows: pr });
     p.records.forEach(function (r) { used[r.d.entryId] = 1; });
     if (all) {
       var names = {}, rows = [], i = 0, o = 0;
@@ -2110,7 +2134,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.13.0', APP_BUILD = 74;
+  var APP_VERSION = '3.14.0', APP_BUILD = 75;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });

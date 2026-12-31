@@ -8,6 +8,11 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.14.0: debts in parts
+
+- A debt record can have `parts: [{ d, a }]` (date, amount; they always add up to the amount, `L.fitParts`). `due` then holds the first date, for older versions. `parts: []` means one piece; a record without `parts` was written by an older version, and the parts already on this phone are kept.
+- `debtPeople` puts every open part into `open` with its own date, so late amounts and reminders work per part.
+
 ## 3.13.0: debts
 
 - The form and the choice of a person are in `web/debts.js` (with its texts); saving and lists are in `app.js`, counting in `logic.js` (`debtPeople`, `left` = what is still open of one record).

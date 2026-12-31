@@ -890,3 +890,12 @@ a.setrow { text-decoration: none; color: inherit; }
 /* a long name next to a big amount on a small phone: the amount goes to its own line */
 #debtList .item, #dpList .item, .personwin .catrow { flex-wrap: wrap; row-gap: 4px; } #debtList .item .meta, #dpList .item .meta, .personwin .catn { flex: 1 1 112px; } #debtList .amtcol, #dpList .amtcol, .personwin .amt { margin-left: auto; }
 .debtwin .toggle span { height: 100%; display: flex; align-items: center; justify-content: center; }
+
+/* ---- 3.14: debts in parts ---- */
+.dparts { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; } .dparts[hidden] { display: none; } .dparts > * { min-width: 0; margin: 0; } .dparts > div { grid-column: 1 / -1; }
+.dparts .whenbtn { width: 100%; background: var(--bg); font-weight: 500; padding: 10px 8px; } .dparts input, .dparts select { width: 100%; }
+.dplist { display: flex; flex-direction: column; gap: 6px; } .dprow { display: flex; align-items: center; gap: 8px; } .dprow > .whenbtn, .dprow > input { flex: 1 1 0; min-width: 0; margin: 0; } .dpi { flex: none; min-width: 1.4em; color: var(--muted); text-align: center; }
+.dpfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .dpfoot button { padding: 8px 12px; font-size: .85rem; } .dpsum { margin: 0; font-weight: 600; font-size: .9rem; color: var(--in); } .dpsum.bad { color: var(--out); }
+.debtwin .dquick { margin: 0; } .dquick button { padding: 8px 12px; } .dquick button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.partbox { flex: 1 1 100%; border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; } .partbox .part { display: flex; justify-content: space-between; gap: 10px; } .partbox .part b { white-space: nowrap; font-weight: 600; }
+.dparts .dprow > .whenbtn { flex-grow: 1.35; font-size: .84rem; padding: 10px 4px; }

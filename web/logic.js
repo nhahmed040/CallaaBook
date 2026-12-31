@@ -126,8 +126,32 @@
     if (d.x === 1) return { id: d.id, u: u, x: 1 };
     var amt = round2(Number(d.amount)), name = str(d.person, 60).replace(/\s+/g, ' ');
     if (!isFinite(amt) || amt <= 0 || !name) return null;
+    var parts = fitParts(d.parts, amt);
     return { id: d.id, u: u, person: name, phone: str(d.phone, 30), type: d.type === 'got' ? 'got' : 'gave', amount: amt,
-      date: isDate(d.date) ? d.date : todayStr(), time: isTime(d.time) ? d.time : '', due: isDate(d.due) ? d.due : '', note: str(d.note, 80), photos: photoIds(d.photos), entryId: validId(d.entryId) ? d.entryId : 0 };
+      date: isDate(d.date) ? d.date : todayStr(), time: isTime(d.time) ? d.time : '', due: parts.length ? parts[0].d : isDate(d.due) ? d.due : '', parts: parts, note: str(d.note, 80), photos: photoIds(d.photos), entryId: validId(d.entryId) ? d.entryId : 0 };
+  }
+  /* paying in parts: parts = [{ d: date, a: amount }], oldest first, always adding up to the amount; [] = in one piece.
+     If the amount was changed elsewhere, the last parts take the difference.  `due` = first date, for versions without parts. */
+  function fitParts(list, amount) {
+    var out = (Array.isArray(list) ? list : []).slice(0, 60).map(function (p) { return p && isDate(p.d) && round2(Number(p.a)) > 0 ? { d: p.d, a: round2(Number(p.a)) } : null; }).filter(Boolean);
+    if (out.length < 2) return [];
+    out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+    var diff = round2(amount - out.reduce(function (s, p) { return s + p.a; }, 0));
+    if (diff > 0) out[out.length - 1].a = round2(out[out.length - 1].a + diff);
+    while (diff < 0 && out.length) { var l = out[out.length - 1], cut = Math.min(l.a, -diff); l.a = round2(l.a - cut); diff = round2(diff + cut); if (!l.a) out.pop(); }
+    return out;
+  }
+  /* n equal parts; whole numbers when the amount is one, the last part takes the rest */
+  function splitAmount(amount, n) {
+    var unit = amount % 1 || amount < n ? 100 : 1, each = Math.floor(amount * unit / n + 1e-6) / unit, out = [];
+    for (var i = 1; i < n; i++) out.push(each);
+    out.push(round2(amount - each * (n - 1))); return out;
+  }
+  /* move the parts from number i on, so that part i falls on `date`: monthly stays monthly, weekly weekly, others keep their distance */
+  function shiftParts(parts, i, date, cal) {
+    var rest = parts.slice(i), every = ['month', 'week'].filter(function (e) { return rest.length > 1 && rest.every(function (p, k) { return p.d === repeatDate({ every: e, start: rest[0].d }, k, cal); }); })[0];
+    var days = Math.round((new Date(date + 'T00:00:00Z') - new Date(rest[0].d + 'T00:00:00Z')) / 86400000);
+    return parts.slice(0, i).concat(rest.map(function (p, k) { return { d: every ? repeatDate({ every: every, start: date }, k, cal) : addDaysStr(p.d, days), a: p.a }; }));
   }
   function personKey(name) { return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   /* order of entries: day, then time (entries without a time come first in their day), then the order they were written */
@@ -165,7 +189,14 @@
         var use = Math.min(paid, r.d.amount), left = round2(r.d.amount - use);
         paid = round2(paid - use);
         r.left = left;                                            // what is still open of this one
-        if (left > 0) p.open.push({ id: r.d.id, left: left, due: r.d.due });
+        if (r.d.parts && r.d.parts.length) {
+          var done = use;
+          r.parts = r.d.parts.map(function (x, i) {
+            var u = Math.min(done, x.a), l = round2(x.a - u); done = round2(done - u);
+            if (l > 0) p.open.push({ id: r.d.id, part: i, left: l, due: x.d });
+            return { d: x.d, a: x.a, left: l };
+          });
+        } else if (left > 0) p.open.push({ id: r.d.id, left: left, due: r.d.due });
       });
       p.open.forEach(function (o) {
         if (!o.due) return;
@@ -185,7 +216,7 @@
     function read(id, r, old) {
       if (!r || typeof r !== 'object') return null;
       if (r.x === 1) return clean({ id: Number(id), u: r.u, x: 1 });
-      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; if (old && !old.x) { o.photos = old.photos; if (o.time === undefined) o.time = old.time; } return clean(o); } catch (e) { return null; }      // an older version does not know the time
+      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; if (old && !old.x) { o.photos = old.photos; if (o.time === undefined) o.time = old.time; if (o.parts === undefined && o.due === old.due) o.parts = old.parts; } return clean(o); } catch (e) { return null; }      // an older version does not know the time and the parts
     }
     local.forEach(function (d) {
       seen[d.id] = 1;
@@ -706,7 +737,7 @@
     sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,
     rangeEntries: rangeEntries, isFiltered: isFiltered, dailySummary: dailySummary,
     LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS,
-    newId: newId, addDaysStr: addDaysStr, todayStr: todayStr, isDate: isDate, isTime: isTime, nowTime: nowTime, byWhen: byWhen, ethTime: ethTime, fromEthTime: fromEthTime, round2: round2,
+    newId: newId, addDaysStr: addDaysStr, fitParts: fitParts, splitAmount: splitAmount, shiftParts: shiftParts, todayStr: todayStr, isDate: isDate, isTime: isTime, nowTime: nowTime, byWhen: byWhen, ethTime: ethTime, fromEthTime: fromEthTime, round2: round2,
     sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,
     hashPin: hashPin, newSalt: newSalt, validPin: validPin,
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,

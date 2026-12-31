@@ -3,21 +3,24 @@
 (function (root) {
   'use strict';
   var T = {
-    en: { d_all: 'All', d_late1: '1 day late', d_late_n: '{n} days late', d_today: 'Due today', d_tomorrow: 'Due tomorrow', d_in: 'In {n} days', d_sort: 'Sort', d_sort_due: 'Pay-back date', d_sort_amount: 'Amount', d_sort_name: 'Name', d_sort_new: 'Newest first',
+    en: { d_in_parts: 'In parts', d_how_many: 'How many parts', d_how_often: 'How often', d_first: 'First part', d_equal: 'Divide equally', d_parts_ok: 'Total {a}', d_parts_less: '{a} still missing', d_parts_over: '{a} too much', d_parts_sum: 'The parts must add up to {a}', d_parts_paid: '{a} of {b} parts paid', d_parts_more: '+ {n} more parts', d_part_n: 'Part {a} of {b}', d_state: 'Status', d_next_part: 'Next part', d_everything: 'Everything', d_only_this: 'Move only this part', d_and_after: 'Move this part and all after it', about_new_parts: 'Debts in parts: weekly or monthly, with a reminder for each part',
+      d_all: 'All', d_late1: '1 day late', d_late_n: '{n} days late', d_today: 'Due today', d_tomorrow: 'Due tomorrow', d_in: 'In {n} days', d_sort: 'Sort', d_sort_due: 'Pay-back date', d_sort_amount: 'Amount', d_sort_name: 'Name', d_sort_new: 'Newest first',
       d_paid_back: 'Paid back', d_i_paid: 'I paid back', d_paid_of: '{a} of {b} paid', d_paid_full: 'Paid', d_still: '{a} still open', d_more_time: 'More time', d_set_due: 'Set date', d_more_time_q: 'New pay-back date', d_moved: 'Pay-back date: {d}', d_w1: '1 week', d_w2: '2 weeks', d_m1: '1 month', d_no_date: 'No date', d_other_date: 'Other date',
       d_choose: 'Choose person', d_choose_first: 'Choose the person', d_need_amt: 'Type the amount', d_with: 'With a balance', d_contacts: 'Contacts', d_add_p: 'Add new', d_add_this: 'Add “{n}”', d_phonebook: 'From the phone book', d_name: 'Name', d_edit: 'Edit',
       d_dont_add: 'Don’t add to a book', d_add_book: 'Add to a book', d_hint_in: 'Cash in: the balance of {b} goes up by {a}.', d_hint_out: 'Cash out: the balance of {b} goes down by {a}.', d_hint_no: 'Only the debt changes. Your books stay the same.',
       d_over_they: '{a} more than what is open. After this, you owe {n} {a}.', d_over_me: '{a} more than what is open. After this, {n} owes you {a}.',
       d_warn_gave: 'The {a} you gave is not in any book. If it was money, {b} will show money coming in that never went out.', d_warn_got: 'The {a} you got is not in any book. If it was money, {b} will show money going out that never came in.', d_fix_gave: 'It was money: also add {a} cash out on its day', d_fix_got: 'It was money: also add {a} cash in on its day', d_warn_goods: 'For goods or work on credit this is fine.',
       d_share: 'Share', d_add_phone: 'Add the phone number', about_new_deb: 'Debts: faster form, paid back in one tap, days late, more time, and photos' },
-    om: { d_all: 'Hunda', d_late1: 'Guyyaa 1 darbe', d_late_n: 'Guyyaa {n} darbe', d_today: 'Har\'a kaffalama', d_tomorrow: 'Boru kaffalama', d_in: 'Guyyaa {n} booda', d_sort: 'Tartiiba', d_sort_due: 'Guyyaa deebii', d_sort_amount: 'Hamma', d_sort_name: 'Maqaa', d_sort_new: 'Haaraa dura',
+    om: { d_in_parts: 'Kutaadhaan', d_how_many: 'Kutaa meeqa', d_how_often: 'Yeroo meeqa', d_first: 'Kutaa jalqabaa', d_equal: 'Wal qixa qoodi', d_parts_ok: 'Waliigala {a}', d_parts_less: '{a} hir\'ata', d_parts_over: '{a} caala', d_parts_sum: 'Kutaaleen walitti {a} ta\'uu qabu', d_parts_paid: 'Kutaa {b} keessaa {a} kaffalame', d_parts_more: '+ kutaa {n} biraa', d_part_n: 'Kutaa {a}/{b}', d_state: 'Haala', d_next_part: 'Kutaa itti aanu', d_everything: 'Hunda', d_only_this: 'Kutaa kana qofa dabarsi', d_and_after: 'Kutaa kanaa fi isa booda hunda dabarsi', about_new_parts: 'Idaa kutaadhaan: torbaniin ykn ji\'aan, kutaa hundaaf yaadachiisa waliin',
+      d_all: 'Hunda', d_late1: 'Guyyaa 1 darbe', d_late_n: 'Guyyaa {n} darbe', d_today: 'Har\'a kaffalama', d_tomorrow: 'Boru kaffalama', d_in: 'Guyyaa {n} booda', d_sort: 'Tartiiba', d_sort_due: 'Guyyaa deebii', d_sort_amount: 'Hamma', d_sort_name: 'Maqaa', d_sort_new: 'Haaraa dura',
       d_paid_back: 'Naaf deebise', d_i_paid: 'Ani deebiseera', d_paid_of: '{b} keessaa {a} kaffalame', d_paid_full: 'Kaffalame', d_still: '{a} hafe', d_more_time: 'Yeroo dabali', d_set_due: 'Guyyaa kaa\'i', d_more_time_q: 'Guyyaa deebii haaraa', d_moved: 'Guyyaa deebii: {d}', d_w1: 'Torban 1', d_w2: 'Torban 2', d_m1: 'Ji\'a 1', d_no_date: 'Guyyaa malee', d_other_date: 'Guyyaa biraa',
       d_choose: 'Nama filadhu', d_choose_first: 'Nama filadhu', d_need_amt: 'Hamma barreessi', d_with: 'Haftee qabu', d_contacts: 'Quunnamtii', d_add_p: 'Haaraa dabali', d_add_this: '“{n}” dabali', d_phonebook: 'Bilbila keessaa filadhu', d_name: 'Maqaa', d_edit: 'Gulaali',
       d_dont_add: 'Kitaabatti hin dabalin', d_add_book: 'Kitaabatti dabali', d_hint_in: 'Callaa seene: hafteen {b} {a} dabala.', d_hint_out: 'Callaa bahe: hafteen {b} {a} hir\'ata.', d_hint_no: 'Idaa qofatu jijjiirama. Kitaabni kee akkuma jirutti hafa.',
       d_over_they: 'Kan hafe caalaa {a} dabalata. Kana booda {n} f {a} kaffalta.', d_over_me: 'Kan hafe caalaa {a} dabalata. Kana booda {n} {a} siif kenna.',
       d_warn_gave: '{a} ati kennite kitaaba kamiyyuu keessa hin jiru. Yoo maallaqa ta\'e, {b} maallaqa hin bahin kan seene agarsiisa.', d_warn_got: '{a} ati fudhatte kitaaba kamiyyuu keessa hin jiru. Yoo maallaqa ta\'e, {b} maallaqa hin seenin kan bahe agarsiisa.', d_fix_gave: 'Maallaqa ture: {a} callaa bahe guyyaa isaatiin dabali', d_fix_got: 'Maallaqa ture: {a} callaa seene guyyaa isaatiin dabali', d_warn_goods: 'Meeshaa ykn hojii idaan kenname yoo ta\'e rakkoo hin qabu.',
       d_share: 'Qoodi', d_add_phone: 'Lakkoofsa bilbilaa dabali', about_new_deb: 'Idaa: unka saffisaa, tuqaatii tokkoon deebisuu, guyyoota darban, yeroo dabaluu fi suuraa' },
-    am: { d_all: 'ሁሉም', d_late1: '1 ቀን አልፏል', d_late_n: '{n} ቀን አልፏል', d_today: 'ዛሬ ይከፈላል', d_tomorrow: 'ነገ ይከፈላል', d_in: 'ከ{n} ቀን በኋላ', d_sort: 'ደርድር', d_sort_due: 'የመመለሻ ቀን', d_sort_amount: 'መጠን', d_sort_name: 'ስም', d_sort_new: 'አዲሱ መጀመሪያ',
+    am: { d_in_parts: 'በክፍል', d_how_many: 'ስንት ክፍል', d_how_often: 'በየስንት ጊዜ', d_first: 'የመጀመሪያ ክፍል', d_equal: 'እኩል ክፈል', d_parts_ok: 'ድምር {a}', d_parts_less: '{a} ይጎድላል', d_parts_over: '{a} ይበልጣል', d_parts_sum: 'የክፍሎቹ ድምር {a} መሆን አለበት', d_parts_paid: 'ከ{b} ክፍል {a} ተከፍሏል', d_parts_more: '+ {n} ተጨማሪ ክፍሎች', d_part_n: 'ክፍል {a} ከ{b}', d_state: 'ሁኔታ', d_next_part: 'ቀጣይ ክፍል', d_everything: 'ሁሉም', d_only_this: 'ይህን ክፍል ብቻ አዛውር', d_and_after: 'ይህንና ከዚህ በኋላ ያሉትን ሁሉ አዛውር', about_new_parts: 'ዕዳ በክፍል፦ በየሳምንቱ ወይም በየወሩ፣ ለእያንዳንዱ ክፍል ማስታወሻ',
+      d_all: 'ሁሉም', d_late1: '1 ቀን አልፏል', d_late_n: '{n} ቀን አልፏል', d_today: 'ዛሬ ይከፈላል', d_tomorrow: 'ነገ ይከፈላል', d_in: 'ከ{n} ቀን በኋላ', d_sort: 'ደርድር', d_sort_due: 'የመመለሻ ቀን', d_sort_amount: 'መጠን', d_sort_name: 'ስም', d_sort_new: 'አዲሱ መጀመሪያ',
       d_paid_back: 'ተመለሰልኝ', d_i_paid: 'መልሼ ከፈልኩ', d_paid_of: 'ከ{b} {a} ተከፍሏል', d_paid_full: 'ተከፍሏል', d_still: '{a} ይቀራል', d_more_time: 'ጊዜ ጨምር', d_set_due: 'ቀን ቁረጥ', d_more_time_q: 'አዲስ የመመለሻ ቀን', d_moved: 'የመመለሻ ቀን፦ {d}', d_w1: '1 ሳምንት', d_w2: '2 ሳምንት', d_m1: '1 ወር', d_no_date: 'ቀን የለም', d_other_date: 'ሌላ ቀን',
       d_choose: 'ሰው ይምረጡ', d_choose_first: 'ሰውየውን ይምረጡ', d_need_amt: 'መጠኑን ይጻፉ', d_with: 'ቀሪ ሂሳብ ያላቸው', d_contacts: 'እውቂያዎች', d_add_p: 'አዲስ ጨምር', d_add_this: '“{n}” ጨምር', d_phonebook: 'ከስልክ ማውጫ', d_name: 'ስም', d_edit: 'አስተካክል',
       d_dont_add: 'ወደ ደብተር አትጨምር', d_add_book: 'ወደ ደብተር ጨምር', d_hint_in: 'ገቢ፦ የ{b} ቀሪ በ{a} ይጨምራል።', d_hint_out: 'ወጪ፦ የ{b} ቀሪ በ{a} ይቀንሳል።', d_hint_no: 'ዕዳው ብቻ ይቀየራል። ደብተሮችዎ እንዳሉ ይቆያሉ።',
@@ -74,9 +77,10 @@
      h.save(values) -> error text | null */
   function form(h, o) {
     var L = h.L, el = h.el, t = h.t, rec = o.rec || null, link = rec ? h.entry(rec.entryId) : null, today = L.todayStr();
-    var others = h.debts.filter(function (d) { return !rec || d.id !== rec.id; }), all = L.debtPeople(others, today);
+    var others = h.debts.filter(function (d) { return !rec || (!d.x && d.id !== rec.id && L.byWhen(d, rec) < 0); }), all = L.debtPeople(others, today);
     var s = { type: rec ? rec.type : o.type || 'gave', name: rec ? rec.person : o.person ? o.person.name : '', phone: rec ? rec.phone : o.person ? o.person.phone : '', due: rec ? rec.due : '', kind: '', touched: false };
     var ph = { ids: ((rec && rec.photos) || []).slice(), added: [], removed: [] };
+    var piece = o.pay && o.person ? o.person.open[0] : null, next = piece ? piece.part === undefined ? Math.abs(o.person.net) : piece.left : 0;      // "paid back" starts with the next part
     var ov = el('div', 'overlay open sheetov debtwin'), m = el('form', 'modal');
     m.autocomplete = 'off'; m.noValidate = true; m.setAttribute('role', 'dialog');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
@@ -99,16 +103,49 @@
       m.appendChild(tg);
     }
     var W = h.when(rec ? rec.date : today, rec ? rec.time : L.nowTime(), function () { dirty(); if (s.kind) setDue(s.kind); draw(); }); m.appendChild(W.node);
-    var A = h.amount(rec ? rec.amount : o.pay && o.person ? Math.abs(o.person.net) : '', function () { draw(); }); m.appendChild(A.node);
+    var A = h.amount(rec ? rec.amount : o.pay && o.person ? next : '', function () { draw(); }); m.appendChild(A.node);
+    var quick = null;
+    if (o.pay && next !== Math.abs(o.person.net)) {
+      quick = el('div', 'chips dquick');
+      [['d_next_part', next], ['d_everything', Math.abs(o.person.net)]].forEach(function (x) { var b = h.btn(t(x[0]) + ' · ' + h.money(x[1]), '', function () { A.input.value = x[1]; dirty(); draw(); }); b._v = x[1]; quick.appendChild(b); });
+      m.appendChild(quick);
+    }
     var over = el('p', 'dnote'); m.appendChild(over);
     var P = h.btn('', 'catbtn personbtn', function () { choose(h, s.name, function (n, phone) { var p; s.name = n; p = acct(); if (p) s.name = p.name; s.phone = phone || (p ? p.phone : ''); dirty(); err(''); draw(); }); });
     if (!o.pay && !o.person) m.appendChild(P);
 
     /* pay-back date */
     var D = el('div', 'dduebox'), chips = el('div', 'chips'), dl = el('span', 'photolabel', t('d_due')); D.appendChild(dl); D.appendChild(chips); m.appendChild(D);
-    function setDue(k) { s.kind = k === 'x' ? '' : k; s.due = k === 'w1' ? L.addDaysStr(W.date(), 7) : k === 'w2' ? L.addDaysStr(W.date(), 14) : k === 'm1' ? h.nextMonth(W.date()) : ''; }
-    [['x', 'd_no_date'], ['w1', 'd_w1'], ['w2', 'd_w2'], ['m1', 'd_m1']].forEach(function (c) { var b = h.btn(t(c[1]), '', function () { setDue(c[0]); dirty(); draw(); }); b.setAttribute('data-k', c[0]); chips.appendChild(b); });
+    function setDue(k) { if (k === 'p') { s.kind = 'p'; return; } s.kind = k === 'x' ? '' : k; s.due = k === 'w1' ? L.addDaysStr(W.date(), 7) : k === 'w2' ? L.addDaysStr(W.date(), 14) : k === 'm1' ? h.nextMonth(W.date()) : ''; }
+    [['x', 'd_no_date'], ['w1', 'd_w1'], ['w2', 'd_w2'], ['m1', 'd_m1'], ['p', 'd_in_parts']].forEach(function (c) { var b = h.btn(t(c[1]), '', function () { setDue(c[0]); if (c[0] === 'p' && !parts.length) divide(); dirty(); draw(); }); b.setAttribute('data-k', c[0]); chips.appendChild(b); });
     var db = h.btn('', '', function () { h.pickDate(t('d_due'), s.due || L.addDaysStr(W.date(), 7), function (v) { s.kind = ''; s.due = v; dirty(); draw(); }); }); db.setAttribute('data-k', 'd'); chips.appendChild(db);
+
+    /* in parts */
+    var parts = ((rec && rec.parts) || []).map(function (x) { return { d: x.d, a: x.a }; }), own = parts.length > 0, G = el('div', 'dparts'), pn = el('input'), pe = el('select'), pf = h.btn('', 'whenbtn', function () { h.pickDate(t('d_first'), first1, function (v) { first1 = v; redate(); }); });
+    var first1 = parts.length ? parts[0].d : h.nextMonth(W.date()), plist = el('div', 'dplist'), psum = el('p', 'dpsum'), peq = h.btn(t('d_equal'), '', function () { own = false; divide(); dirty(); draw(); });
+    if (parts.length) s.kind = 'p';
+    pn.type = 'number'; pn.inputMode = 'numeric'; pn.min = 2; pn.max = 60; pn.step = 1; pn.value = parts.length || 3; pn.className = 'dpn';
+    [['month', 'rp_month'], ['week', 'rp_week']].forEach(function (x) { var e = el('option', null, t(x[1])); e.value = x[0]; pe.appendChild(e); });
+    if (parts.length && parts[1].d === L.addDaysStr(parts[0].d, 7)) pe.value = 'week';
+    function count() { return Math.max(2, Math.min(60, Math.floor(+pn.value) || 0)); }
+    function dateOf(k) { return L.repeatDate({ every: pe.value, start: first1 }, k, h.cal()); }
+    function divide() { var n = count(), a = amt(), each = a > 0 ? L.splitAmount(a, n) : []; parts = []; for (var i = 0; i < n; i++) parts.push({ d: dateOf(i), a: each[i] || 0 }); rows(); }
+    function redate() { parts.forEach(function (x, i) { x.d = dateOf(i); }); dirty(); rows(); draw(); }
+    function rows() {
+      plist.textContent = '';
+      parts.forEach(function (x, i) {
+        var r = el('div', 'dprow'), a = el('input'), b = h.btn(h.fmtDate(x.d), 'whenbtn', function () { h.pickDate(t('d_part_n', { a: i + 1, b: parts.length }), x.d, function (v) { x.d = v; b.textContent = h.fmtDate(v); dirty(); }); });
+        a.type = 'number'; a.step = '0.01'; a.min = '0.01'; a.inputMode = 'decimal'; a.value = x.a || ''; a.setAttribute('aria-label', t('d_part_n', { a: i + 1, b: parts.length })); a.addEventListener('input', function () { x.a = L.round2(parseFloat(a.value)) || 0; own = true; sumUp(); });
+        r.appendChild(el('span', 'dpi', String(i + 1))); r.appendChild(b); r.appendChild(a); plist.appendChild(r);
+      });
+    }
+    function missing() { return L.round2(amt() - parts.reduce(function (z, x) { return z + x.a; }, 0)); }
+    function sumUp() { var d = missing(); psum.className = 'dpsum' + (d ? ' bad' : ''); psum.textContent = d ? t(d > 0 ? 'd_parts_less' : 'd_parts_over', { a: h.money(Math.abs(d)) }) : '✓ ' + t('d_parts_ok', { a: h.money(amt()) }); peq.hidden = !d && !own; }
+    pn.addEventListener('input', function () { if (+pn.value >= 2) { own = false; divide(); draw(); } }); pn.addEventListener('blur', function () { if (String(count()) !== pn.value) { pn.value = count(); divide(); draw(); } });
+    pe.addEventListener('change', redate);
+    [[pn, 'd_how_many'], [pe, 'd_how_often'], [pf, 'd_first']].forEach(function (x) { var l = el(x[0] === pf ? 'div' : 'label', 'field'); l.appendChild(el('span', null, t(x[1]))); l.appendChild(x[0]); G.appendChild(l); });
+    var pfoot = el('div', 'dpfoot'); pfoot.appendChild(psum); pfoot.appendChild(peq); G.appendChild(plist); G.appendChild(pfoot); D.appendChild(G); rows();
+
 
     var N = el('input'); N.type = 'text'; N.maxLength = 80; N.value = rec ? rec.note : ''; N.placeholder = t('d_note') + ' (' + t('optional') + ')'; N.setAttribute('aria-label', t('d_note')); N.className = 'dnotebox'; m.appendChild(N);
 
@@ -131,12 +168,14 @@
     function draw() {
       var p = acct(), pay = paying(), a = amt(), open = pay ? Math.abs(pay.net) : 0, more = pay ? L.round2(a - open) : 0;
       P.textContent = s.name || t('d_choose'); P.classList.toggle('noval', !s.name);
-      if (s.name && p && p.net) P.appendChild(el('small', p.net > 0 ? 'in' : 'out', ' · ' + h.owes(p) + ' ' + h.money(Math.abs(p.net))));
+      if (!rec && s.name && p && p.net) P.appendChild(el('small', p.net > 0 ? 'in' : 'out', ' · ' + h.owes(p) + ' ' + h.money(Math.abs(p.net))));
       over.hidden = !(more > 0); if (more > 0) over.textContent = t(s.type === 'got' ? 'd_over_they' : 'd_over_me', { a: h.money(more), n: pay.name });
       D.hidden = !!pay && !(more > 0) && !(rec && rec.due);                       // a payment has no pay-back date
       var on = s.kind || (s.due ? 'd' : 'x');
       Array.prototype.forEach.call(chips.children, function (b) { b.classList.toggle('on', b.getAttribute('data-k') === on); });
-      dl.textContent = t('d_due') + (s.due ? ': ' + h.fmtDate(s.due) : ''); db.textContent = '📅 ' + t('d_other_date');
+      G.hidden = on !== 'p'; if (on === 'p') { if (!own && missing()) divide(); pf.textContent = h.fmtDate(first1); sumUp(); }
+      if (quick) Array.prototype.forEach.call(quick.children, function (b) { b.classList.toggle('on', b._v === a); });
+      dl.textContent = t('d_due') + (s.due && on !== 'p' ? ': ' + h.fmtDate(s.due) : ''); db.textContent = '📅 ' + t('d_other_date');
       if (!B) return;
       bl._cap.textContent = t(pay ? 'd_add_book' : 'd_cash'); first.textContent = t(pay ? 'd_dont_add' : 'd_no_cash');
       if (!s.touched) B.value = pay && !rec && h.book ? h.book : '';
@@ -150,7 +189,7 @@
       if (pay && bn) pay.open.forEach(function (x) {
         if (rest <= 0) return; rest = L.round2(rest - x.left);
         var d = others.filter(function (y) { return y.id === x.id; })[0];
-        if (!d.entryId) { fixIds.push(d.id); sum = L.round2(sum + d.amount); }
+        if (!d.entryId && fixIds.indexOf(d.id) < 0) { fixIds.push(d.id); sum = L.round2(sum + d.amount); }
       });
       warn.hidden = !sum; if (!sum) return;
       warn.appendChild(el('p', null, '⚠ ' + t('d_warn_' + side, { a: h.money(sum), b: bn }) + ' ' + t('d_warn_goods')));
@@ -161,8 +200,10 @@
       ev.preventDefault();
       if (!(amt() > 0)) { err(t('d_need_amt')); A.input.focus(); return; }
       if (!s.name) { err(t('d_choose_first')); P.click(); return; }
-      if (D.hidden && !rec) s.due = '';
-      var e = h.save({ rec: rec, type: s.type, person: s.name, phone: s.phone, amount: amt(), date: W.date(), time: W.time(), due: s.due, note: N.value, photos: ph.ids, book: B ? B.value : '', fix: fix && fix.checked ? fixIds : [] });
+      if (D.hidden && !rec) { s.due = ''; s.kind = ''; }
+      var inParts = s.kind === 'p';
+      if (inParts && (missing() || parts.some(function (x) { return !(x.a > 0); }))) { err(t('d_parts_sum', { a: h.money(amt()) })); return; }
+      var e = h.save({ rec: rec, type: s.type, person: s.name, phone: s.phone, amount: amt(), date: W.date(), time: W.time(), due: inParts ? '' : s.due, parts: inParts ? parts : [], note: N.value, photos: ph.ids, book: B ? B.value : '', fix: fix && fix.checked ? fixIds : [] });
       if (e) { err(e); return; }
       h.commit(ph); close();
     });
