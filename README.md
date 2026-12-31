@@ -8,6 +8,12 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.13.0: debts
+
+- The form and the choice of a person are in `web/debts.js` (with its texts); saving and lists are in `app.js`, counting in `logic.js` (`debtPeople`, `left` = what is still open of one record).
+- A debt record now has `time` and `photos`. Photos stay on their phone, as with entries; a record saved by an older version keeps the time and photos this phone already had.
+- A payment chosen for a book, while the debt itself is in no book, shows a warning; the tick also adds the missing entry on its own day.
+
 ## 3.12.0: category list, time of an entry
 
 - `web/cats.js`: the list behind the Category box (used in this book, my own, starter list per cash in / cash out). Entries keep the category as plain text; `state.cats` only holds what was added and removed, on this device and in the backup.

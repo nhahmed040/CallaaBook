@@ -127,7 +127,7 @@
     var amt = round2(Number(d.amount)), name = str(d.person, 60).replace(/\s+/g, ' ');
     if (!isFinite(amt) || amt <= 0 || !name) return null;
     return { id: d.id, u: u, person: name, phone: str(d.phone, 30), type: d.type === 'got' ? 'got' : 'gave', amount: amt,
-      date: isDate(d.date) ? d.date : todayStr(), due: isDate(d.due) ? d.due : '', note: str(d.note, 80), entryId: validId(d.entryId) ? d.entryId : 0 };
+      date: isDate(d.date) ? d.date : todayStr(), time: isTime(d.time) ? d.time : '', due: isDate(d.due) ? d.due : '', note: str(d.note, 80), photos: photoIds(d.photos), entryId: validId(d.entryId) ? d.entryId : 0 };
   }
   function personKey(name) { return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   /* order of entries: day, then time (entries without a time come first in their day), then the order they were written */
@@ -150,7 +150,7 @@
     });
     out.forEach(function (p) {
       var bal = 0;
-      p.records.sort(byDate);
+      p.records.sort(byWhen);
       p.records = p.records.map(function (d) {
         if (d.type === 'gave') p.gave = round2(p.gave + d.amount); else p.got = round2(p.got + d.amount);
         bal = round2(bal + (d.type === 'gave' ? d.amount : -d.amount));
@@ -164,6 +164,7 @@
         if (r.d.type !== side) return;
         var use = Math.min(paid, r.d.amount), left = round2(r.d.amount - use);
         paid = round2(paid - use);
+        r.left = left;                                            // what is still open of this one
         if (left > 0) p.open.push({ id: r.d.id, left: left, due: r.d.due });
       });
       p.open.forEach(function (o) {
@@ -180,15 +181,15 @@
     clean = clean || sanitizeDebt;
     var list = [], push = {}, changed = false, seen = {};
     remote = remote && typeof remote === 'object' ? remote : {};
-    function wire(d) { if (d.x) return { u: d.u, x: 1 }; var c = {}; Object.keys(d).forEach(function (k) { if (k !== 'u') c[k] = d[k]; }); return { u: d.u, d: JSON.stringify(c) }; }
-    function read(id, r) {
+    function wire(d) { if (d.x) return { u: d.u, x: 1 }; var c = {}; Object.keys(d).forEach(function (k) { if (k !== 'u' && k !== 'photos') c[k] = d[k]; }); return { u: d.u, d: JSON.stringify(c) }; }     // photos stay on their phone, as with entries
+    function read(id, r, old) {
       if (!r || typeof r !== 'object') return null;
       if (r.x === 1) return clean({ id: Number(id), u: r.u, x: 1 });
-      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; return clean(o); } catch (e) { return null; }
+      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; if (old && !old.x) { o.photos = old.photos; if (o.time === undefined) o.time = old.time; } return clean(o); } catch (e) { return null; }      // an older version does not know the time
     }
     local.forEach(function (d) {
       seen[d.id] = 1;
-      var r = read(d.id, remote[d.id]);
+      var r = read(d.id, remote[d.id], d);
       if (r && r.u > d.u) { list.push(r); changed = true; return; }
       if (!r || r.u < d.u) push[d.id] = wire(d);
       list.push(d);
@@ -705,7 +706,7 @@
     sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,
     rangeEntries: rangeEntries, isFiltered: isFiltered, dailySummary: dailySummary,
     LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS,
-    newId: newId, todayStr: todayStr, isDate: isDate, isTime: isTime, nowTime: nowTime, byWhen: byWhen, ethTime: ethTime, fromEthTime: fromEthTime, round2: round2,
+    newId: newId, addDaysStr: addDaysStr, todayStr: todayStr, isDate: isDate, isTime: isTime, nowTime: nowTime, byWhen: byWhen, ethTime: ethTime, fromEthTime: fromEthTime, round2: round2,
     sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,
     hashPin: hashPin, newSalt: newSalt, validPin: validPin,
     buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,

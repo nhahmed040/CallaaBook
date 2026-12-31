@@ -317,7 +317,7 @@
   function allPhotoIds() {
     var ids = [];
     state.books.forEach(function (b) { ids = ids.concat(entryPhotoIds(b.entries)); });
-    ids = ids.concat(L.trashPhotoIds(state.trash));
+    ids = ids.concat(entryPhotoIds(state.debts), L.trashPhotoIds(state.trash));
     return ids.filter(function (id, i) { return ids.indexOf(id) === i; });
   }
 
@@ -347,7 +347,7 @@
   function allPhotoIdsNoTrash() {
     var ids = [];
     state.books.forEach(function (b) { ids = ids.concat(entryPhotoIds(b.entries)); });
-    return ids;
+    return ids.concat(entryPhotoIds(state.debts));
   }
   /* returns true when the item is back; the caller saves and redraws */
   function trashRestore(rec) {
@@ -1025,24 +1025,37 @@
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal'), r = el('div', 'row');
     function close() { ov.parentNode.removeChild(ov); }
     ov.setAttribute('data-noguard', '1'); m.appendChild(el('h2', null, title)); m.appendChild(node);
-    r.appendChild(btn(t('cancel'), '', close)); r.appendChild(btn(t('ok_btn'), 'primary', function () { done(); $('entryModal')._dirty = true; close(); renderWhen(); })); m.appendChild(r);
+    r.appendChild(btn(t('cancel'), '', close)); r.appendChild(btn(t('ok_btn'), 'primary', function () { done(); close(); })); m.appendChild(r);
     ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
     ov.appendChild(m); document.body.appendChild(ov);
   }
-  $('dateBtn').addEventListener('click', function () {
-    var w = el('div'), i = document.createElement('input'); i.type = 'date'; i.value = $('date').value; w.appendChild(i); makeDate(i, false);
-    whenSheet(t('date'), w, function () { $('date').value = i.value; });
-  });
-  $('timeBtn').addEventListener('click', function () {
-    var v = L.ethTime($('time').value || L.nowTime()), w = el('div', 'row ethtime'), H = document.createElement('select'), M = document.createElement('select'), P = document.createElement('select');
+  function pickDate(title, value, done) {
+    var w = el('div'), i = document.createElement('input'); i.type = 'date'; i.value = value; w.appendChild(i); makeDate(i, false);
+    whenSheet(title, w, function () { if (i.value) done(i.value); });
+  }
+  function pickEthTime(value, done) {
+    var v = L.ethTime(value || L.nowTime()), w = el('div', 'row ethtime'), H = document.createElement('select'), M = document.createElement('select'), P = document.createElement('select');
     /* the four parts of the day have six hours each: 12, 1, 2, 3, 4, 5 and 6, 7, 8, 9, 10, 11 */
     function hours(keep) { var a = +P.value % 2 ? [6, 7, 8, 9, 10, 11] : [12, 1, 2, 3, 4, 5]; H.textContent = ''; a.forEach(function (h) { H.appendChild(option(String(h), String(h))); }); H.value = String(a.indexOf(keep) >= 0 ? keep : a[0]); }
     [0, 1, 2, 3].forEach(function (p) { P.appendChild(option(String(p), t('tp_' + p))); }); P.value = String(v.part); hours(v.h);
     for (var k = 0; k < 60; k++) M.appendChild(option(String(k).padStart(2, '0'), String(k).padStart(2, '0'))); M.value = v.m;
     P.addEventListener('change', function () { hours(0); });
     [[P, 'time'], [H, 'hour'], [M, 'minute']].forEach(function (x) { x[0].setAttribute('aria-label', t(x[1])); w.appendChild(x[0]); });
-    whenSheet(t('time'), w, function () { $('time').value = L.fromEthTime(+P.value, +H.value, +M.value); });
-  });
+    whenSheet(t('time'), w, function () { done(L.fromEthTime(+P.value, +H.value, +M.value)); });
+  }
+  function whenSet(id) { return function (v) { $(id).value = v; $('entryModal')._dirty = true; renderWhen(); }; }
+  $('dateBtn').addEventListener('click', function () { pickDate(t('date'), $('date').value, whenSet('date')); });
+  $('timeBtn').addEventListener('click', function () { pickEthTime($('time').value, whenSet('time')); });
+  /* the same two boxes for a form made in code */
+  function whenField(date, time, changed) {
+    var w = el('div', 'when'), eth = cal().id === 'ethiopian', D, H;
+    function box(type, label, v, set) { var i = document.createElement('input'); i.type = type; i.value = v; i.setAttribute('aria-label', t(label)); i.addEventListener('change', function () { set(i.value); changed(); }); w.appendChild(i); return i; }
+    if (eth) { D = btn(fmtDate(date), 'whenbtn wdate', function () { pickDate(t('date'), date, function (v) { date = v; D.textContent = fmtDate(v); changed(); }); }); w.appendChild(D); }
+    else { D = box('date', 'date', date, function (v) { if (v) date = v; else D.value = date; }); D.classList.add('wdate'); }
+    if (state.settings.clock === 'eth') { H = btn(fmtTime(time) || t('time'), 'whenbtn', function () { pickEthTime(time, function (v) { time = v; H.textContent = fmtTime(v); changed(); }); }); w.appendChild(H); }
+    else H = box('time', 'time', time, function (v) { time = v; });
+    return { node: w, date: function () { return date; }, time: function () { return time; } };
+  }
 
   /* ----- category: the button in the form and the list behind it (cats.js) ----- */
   function setCat(v) { $('category').value = v || ''; $('catBtn').textContent = v || t('category'); $('catBtn').classList.toggle('noval', !v); }
@@ -1316,65 +1329,82 @@
   function debtFromEntry(e) {
     state.debts.forEach(function (d) {
       if (d.x || d.entryId !== e.id) return;
-      if (d.amount === e.amount && d.date === e.date && (d.type === 'got') === (e.type === 'in')) return;
-      d.amount = e.amount; d.date = e.date; d.type = e.type === 'in' ? 'got' : 'gave'; stampDebt(d);
+      if (d.amount === e.amount && d.date === e.date && d.time === e.time && (d.type === 'got') === (e.type === 'in')) return;
+      d.amount = e.amount; d.date = e.date; d.time = e.time; d.type = e.type === 'in' ? 'got' : 'gave'; stampDebt(d);
     });
   }
   function owesText(p) { return p.net > 0 ? t('d_owes_me') : p.net < 0 ? t('d_i_owe') : t('d_settled'); }
-  function dueText(p) { return p.due ? (p.level === 'overdue' ? t('d_overdue') : t('due_date')) + ' ' + fmtDate(p.due) : ''; }
+  function dueText(p) { return p.due ? dueWords(p.due) : ''; }
 
-  /* rec: record to change, or null; pre: { person: account, type } */
+  /* days until (or after) the pay-back date, in words */
+  function dueWords(due) {
+    var n = Math.round((new Date(due + 'T00:00:00Z') - new Date(L.todayStr() + 'T00:00:00Z')) / 86400000);
+    return n < -1 ? t('d_late_n', { n: -n }) : n === -1 ? t('d_late1') : !n ? t('d_today') : n === 1 ? t('d_tomorrow') : t('d_in', { n: n });
+  }
+  function nextMonth(d) { return L.repeatDate({ every: 'month', start: d }, 1, cal()); }
+
+  /* rec: record to change, or null; pre: { person: account, type, pay: true for "paid back" }.  The form itself is in debts.js */
   function editDebt(rec, pre) {
     pre = pre || {};
-    var p = pre.person || null, link = rec ? entryAnywhere(rec.entryId) : null, fields = [];
-    var names = {}, writable = state.books.filter(canAdd);
-    people().forEach(function (x) { names[x.name] = x.phone; });
-    state.contacts.forEach(function (c) { if (!(c.name in names)) names[c.name] = c.phone; });
-    if (!rec && !pre.type) fields.push({ key: 'type', label: t('d_what'), type: 'select', options: [{ value: 'gave', label: t('d_gave_long') }, { value: 'got', label: t('d_got_long') }], value: 'gave' });
-    if (!p) {
-      fields.push({ key: 'person', label: t('d_person'), type: 'text', value: rec ? rec.person : '', required: true, max: 60, list: Object.keys(names).sort(),
-        pick: function (c, inputs) { inputs.person.input.value = c.name; inputs.phone.input.value = c.phone; } });
-      fields.push({ key: 'phone', label: t('phone') + ' (' + t('optional') + ')', type: 'text', value: rec ? rec.phone : '', max: 30 });
-    }
-    fields.push({ key: 'amount', label: t('amount'), type: 'number', value: rec ? rec.amount : '', required: true, min: 0.01 });
-    fields.push({ key: 'date', label: t('date'), type: 'date', value: rec ? rec.date : L.todayStr(), required: true });
-    fields.push({ key: 'due', label: t('d_due') + ' (' + t('optional') + ')', type: 'date', value: rec ? rec.due : '' });
-    fields.push({ key: 'note', label: t('d_note') + ' (' + t('optional') + ')', type: 'text', value: rec ? rec.note : '', max: 80 });
-    if (link) fields.push({ type: 'note', text: t('d_linked', { b: link.b.name }) });
-    else {
-      // a payment that lowers the balance normally is money; goods on credit are not
-      var pays = p && pre.type && ((pre.type === 'got' && p.net > 0) || (pre.type === 'gave' && p.net < 0));
-      fields.push({ key: 'book', label: t('d_cash'), type: 'select', options: [{ value: '', label: t('d_no_cash') }].concat(writable.map(function (b) { return { value: b.id, label: t('d_in_book', { b: b.name }) }; })),
-        value: pays && canAdd(book()) ? book().id : '' });
-    }
-    var ty = rec ? rec.type : pre.type;
-    openForm({ title: (ty ? t(ty === 'got' ? 'd_got' : 'd_gave') : t('d_new')) + (p ? ' – ' + p.name : ''), fields: fields,
-      onSubmit: function (v) {
-        var type = ty || v.type, name = p ? p.name : v.person, phone = p ? p.phone : v.phone || names[name] || '';
-        var amt = L.round2(v.amount);
-        if (!(amt > 0)) return t('required');
-        var known = p || personOf(L.personKey(name));
-        if (known) name = known.name;                                      // "ali" and "Ali" are one account
-        var d = L.sanitizeDebt({ id: rec ? rec.id : L.newId(), u: rec ? rec.u : 1, person: name, phone: phone, type: type, amount: amt, date: v.date, due: v.due, note: v.note, entryId: rec ? rec.entryId : 0 });
-        if (!d) return t('required');
-        if (link) {
-          if (!canChange(link.b, link.e)) return rightsNote(link.b);
-          link.e.amount = d.amount; link.e.date = d.date;
-        } else {
-          d.entryId = 0;
-          var b = v.book ? bookById(v.book) : null, ct = state.contacts.filter(function (c) { return L.personKey(c.name) === L.personKey(name); })[0];
-          if (b) {
-            var e = L.sanitizeEntry({ id: L.newId(), type: type === 'got' ? 'in' : 'out', amount: d.amount, date: d.date, time: stampTime(d.date), category: t('debts'), note: d.note, party: name, contactId: ct ? ct.id : 0, by: myName(), mode: 'cash', photos: [] });
-            b.entries.push(e); d.entryId = e.id;
-          }
-        }
-        stampDebt(d);
-        if (rec) state.debts = state.debts.map(function (x) { return x.id === rec.id ? d : x; }); else state.debts.push(d);
-        ui.person = L.personKey(name);
-        save(); renderAll();
-        return null;
+    var writable = state.books.filter(canAdd);
+    window.CBDebts.form({ L: L, el: el, btn: btn, t: t, money: money, fmtDate: fmtDate, debts: state.debts, entry: entryAnywhere, owes: owesText,
+      books: writable.map(function (b) { return { id: b.id, name: b.name }; }), book: canAdd(book()) ? book().id : writable.length ? writable[0].id : '',
+      when: whenField, pickDate: pickDate, nextMonth: nextMonth, photos: function (box, st) { photoWidget(box, st, null, true); }, commit: commitPhotos, rollback: rollbackPhotos, dismiss: dismiss,
+      amount: function (v, on) {
+        var w = el('div', 'amtrow'), i = document.createElement('input'), c = btn('', 'calcbtn', function () { openCalculator(i.value, function (x) { i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
+        i.type = 'number'; i.step = '0.01'; i.min = '0.01'; i.inputMode = 'decimal'; i.placeholder = t('amount'); i.setAttribute('aria-label', t('amount')); i.className = 'damount'; i.value = v; i.addEventListener('input', on);
+        c.innerHTML = CALC_SIGN; c.title = 'Calculator'; c.setAttribute('aria-label', 'Calculator'); w.appendChild(i); w.appendChild(c); return { node: w, input: i };
       },
-      onDelete: rec ? function () { return deleteDebts([rec], t('d_del_one')); } : null });
+      phoneBook: hasPhoneBook ? pickFromPhone : null,
+      groups: function () {
+        var seen = {}, last = function (p) { return p.records[p.records.length - 1].d.u; }, all = people().sort(function (a, b) { return last(b) - last(a); });
+        all.forEach(function (p) { seen[p.key] = 1; });
+        function row(p) { return { name: p.name, phone: p.phone, info: p.net ? money(Math.abs(p.net)) : '', cls: p.net > 0 ? 'in' : p.net < 0 ? 'out' : '' }; }
+        var ct = state.contacts.filter(function (c) { var k = L.personKey(c.name); if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+        return [[t('d_with'), all.filter(function (p) { return p.net; }).map(row)], [t('d_settled'), all.filter(function (p) { return !p.net; }).map(row)], [t('d_contacts'), ct.map(function (c) { return { name: c.name, phone: c.phone }; })]];
+      },
+      save: saveDebt, remove: function (r) { return deleteDebts([r], t('d_del_one')); }
+    }, { rec: rec, person: pre.person || null, type: pre.type, pay: pre.pay });
+  }
+  function saveDebt(v) {
+    var rec = v.rec, link = rec ? entryAnywhere(rec.entryId) : null, known = personOf(L.personKey(v.person)), name = known ? known.name : v.person;      // "ali" and "Ali" are one account
+    var phone = v.phone || (known ? known.phone : ''), ct = state.contacts.filter(function (c) { return L.personKey(c.name) === L.personKey(name); })[0];
+    var d = L.sanitizeDebt({ id: rec ? rec.id : L.newId(), u: rec ? rec.u : 1, person: name, phone: phone, type: v.type, amount: v.amount, date: v.date, time: v.time, due: v.due, note: v.note, photos: v.photos, entryId: rec ? rec.entryId : 0 });
+    if (!d) return t('required');
+    function cash(b, x) {        // the entry in the book for a debt record
+      var e = L.sanitizeEntry({ id: L.newId(), type: x.type === 'got' ? 'in' : 'out', amount: x.amount, date: x.date, time: x.time, category: t('debts'), note: x.note, party: name, contactId: ct ? ct.id : 0, by: myName(), mode: 'cash', photos: [] });
+      b.entries.push(e); x.entryId = e.id;
+    }
+    if (link) {
+      if (!canChange(link.b, link.e)) return rightsNote(link.b);
+      link.e.type = d.type === 'got' ? 'in' : 'out'; link.e.amount = d.amount; link.e.date = d.date; link.e.time = d.time;
+      if (L.personKey(rec.person) !== L.personKey(name)) { link.e.party = name; link.e.contactId = ct ? ct.id : 0; }
+    } else {
+      d.entryId = 0;
+      var b = v.book ? bookById(v.book) : null;
+      if (b) {
+        v.fix.forEach(function (id) { var x = debtById(id); if (x && !x.x && !x.entryId) { cash(b, x); stampDebt(x); } });
+        cash(b, d);
+      }
+    }
+    stampDebt(d);
+    if (rec) state.debts = state.debts.map(function (x) { return x.id === rec.id ? d : x; }); else state.debts.push(d);
+    ui.person = L.personKey(name);
+    save(); renderAll();
+    return null;
+  }
+  /* a later pay-back date for what is late, or else for what is due next (for everything open when nothing has a date) */
+  function moreTime(p) {
+    var today = L.todayStr(), pickFrom = p.open.filter(function (o) { return p.overdue ? o.due && o.due < today : p.due ? o.due === p.due : true; });
+    var from = p.due && p.due > today ? p.due : today;
+    function set(due) {
+      var old = pickFrom.map(function (o) { var d = debtById(o.id), was = [d.id, d.due]; d.due = due; stampDebt(d); return was; });
+      save(); renderAll();
+      toast(t('d_moved', { d: fmtDate(due) }), { label: t('undo'), run: function () { old.forEach(function (x) { var d = debtById(x[0]); if (d && !d.x) { d.due = x[1]; stampDebt(d); } }); save(); renderAll(); } });
+    }
+    actionSheet(t('d_more_time_q'), [['d_w1', L.addDaysStr(from, 7)], ['d_w2', L.addDaysStr(from, 14)], ['d_m1', nextMonth(from)]].map(function (x) {
+      return { label: t(x[0]) + ' · ' + fmtDate(x[1]), run: function () { set(x[1]); } };
+    }).concat([{ label: '📅 ' + t('d_other_date'), run: function () { pickDate(t('d_more_time_q'), L.addDaysStr(from, 7), set); } }]));
   }
   /* returns false when the user changed their mind */
   function deleteDebts(list, question) {
@@ -1392,9 +1422,12 @@
       if (withCash) links.forEach(function (x) { var b = bookById(x.b.id); if (b && !byId(b.entries, x.e.id)) b.entries.push(x.e); });
       save(); renderAll(); toast(t('restored_item'));
     } });
+    var ph = entryPhotoIds(old);
+    if (ph.length) setTimeout(function () { var used = allPhotoIds(); deletePhotoIds(ph.filter(function (id) { return used.indexOf(id) < 0; })); }, 9000);      // when Undo is gone
     return true;
   }
 
+  function debtSort() { var s = uiPrefs().debtSort; return ['due', 'amount', 'name', 'new'].indexOf(s) >= 0 ? s : 'due'; }
   function renderDebts() {
     var list = people(), me = 0, they = 0, late = 0;
     list.forEach(function (p) { if (p.net > 0) they = L.round2(they + p.net); else me = L.round2(me - p.net); if (p.level === 'overdue') late++; });
@@ -1402,7 +1435,7 @@
     syncDebtReminders(list);
     var one = ui.person ? list.filter(function (p) { return p.key === ui.person; })[0] : null;
     if (!one) ui.person = '';
-    $('debtHome').hidden = !!one; $('debtPerson').hidden = !one;
+    $('debtHome').hidden = !!one; $('debtPerson').hidden = !one; document.body.classList.toggle('debt-person', !!one);
     if (one) { renderPerson(one); return; }
     setVal($('dThey'), money(they)); setVal($('dMe'), money(me));
     var fg = !!(window.__debtsForeign && window.__debtsForeign());
@@ -1411,10 +1444,15 @@
     var q = ui.debtQ.trim().toLowerCase();
     var shown = list.filter(function (p) {
       if (q && (p.name + ' ' + p.phone).toLowerCase().indexOf(q) < 0) return false;
-      return ui.debtShow === 'late' ? p.level === 'overdue' : ui.debtShow === 'done' ? !p.net : !!p.net;
+      return ui.debtShow === 'late' ? p.level === 'overdue' : ui.debtShow === 'done' ? !p.net : ui.debtShow === 'they' ? p.net > 0 : ui.debtShow === 'me' ? p.net < 0 : !!p.net;
     }).sort(function (a, b) {
+      var s = debtSort(), byName = a.name.localeCompare(b.name), byAmt = Math.abs(b.net) - Math.abs(a.net);
+      if (s === 'name') return byName;
+      if (s === 'amount') return byAmt || byName;
+      if (s === 'new') { var m = a.records[a.records.length - 1].d, n = b.records[b.records.length - 1].d; return L.byWhen(n, m); }
+      if (a.net && b.net) return !a.due === !b.due ? (a.due < b.due ? -1 : a.due > b.due ? 1 : byAmt || byName) : a.due ? -1 : 1;
       var r = { overdue: 0, soon: 1 }, x = a.level in r ? r[a.level] : 2, y = b.level in r ? r[b.level] : 2;
-      return x - y || Math.abs(b.net) - Math.abs(a.net) || a.name.localeCompare(b.name);
+      return x - y || byAmt || byName;
     });
     var ul = $('debtList');
     ul.textContent = '';
@@ -1436,14 +1474,18 @@
     $('debtEmpty').hidden = shown.length > 0;
     $('debtEmpty').textContent = list.length ? t('d_none_here') : t('d_empty');
     $('debtSharePdf').hidden = !list.some(function (p) { return p.net; });
-    $('debtQ').hidden = list.length < 6 && !ui.debtQ;
+    $('debtTools').hidden = list.length < 2 && !ui.debtQ; $('debtSort').lastElementChild.textContent = t('d_sort_' + debtSort());
+    $('debtTabs').hidden = !list.length;
+    $('dTheyCard').classList.toggle('on', ui.debtShow === 'they'); $('dMeCard').classList.toggle('on', ui.debtShow === 'me');
   }
 
   function renderPerson(p) {
     $('dpName').textContent = p.name; $('dpPhone').textContent = p.phone;
     setVal($('dpNet'), money(Math.abs(p.net))); $('dpOwes').textContent = owesText(p);
     $('dpCard').className = 'card balance' + (p.net < 0 ? ' iowe' : '');
-    $('dpDue').textContent = p.overdue ? t('d_overdue') + ': ' + money(p.overdue) + ' (' + fmtDate(p.due) + ')' : dueText(p);
+    $('dpDue').textContent = p.due ? dueWords(p.due) + (p.overdue && p.overdue !== Math.abs(p.net) ? ': ' + money(p.overdue) : '') + ' · ' + fmtDate(p.due) : '';
+    $('dpPaid').hidden = !p.net; $('dpPaid').className = 'block dppaid ' + (p.net < 0 ? 'mine' : ''); $('dpPaid').lastElementChild.textContent = t(p.net < 0 ? 'd_i_paid' : 'd_paid_back');
+    $('dpTime').hidden = !p.net; $('dpTimeTx').textContent = t(p.due ? 'd_more_time' : 'd_set_due');
     $('dpDue').hidden = !$('dpDue').textContent;
     var num = p.phone.replace(/[^+0-9]/g, '');
     $('dpCall').hidden = !num; if (num) $('dpCall').href = 'tel:' + num;
@@ -1456,8 +1498,10 @@
       li.tabIndex = 0; li.setAttribute('role', 'button');
       li.appendChild(el('span', 'ico ' + (d.type === 'got' ? 'in' : 'out'), d.type === 'got' ? '\u2193' : '\u2191'));
       meta.appendChild(el('div', 'title', t(d.type === 'got' ? 'd_got' : 'd_gave')));
-      meta.appendChild(el('div', 'detail', [fmtDate(d.date), d.note, link ? '📒 ' + link.b.name : ''].filter(Boolean).join(' · ')));
-      if (d.due && open[d.id]) meta.appendChild(el('div', 'detail' + (d.due < L.todayStr() ? ' late' : ''), t('due_date') + ' ' + fmtDate(d.due)));
+      meta.appendChild(el('div', 'detail', [fmtWhen(d), d.note, link ? '📒 ' + link.b.name : ''].filter(Boolean).join(' · ')));
+      if (r.left !== undefined && r.left < d.amount) meta.appendChild(el('div', 'detail paid', r.left ? t('d_paid_of', { a: money(L.round2(d.amount - r.left)), b: money(d.amount) }) : '✓ ' + t('d_paid_full')));
+      if (d.due && open[d.id]) meta.appendChild(el('div', 'detail' + (d.due < L.todayStr() ? ' late' : ''), dueWords(d.due) + ' · ' + fmtDate(d.due)));
+      thumbsOnly(meta, d.photos);
       li.appendChild(meta);
       right.appendChild(el('span', 'amt ' + (d.type === 'got' ? 'in' : 'out'), money(d.amount)));
       right.appendChild(el('small', 'runbal', t('bal_short') + ' ' + money(r.balance)));
@@ -1475,10 +1519,12 @@
     var num = p.phone.replace(/[^+0-9]/g, '');
     var intl = num.charAt(0) === '+' ? num.slice(1) : num.indexOf('00') === 0 ? num.slice(2) : num.charAt(0) === '0' ? '251' + num.slice(1) : num;   // 09... is an Ethiopian number
     function go(url) { var a = document.createElement('a'); a.href = url; if (!window.AndroidBridge && /^https/.test(url)) a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); }
-    actionSheet(t('d_remind') + ' – ' + p.name, [
+    var B = window.AndroidBridge, share = B && B.shareText ? function () { B.shareText(text, ''); } : navigator.share ? function () { navigator.share({ text: text }).catch(function () { /* closed */ }); } : null;
+    var has = num.replace(/\D/g, '').length >= 7;
+    actionSheet(t('d_remind') + ' – ' + p.name, (share ? [{ label: '📤 ' + t('d_share'), run: share }] : []).concat(!has ? [{ label: '📞 ' + t('d_add_phone'), run: function () { editPerson(p); } }] : [
       { label: 'WhatsApp', run: function () { go('https://wa.me/' + intl + '?text=' + encodeURIComponent(text)); } },
       { label: 'SMS', run: function () { go('sms:' + num + '?body=' + encodeURIComponent(text)); } }
-    ]);
+    ]));
   }
 
   /* statement of one person as report data; all = also the other cash entries with this person from every book */
@@ -1573,14 +1619,22 @@
 
   Array.prototype.forEach.call(document.querySelectorAll('#debtTabs button'), function (b) { b.addEventListener('click', function () { ui.debtShow = b.getAttribute('data-d'); renderDebts(); }); });
   $('debtQ').addEventListener('input', function () { ui.debtQ = this.value; renderDebts(); });
+  [['dTheyCard', 'they'], ['dMeCard', 'me']].forEach(function (x) {
+    function go() { ui.debtShow = ui.debtShow === x[1] ? 'open' : x[1]; renderDebts(); }
+    $(x[0]).addEventListener('click', go); $(x[0]).addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+  });
+  $('debtSort').addEventListener('click', function () {
+    actionSheet(t('d_sort'), ['due', 'amount', 'name', 'new'].map(function (k) { return { label: (debtSort() === k ? '✓ ' : '') + t('d_sort_' + k), run: function () { setUi('debtSort', k); renderDebts(); } }; }));
+  });
+  $('dpPaid').addEventListener('click', function () { var p = personOf(ui.person); editDebt(null, { person: p, type: p.net < 0 ? 'gave' : 'got', pay: true }); });
+  $('dpTime').addEventListener('click', function () { moreTime(personOf(ui.person)); });
   $('debtSharePdf').addEventListener('click', function () { pdfMenu(t('debts'), debtsModel); });
   $('debtClaim').addEventListener('click', function () { if (window.confirm(t('d_claim_ask'))) { window.__debtsClaim(); renderDebts(); } });
   $('dpBack').addEventListener('click', function () { ui.person = ''; renderDebts(); window.scrollTo(0, 0); });
   $('dpGave').addEventListener('click', function () { editDebt(null, { person: personOf(ui.person), type: 'gave' }); });
   $('dpGot').addEventListener('click', function () { editDebt(null, { person: personOf(ui.person), type: 'got' }); });
   $('dpRemind').addEventListener('click', function () {
-    var p = personOf(ui.person);
-    if (p.phone.replace(/[^0-9]/g, '').length >= 7) remindPerson(p); else { toast(t('d_need_phone')); editPerson(p); }
+    remindPerson(personOf(ui.person));
   });
   $('dpPdf').addEventListener('click', function () {
     var k = ui.person;
@@ -2003,8 +2057,8 @@
   var CLOSER = { photoView: 'photoClose', formModal: 'formCancel', entryModal: 'cancelEntry', pinModal: 'cancelPin', bookModal: 'closeBook' };
   function dismiss(ov) {
     var id = ov.id, sheet = ov.classList.contains('sheetov');
-    var go = function () { if (sheet) { if (ov.parentNode) ov.parentNode.removeChild(ov); } else if (CLOSER[id]) $(CLOSER[id]).click(); else ov.classList.remove('open'); };
-    var typed = ov._dirty || ((id === 'formModal' || id === 'entryModal') && photosPending());
+    var go = function () { if (sheet) { if (ov._close) ov._close(); else if (ov.parentNode) ov.parentNode.removeChild(ov); } else if (CLOSER[id]) $(CLOSER[id]).click(); else ov.classList.remove('open'); };
+    var typed = ov._dirty || (ov._photos && (ov._photos.added.length || ov._photos.removed.length)) || ((id === 'formModal' || id === 'entryModal') && photosPending());
     if (!ov.classList.contains('backask') && typed) backConfirmDiscard(go); else go();
   }
   /* swipe down on a pop-up closes it (touch only). Not the PIN and lock screens or the photo viewer. */
@@ -2056,7 +2110,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.12.1', APP_BUILD = 73;
+  var APP_VERSION = '3.13.0', APP_BUILD = 74;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2640,8 +2694,10 @@
       function one(kind, clean) {
         return cloud.ownGet(kind).then(function (online) {
           var m = L.mergeDebts(state[kind], online, clean);
+          var ph = kind === 'debts' ? entryPhotoIds(state.debts) : [];
           state[kind] = m.list;                                   // no waiting between reading and storing: nothing typed meanwhile is lost
           if (m.changed) { any = true; saveRaw(); }
+          if (ph.length) { var used = allPhotoIds(); deletePhotoIds(ph.filter(function (id) { return used.indexOf(id) < 0; })); }      // deleted on another phone
           return cloud.ownPush(kind, m.push);
         });
       }
