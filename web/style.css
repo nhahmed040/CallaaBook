@@ -869,3 +869,5 @@ a.setrow { text-decoration: none; color: inherit; }
 .catrow.on { background: var(--accent-soft); border-color: var(--accent); } .catn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .catrow .dot { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--muted); } .catrow.on .dot { border: 7px solid var(--accent); }
 .catrow.edit { padding-right: 8px; gap: 6px; } .catfoot { flex: none; padding: 4px 0 calc(14px + env(safe-area-inset-bottom)); } .catname { display: flex; gap: 8px; } .catname input { flex: 1; min-width: 0; } .catname button { flex: none; }
+
+.calcbtn svg { display: block; margin: 0 auto; }
