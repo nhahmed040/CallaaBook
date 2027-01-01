@@ -8,6 +8,13 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.19.0: income tax, pension, payment sheet
+
+- Off until switched on in a project (`site.tx` = first day it counts, always the start of an Ethiopian month). `worker.tm` = always / never, otherwise free up to 30 working days in 12 months (Regulation 410/2017, art. 54); a monthly salary always pays.
+- `lablogic.js` `owed` = what should have been kept up to a day, month by month over all projects with tax; the month with the 31st day is taxed whole, earlier months are not. Rates: Proclamation 1395/2025 from Hamle 2017, before that 979/2016. `keep` = the part for one payment; it is stored in the payment (`[cash, off, account, tax, pension]`), so later changes do not touch old payments but are settled in the next one.
+- Pension 7% (employer 11%) for chosen workers, without overtime.
+- `web/tax.js`: texts, fields and the payment sheet to sign (landscape PDF and Excel).
+
 ## 3.18.0: month, piece, teams
 
 - `lablogic.js`: a wage entry of a worker has a kind `k` (day, `m` month, `p` piece, `x` none); records `j` (work), `i` (kind of work with its last price), `g` (team). `salaryTo` explains how a salary grows day by day; `ledger` lists what makes up the earnings.

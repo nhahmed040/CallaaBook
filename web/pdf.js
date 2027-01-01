@@ -6,7 +6,8 @@
   else root.CBPdf = factory();
 })(this, function () {
   'use strict';
-  var W = 1240, H = 1754, M = 80;            // A4 at 150 dpi, margin
+  var W = 1240, H = 1754, M = 80;            // A4 at 150 dpi, margin; r.wide turns the page
+  function turn(wide) { W = wide ? 1754 : 1240; H = wide ? 1240 : 1754; }
   var FONT = '"Noto Sans Ethiopic", Inter, Roboto, "Segoe UI", Arial, sans-serif';
   var COL = { text: '#1b2430', muted: '#5d6876', line: '#d5dae1', head: '#eef1f5', in: '#12805c', out: '#c0392b' };
 
@@ -73,7 +74,7 @@
         y += 44;
       }
       if (y + 190 > bottom) page();
-      text(s.title, M, y + 26, 28, true, COL.text); y += 44;
+      if (s.title) text(s.title, M, y + 26, 28, true, COL.text); y += 44;
       head();
       s.rows.forEach(function (row) {
         var bold = !!row.bold, cells = [], h = 0;
@@ -87,7 +88,7 @@
           cells.push({ a: a, b: b, size: size });
           h = Math.max(h, a.length * 29 + b.length * 24);
         });
-        h += 16;
+        h += 16; if (s.tall && h < 58) h = 58;
         if (y + h > bottom) { page(); head(); }
         cells.forEach(function (cell, i) {
           var c = cols[i], yy = y + 8, tx = c.n ? c.x + c.w - 8 : c.x + 8, al = c.n ? 'right' : 'left';
@@ -112,6 +113,7 @@
 
   /* pictures (JPEG bytes) -> one PDF, one picture per page */
   function assemble(jpgs, w, h, title) {
+    var pw = w > h ? 841.89 : 595.28, ph = w > h ? 595.28 : 841.89;
     var parts = [], len = 0, off = [];
     function bytes(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; }
     function add(x) { var b = typeof x === 'string' ? bytes(x) : x; parts.push(b); len += b.length; }
@@ -124,8 +126,8 @@
     obj(3, '<< /Title ' + hex(title) + ' /Producer (CallaaBook) >>');
     jpgs.forEach(function (j, i) {
       var p = 4 + i * 3;
-      obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
-      stream(p + 1, '', bytes('q 595.28 0 0 841.89 0 0 cm /I Do Q'));
+      obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /I ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
+      stream(p + 1, '', bytes('q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /I Do Q'));
       stream(p + 2, '/Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', j);
     });
     var n = off.length, start = len;
@@ -138,6 +140,7 @@
   }
 
   function build(r) {
+    turn(r.wide);
     var probe = document.createElement('canvas').getContext('2d');
     var pages = layout(probe, r);
     var scale = pages.length > 40 ? 0.8 : 1;           // very long reports: slightly smaller pictures keep the file easy to send
@@ -148,6 +151,7 @@
     return new Promise(function (resolve, reject) {
       function next(i) {
         try {
+          turn(r.wide);      // another sheet may be drawn at the same time
           if (i === pages.length) { cv.width = cv.height = 0; resolve(assemble(jpgs, Math.round(W * scale), Math.round(H * scale), r.title)); return; }
           draw(ctx, pages[i], [['t', r.foot, M, H - 44, 18, false, COL.muted, 'left'], ['t', (i + 1) + ' / ' + pages.length, W - M, H - 44, 18, false, COL.muted, 'right']]);
           var bin = atob(cv.toDataURL('image/jpeg', 0.8).split(',')[1]), b = new Uint8Array(bin.length);

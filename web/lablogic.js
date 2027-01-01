@@ -79,11 +79,11 @@
     if (!r || typeof r !== 'object') return null;
     var u = r.u > 0 && isFinite(r.u) ? r.u : 1, o, k;
     if (r.x === 1) return ['s', 'w', 'd', 'p', 'j', 'i', 'g'].indexOf(r.k) < 0 ? null : isDate(r.d) ? { k: r.k, u: u, x: 1, d: r.d } : { k: r.k, u: u, x: 1 };
-    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; if (typeof r.o === 'string' && /^ls[a-z0-9]{12}$/.test(r.o)) o.o = r.o; if (TYPES.indexOf(r.t) > 0) o.t = r.t; if (cleanPd(r.pd)) o.pd = cleanPd(r.pd); return o; }
+    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; if (typeof r.o === 'string' && /^ls[a-z0-9]{12}$/.test(r.o)) o.o = r.o; if (TYPES.indexOf(r.t) > 0) o.t = r.t; if (cleanPd(r.pd)) o.pd = cleanPd(r.pd); if (isDate(r.tx)) o.tx = r.tx; return o; }
     if (r.k === 'w') {
       if (!str(r.n, 60)) return null;
       var rt = (Array.isArray(r.rt) ? r.rt : []).filter(function (x) { return x && isDate(x.d); }).map(cleanRate).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
-      o = { k: 'w', u: u, n: str(r.n, 60), ph: str(r.ph, 30), j: str(r.j, 40), s: (Array.isArray(r.s) ? r.s : []).filter(function (x, i, a) { return isId(x) && a.indexOf(x) === i; }), rt: rt }; if (r.z === 1) o.z = 1; if (cleanPd(r.pd)) o.pd = cleanPd(r.pd); return o;
+      o = { k: 'w', u: u, n: str(r.n, 60), ph: str(r.ph, 30), j: str(r.j, 40), s: (Array.isArray(r.s) ? r.s : []).filter(function (x, i, a) { return isId(x) && a.indexOf(x) === i; }), rt: rt }; if (r.z === 1) o.z = 1; if (cleanPd(r.pd)) o.pd = cleanPd(r.pd); if (r.tm === 'y' || r.tm === 'n') o.tm = r.tm; if (isDate(r.pn)) o.pn = r.pn; return o;
     }
     if (r.k === 'i') { if (!str(r.n, 40) || !str(r.un, 16)) return null; return { k: 'i', u: u, n: str(r.n, 40), un: str(r.un, 16), p: num(r.p, 1e9) }; }
     if (r.k === 'g') { if (!str(r.n, 40)) return null; var mm = (Array.isArray(r.m) ? r.m : []).filter(function (x, i, a) { return isId(x) && a.indexOf(x) === i; }); if (!mm.length) return null; return { k: 'g', u: u, n: str(r.n, 40), m: mm, l: mm.indexOf(r.l) >= 0 ? r.l : mm[0], h: r.h === 'ty' ? 'ty' : 'eq', s: isId(r.s) ? r.s : '' }; }
@@ -104,7 +104,7 @@
       for (k in r.w || {}) {
         var c = r.w[k], off = {}; if (!isId(k) || !Array.isArray(c)) continue;
         for (var s in c[1] || {}) if (isId(s) && s !== r.s && num(c[1][s], 1e9)) off[s] = num(c[1][s], 1e9);
-        var cash = num(c[0], 1e9); var acc = typeof c[2] === 'string' && /^[^|]{1,40}\|[A-Z0-9+]{1,4}\|\d{1,17}$/.test(c[2]) ? c[2] : ''; if (cash || Object.keys(off).length) o.w[k] = acc ? [cash, off, acc] : Object.keys(off).length ? [cash, off] : [cash];
+        var cash = num(c[0], 1e9); var acc = typeof c[2] === 'string' && /^[^|]{1,40}\|[A-Z0-9+]{1,4}\|\d{1,17}$/.test(c[2]) ? c[2] : ''; var tx = num(c[3], 1e9), pn = num(c[4], 1e9); if (tx || pn) o.w[k] = [cash, off, acc, tx, pn]; else if (cash || Object.keys(off).length) o.w[k] = acc ? [cash, off, acc] : Object.keys(off).length ? [cash, off] : [cash];
       }
       if (isId(r.r) && o.w[r.r] !== undefined) o.r = r.r; return Object.keys(o.w).length ? o : null;
     }
@@ -186,7 +186,7 @@
   /* { worker: { site: { days, ot, earned, adv, paid, left } } } for everything up to `to` ('' = all); with `from` only what happened in between, and left0 = left before it */
   function sums(lab, from, to) {
     var out = {}, W = lab.r, id, k, absent = {}, t0 = now(), end = to && to < t0 ? to : t0;
-    function cell(w, s) { var a = out[w] || (out[w] = {}); return a[s] || (a[s] = { days: 0, ot: 0, earned: 0, adv: 0, paid: 0, left: 0, left0: 0 }); }
+    function cell(w, s) { var a = out[w] || (out[w] = {}); return a[s] || (a[s] = { days: 0, ot: 0, earned: 0, adv: 0, paid: 0, tax: 0, pen: 0, left: 0, left0: 0 }); }
     function add(w, s, key, n, date, sign) { var c = cell(w, s), early = from && date < from; if (!early) c[key] += n; if (sign) { if (early) c.left0 += sign * n; c.left += sign * n; } }
     for (id in W) {
       var r = W[id]; if (r.x) continue;
@@ -195,7 +195,7 @@
       else if (r.k === 'w' && r.rt.some(function (x) { return x.k === 'm'; })) (out._m = out._m || []).push(id);
       else if (r.k === 'p') {
         if (from && to && r.d > to) continue;                    // a statement shows its own days; what is still to pay counts every payment
-        for (k in r.w) { add(k, r.s, r.y === 'adv' ? 'adv' : 'paid', r.w[k][0], r.d, -1); for (var s in r.w[k][1] || {}) { add(k, r.s, 'adv', r.w[k][1][s], r.d, -1); add(k, s, 'adv', -r.w[k][1][s], r.d, -1); } }
+        for (k in r.w) { add(k, r.s, r.y === 'adv' ? 'adv' : 'paid', r.w[k][0], r.d, -1); if (r.w[k][3]) add(k, r.s, 'tax', r.w[k][3], r.d, -1); if (r.w[k][4]) add(k, r.s, 'pen', r.w[k][4], r.d, -1); for (var s in r.w[k][1] || {}) { add(k, r.s, 'adv', r.w[k][1][s], r.d, -1); add(k, s, 'adv', -r.w[k][1][s], r.d, -1); } }
       }
     }
     var M = out._m || []; delete out._m;
@@ -222,6 +222,43 @@
       if (!any && site && a[site] && a[site].left < 0) none++;
     });
     return { rows: rows, none: none };
+  }
+
+  /* ----- income tax and pension (Ethiopia) -----
+     Tax is counted for a whole Ethiopian month (Pagume belongs to Nehase) over all projects where it is switched on (site.tx = first day it counts).
+     worker.tm: '' = free up to 30 working days in 12 months, a monthly salary always pays; 'y' always; 'n' never.  worker.pn = first day pension counts.
+     What was kept from a payment stands in it: w[id] = [cash, off, account, tax, pension]. */
+  var NEW = [[2000, 0, 0], [4000, 0.15, 300], [7000, 0.2, 500], [10000, 0.25, 850], [14000, 0.3, 1350], [Infinity, 0.35, 2050]];      // Proclamation 1395/2025, from Hamle 2017
+  var OLD = [[600, 0, 0], [1650, 0.1, 60], [3200, 0.15, 142.5], [5250, 0.2, 302.5], [7800, 0.25, 565], [10900, 0.3, 955], [Infinity, 0.35, 1500]];      // Proclamation 979/2016
+  function taxOf(g, y, m) { var T = y > 2017 || (y === 2017 && m >= 11) ? NEW : OLD; for (var i = 0; i < T.length; i++) if (g <= T[i][0]) return r2(Math.max(0, g * T[i][1] - T[i][2])); return 0; }
+  function taxMonth(date) { var E = calendars().get('ethiopian'), p = E.parts(date), m = Math.min(12, p.m); return { y: p.y, m: m, a: E.fromParts(p.y, m, 1), b: m === 12 ? addDays(E.fromParts(p.y + 1, 1, 1), -1) : E.fromParts(p.y, m, 30) }; }
+  function taxed(lab, site) { return site ? !!(lab.r[site] && !lab.r[site].x && lab.r[site].tx) : sites(lab).some(function (s) { return s.r.tx; }); }
+  /* different days worked in the 12 months up to a day */
+  function workDays(lab, id, to) { var from = addDays(to, -365), o = {}; for (var k in lab.r) { var r = lab.r[k]; if (r.x || !(r.d > from && r.d <= to)) continue; if (r.k === 'd' && r.m[id] && (r.m[id][0] || r.m[id][1])) o[r.d] = 1; else if (r.k === 'j' && r.w[id] !== undefined) o[r.d] = 1; } return Object.keys(o).length; }
+  /* what should have been kept for everything earned up to a day: { T: { site: tax }, P: { site: pension }, on: pays tax in the last month, days } */
+  function owed(lab, id, to) {
+    var w = lab.r[id], out = { T: {}, P: {}, on: false, days: 0 }, S = {}, first = ''; if (!w || w.x) return out;
+    sites(lab).forEach(function (s) { if (s.r.tx) { S[s.id] = taxMonth(s.r.tx).a; if (!first || S[s.id] < first) first = S[s.id]; } });
+    var pn = w.pn ? taxMonth(w.pn).a : ''; if (pn && (!first || pn < first)) first = pn; var t = now(); if (to > t) to = t; if (!first || first > to) return out;
+    for (var M = taxMonth(first); M.a <= to; M = taxMonth(addDays(M.b, 1))) {
+      var end = M.b < to ? M.b : to, g = {}, G = 0, last = '', sal = rateOn(w, end).k === 'm', s, rows = ledger(lab, id, M.a, end);
+      rows.forEach(function (x) {
+        if (x.t === 'sal') sal = true; else if (x.d > last && (x.t === 'job' || x.m[0] || x.m[1])) last = x.d;
+        if (S[x.s] && S[x.s] <= M.a) { g[x.s] = (g[x.s] || 0) + x.g; G += x.g; }
+        if (pn && pn <= M.a) out.P[x.s] = (out.P[x.s] || 0) + 0.07 * (x.t === 'day' ? x.g - r2(x.m[1] * rateOn(w, x.d).o) : x.g);      // not from overtime
+      });
+      if (!last && !sal) { if (M.b >= to) { out.days = workDays(lab, id, to); out.on = w.tm === 'y' || (w.tm !== 'n' && out.days > 30); } continue; }
+      var n = last ? workDays(lab, id, last) : 0; out.days = n; out.on = w.tm === 'y' || (w.tm !== 'n' && (sal || n > 30));
+      if (!out.on || !(G > 0)) continue; var tax = taxOf(r2(G), M.y, M.m); for (s in g) out.T[s] = (out.T[s] || 0) + tax * g[s] / G;
+    }
+    for (s in out.T) out.T[s] = r2(Math.max(0, out.T[s])); for (s in out.P) out.P[s] = r2(Math.max(0, out.P[s])); return out;
+  }
+  /* what to keep from a payment for one project: left = { site: still to get before tax }.  Other projects keep their own part when they are paid. */
+  function keep(lab, id, to, site, left) {
+    var O = owed(lab, id, to), had = { T: {}, P: {} };
+    list(lab, 'p').forEach(function (p) { var c = p.r.w[id]; if (!c) return; if (c[3]) had.T[p.r.s] = (had.T[p.r.s] || 0) + c[3]; if (c[4]) had.P[p.r.s] = (had.P[p.r.s] || 0) + c[4]; });
+    function need(k) { var all = {}, n = 0, s; for (s in O[k]) all[s] = 1; for (s in had[k]) all[s] = 1; for (s in all) { var d = (O[k][s] || 0) - (had[k][s] || 0); n += d; if (s !== site) n -= Math.min(Math.max(0, left[s] || 0), Math.max(0, d)); } return r2(Math.max(0, n)); }
+    var due = Math.max(0, left[site] || 0), a = Math.min(due, need('T')), b = Math.min(r2(due - a), need('P')); return { tax: r2(a), pen: r2(b), on: O.on, days: O.days };
   }
   function marks(lab, site, date) { var r = lab.r[dayId(site, date)]; return r && !r.x ? r.m : {}; }
   /* m = [days, overtime] or null = not marked */
@@ -261,6 +298,6 @@ if (l && lab.q[id] && lab.q[id] !== 2 && l.k === 'd' && r.k === 'd') {        //
   function buckets(lab) { var o = {}; for (var id in lab.r) o[bucket(lab.r[id])] = 1; return Object.keys(o); }
   /* a backup took the place of what was here: everything in it is new for the other phones, and what it does not have is deleted there */
   function restored(old, next) { var id, now = Date.now(); next.v = {}; next.q = {}; for (id in next.r) { next.r[id].u = now; next.q[id] = 2; } for (id in old.r) if (!next.r[id]) { var r = old.r[id]; next.r[id] = r.d ? { k: r.k, u: now, x: 1, d: r.d } : { k: r.k, u: now, x: 1 }; next.q[id] = 2; } }
-  return { empty: empty, sanitize: sanitize, clean: clean, newId: newId, dayId: dayId, put: put, drop: drop, sites: sites, workers: workers, list: list, rateOn: rateOn, setRate: setRate, rawRate: rawRate, setPay: setPay, stopPay: stopPay, resumePay: resumePay, noWage: noWage, absentOf: absentOf, ledger: ledger, share: share, jobTotal: jobTotal, pending: pending, jobs: jobs, kindOf: kindOf, unit: unit, wage: wage, sums: sums, total: total, dues: dues, marks: marks, mark: mark,
+  return { empty: empty, sanitize: sanitize, clean: clean, newId: newId, dayId: dayId, put: put, drop: drop, sites: sites, workers: workers, list: list, rateOn: rateOn, setRate: setRate, rawRate: rawRate, setPay: setPay, stopPay: stopPay, resumePay: resumePay, taxOf: taxOf, taxMonth: taxMonth, taxed: taxed, workDays: workDays, owed: owed, keep: keep, noWage: noWage, absentOf: absentOf, ledger: ledger, share: share, jobTotal: jobTotal, pending: pending, jobs: jobs, kindOf: kindOf, unit: unit, wage: wage, sums: sums, total: total, dues: dues, marks: marks, mark: mark,
     elsewhere: elsewhere, crew: crew, used: used, merge: merge, wire: wire, buckets: buckets, bucketOf: bucket, bucketOk: bucketOk, restored: restored, TYPES: TYPES, cleanPd: cleanPd, periodStart: periodStart, payday: payday, lastPayday: lastPayday, sitePd: sitePd, payStatus: payStatus, r2: r2 };
 });

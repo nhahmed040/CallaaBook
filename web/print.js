@@ -41,10 +41,10 @@
     '.pb { page-break-before: always; }'
   ].join('\n');
 
-  function page(title, lang, body) {
+  function page(title, lang, body, css) {
     return '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + '</title>' +
-      '<style>' + CSS + '</style></head><body>' + body + '</body></html>';
+      '<style>' + CSS + (css || '') + '</style></head><body>' + body + '</body></html>';
   }
 
   function metaRows(pairs) {
@@ -62,7 +62,7 @@
     r.totals.forEach(function (x) { h += '<tr class="total"><td>' + esc(x[0]) + '</td><td class="n">' + esc(x[1]) + '</td></tr>'; });
     h += '</table>';
     r.sections.forEach(function (s) {
-      h += '<h2>' + esc(s.title) + '</h2><table><thead><tr>' + s.cols.map(function (c) { return '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      h += (s.title ? '<h2>' + esc(s.title) + '</h2>' : '<br>') + '<table' + (s.tall ? ' class="tall"' : '') + '><thead><tr>' + s.cols.map(function (c) { return '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>';
       s.rows.forEach(function (row) {
         h += '<tr' + (row.bold ? ' class="total"' : '') + '>' + s.cols.map(function (c, i) {
           var v = row.cells[i], o = v && typeof v === 'object';
@@ -71,7 +71,7 @@
       });
       h += '</tbody></table>';
     });
-    return page(r.title, r.lang, h + '<p class="note">' + esc(r.foot) + '</p>');
+    return page(r.title, r.lang, h + '<p class="note">' + esc(r.foot) + '</p>', r.wide ? '\n@page { size: A4 landscape; }\n.tall td { height: 26pt; }' : '');
   }
 
   return { esc: esc, reportHtml: reportHtml };
