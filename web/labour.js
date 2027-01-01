@@ -3,27 +3,31 @@
 (function (root) {
   'use strict';
   var T = {
-    en: { labour: 'Labour', lb_back: 'Back', lb_present: 'Present today', lb_due: 'Wages to pay', lb_workers: 'Workers', lb_sheet: 'Sheet', lb_sites: 'Sites', lb_add_site: 'Add site', lb_empty: 'No sites yet', lb_empty2: 'Add a site, then its workers. Mark who came each day, and pay the wages into your cash book.', lb_site: 'Site', lb_site_name: 'Name of the site', lb_edit_site: 'Edit site', lb_book: 'Cash book', lb_new_book: 'New book with this name', lb_no_book: 'Don’t add to a book', lb_closed: 'Closed sites', lb_close: 'Close this site', lb_reopen: 'Open this site again', lb_close_due: 'Wages of {a} are not paid yet at this site. Close it anyway?',
-      lb_n_present: '{n} present', lb_n_absent: '{n} absent', lb_n_open: '{n} not marked', lb_n_workers: '{n} workers', lb_all: 'All present', lb_all_note: 'Marks everyone who is not marked yet', lb_full: 'Full day', lb_half: 'Half day', lb_absent: 'Absent', lb_ot: 'Overtime', lb_ot_h: 'Overtime hours', lb_no_ot: 'No overtime', lb_hours: 'hours', lb_days: 'Days', lb_also: 'Also {n} day at {s}', lb_too_much: '{w} has more than one full day on this date', lb_no_crew: 'No workers at this site yet', lb_future: 'You cannot mark a day that has not come yet',
-      lb_add_worker: 'Add worker', lb_edit_worker: 'Edit worker', lb_job: 'Job', lb_wage: 'Wage for a day', lb_otr: 'Overtime for an hour', lb_otr_ph: '{a} (day ÷ 8)', lb_from: 'New wage from', lb_from_note: 'Earlier days keep the old wage.', lb_works_at: 'Works at', lb_exists: 'There is already a worker named {n}. Add another one?', lb_left: 'Left work', lb_leave: 'Mark as left', lb_return: 'Works again', lb_del_q: 'Delete {n}?', lb_no_wage: 'No wage yet',
-      lb_pay: 'Pay wages', lb_advance: 'Advance', lb_give_adv: 'Give an advance', lb_to_get: 'To get', lb_he_owes: 'Advance not worked off', lb_up_to: 'Wages up to', lb_paid_on: 'Paid on', lb_off: '{a} advance from {s} taken off', lb_off_other: 'advances from other sites taken off', lb_nobody: 'Nobody has wages to get up to this day.', lb_none_left: '{n} workers have nothing to get: their advance is higher.', lb_own_book: 'The book of each site', lb_total: 'Total', lb_more: '{a} more than he has to get. It counts as an advance.', lb_pay_btn: 'Pay {a}', lb_pick_one: 'Choose at least one worker', lb_paid_toast: 'Paid: {a}', lb_adv_toast: 'Advance: {a}', lb_book_gone: 'Choose a book',
-      lb_payments: 'Advances and payments', lb_del_pay: 'Delete this payment? Its entry in the cash book is deleted too.', lb_from_labour: 'This entry comes from the Labour tab. Change it there.', lb_earned: 'Earned', lb_before: 'Before', lb_paid: 'Paid', lb_left_to_pay: 'Left', lb_attendance: 'Attendance', lb_worker: 'Worker', lb_all_sites: 'All sites', lb_range: 'At most 92 days at once', lb_sheet_t: 'Attendance and wages', lb_ot_short: 'OT', lb_no_days: 'No days in this month', lb_cat: 'Labour', lb_wages_note: 'Wages up to {d}', about_new_lab: 'Labour: attendance for each site, advances and wages paid into your cash book. Reports are now at the top right', jobs: 'Mason|Carpenter|Steel fixer|Plasterer|Painter|Electrician|Plumber|Helper|Guard|Foreman', wd: 'Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday' },
-    om: { labour: 'Hojjattoota', lb_back: 'Duubatti', lb_present: 'Har\'a argaman', lb_due: 'Mindaa kaffalamu', lb_workers: 'Hojjattoota', lb_sheet: 'Gabatee', lb_sites: 'Bakka hojii', lb_add_site: 'Bakka hojii dabali', lb_empty: 'Ammaaf bakki hojii hin jiru', lb_empty2: 'Bakka hojii dabali, sana booda hojjattoota isaa. Guyyaa guyyaan eenyu akka dhufe mallatteessi, mindaas kitaaba callaa keessatti kaffali.', lb_site: 'Bakka hojii', lb_site_name: 'Maqaa bakka hojii', lb_edit_site: 'Bakka hojii gulaali', lb_book: 'Kitaaba callaa', lb_new_book: 'Kitaaba haaraa maqaa kanaan', lb_no_book: 'Kitaabatti hin dabalin', lb_closed: 'Bakkeewwan cufaman', lb_close: 'Bakka kana cufi', lb_reopen: 'Bakka kana deebisii bani', lb_close_due: 'Mindaan {a} bakka kanatti hin kaffalamne. Haa cufamuu?',
-      lb_n_present: '{n} argaman', lb_n_absent: '{n} hafan', lb_n_open: '{n} hin mallattoofne', lb_n_workers: 'Hojjattoota {n}', lb_all: 'Hundi argaman', lb_all_note: 'Kan hin mallattoofne hunda mallatteessa', lb_full: 'Guyyaa guutuu', lb_half: 'Walakkaa guyyaa', lb_absent: 'Hafe', lb_ot: 'Sa\'aatii dabalataa', lb_ot_h: 'Sa\'aatii dabalataa', lb_no_ot: 'Dabalata malee', lb_hours: 'sa\'aatii', lb_days: 'Guyyaa', lb_also: '{s} irrattis guyyaa {n}', lb_too_much: '{w} guyyaa kana guyyaa guutuu tokko ol qaba', lb_no_crew: 'Bakki kun ammaaf hojjataa hin qabu', lb_future: 'Guyyaa hin geenye mallatteessuun hin danda\'amu',
-      lb_add_worker: 'Hojjataa dabali', lb_edit_worker: 'Hojjataa gulaali', lb_job: 'Gosa hojii', lb_wage: 'Mindaa guyyaa', lb_otr: 'Sa\'aatii dabalataa tokkoof', lb_otr_ph: '{a} (guyyaa ÷ 8)', lb_from: 'Mindaan haaraan kan jalqabu', lb_from_note: 'Guyyoonni duraa mindaa durii qabatu.', lb_works_at: 'Bakka itti hojjatu', lb_exists: 'Hojjataan maqaan isaa {n} jedhu jira. Kan biraa haa dabalamuu?', lb_left: 'Hojii dhiise', lb_leave: 'Hojii dhiiseera', lb_return: 'Ammas hojjata', lb_del_q: '{n} haa haqamuu?', lb_no_wage: 'Mindaan hin galmoofne',
-      lb_pay: 'Mindaa kaffali', lb_advance: 'Dursa', lb_give_adv: 'Kaffaltii dursaa kenni', lb_to_get: 'Kan argatu', lb_he_owes: 'Dursa hin hojjatamne', lb_up_to: 'Mindaa hanga', lb_paid_on: 'Guyyaa kaffaltii', lb_off: 'Dursa {a} kan {s} hir\'ateera', lb_off_other: 'dursi bakka hojii biraa hir\'ifamee', lb_nobody: 'Hanga guyyaa kanaatti kan mindaa argatu hin jiru.', lb_none_left: 'Hojjattoonni {n} waan argatan hin qaban: dursi isaanii caala.', lb_own_book: 'Kitaaba bakka hojii tokkoon tokkoo', lb_total: 'Waliigala', lb_more: 'Kan argatu caalaa {a} dabalata. Akka dursaatti lakkaa\'ama.', lb_pay_btn: '{a} kaffali', lb_pick_one: 'Yoo xiqqaate hojjataa tokko filadhu', lb_paid_toast: 'Kaffalame: {a}', lb_adv_toast: 'Dursa: {a}', lb_book_gone: 'Kitaaba filadhu',
-      lb_payments: 'Dursa fi kaffaltiiwwan', lb_del_pay: 'Kaffaltiin kun haa haqamuu? Galmeen isaa kitaaba callaa keessaas ni haqama.', lb_from_labour: 'Galmeen kun kutaa Hojjattootaa irraa dhufe. Achitti jijjiiri.', lb_earned: 'Hojjate', lb_before: 'Duraan', lb_paid: 'Kaffalame', lb_left_to_pay: 'Hafe', lb_attendance: 'Argamuu', lb_worker: 'Hojjataa', lb_all_sites: 'Bakka hunda', lb_range: 'Yeroo tokkotti guyyaa 92 qofa', lb_sheet_t: 'Argamuu fi mindaa', lb_ot_short: 'S.D', lb_no_days: 'Ji\'a kana keessa guyyaan hin jiru', lb_cat: 'Humna namaa', lb_wages_note: 'Mindaa hanga {d}', about_new_lab: 'Hojjattoota: argamuu bakka hojii hundaa, dursa fi mindaa kitaaba callaa keessatti. Gabaasni amma gubbaa mirgaatti argama', jobs: 'Ijaaraa|Ogeessa mukaa|Ogeessa sibiilaa|Maragaa|Dibduu|Elektirishaanii|Ogeessa bishaanii|Gargaaraa|Eegduu|Foormaanii', wd: 'Dilbata|Wiixata|Kibxata|Roobii|Kamisa|Jimaata|Sanbata' },
-    am: { labour: 'ሠራተኞች', lb_back: 'ተመለስ', lb_present: 'ዛሬ የተገኙ', lb_due: 'የሚከፈል ደመወዝ', lb_workers: 'ሠራተኞች', lb_sheet: 'ሰንጠረዥ', lb_sites: 'የሥራ ቦታዎች', lb_add_site: 'የሥራ ቦታ ጨምር', lb_empty: 'እስካሁን የሥራ ቦታ የለም', lb_empty2: 'የሥራ ቦታ ይጨምሩ፣ ከዚያ ሠራተኞቹን። በየቀኑ ማን እንደመጣ ምልክት ያድርጉ፣ ደመወዙንም በገንዘብ ደብተርዎ ይክፈሉ።', lb_site: 'የሥራ ቦታ', lb_site_name: 'የሥራ ቦታው ስም', lb_edit_site: 'የሥራ ቦታ አስተካክል', lb_book: 'የገንዘብ ደብተር', lb_new_book: 'በዚህ ስም አዲስ ደብተር', lb_no_book: 'ወደ ደብተር አትጨምር', lb_closed: 'የተዘጉ ቦታዎች', lb_close: 'ይህን ቦታ ዝጋ', lb_reopen: 'ይህን ቦታ እንደገና ክፈት', lb_close_due: 'በዚህ ቦታ {a} ደመወዝ አልተከፈለም። ይዘጋ?',
-      lb_n_present: '{n} ተገኝተዋል', lb_n_absent: '{n} ቀርተዋል', lb_n_open: '{n} ምልክት የላቸውም', lb_n_workers: '{n} ሠራተኞች', lb_all: 'ሁሉም ተገኝተዋል', lb_all_note: 'ገና ምልክት የሌላቸውን ሁሉ ምልክት ያደርጋል', lb_full: 'ሙሉ ቀን', lb_half: 'ግማሽ ቀን', lb_absent: 'ቀርቷል', lb_ot: 'ትርፍ ሰዓት', lb_ot_h: 'ትርፍ ሰዓቶች', lb_no_ot: 'ትርፍ ሰዓት የለም', lb_hours: 'ሰዓት', lb_days: 'ቀናት', lb_also: 'በ{s}ም {n} ቀን', lb_too_much: '{w} በዚህ ቀን ከአንድ ሙሉ ቀን በላይ አለው', lb_no_crew: 'በዚህ ቦታ እስካሁን ሠራተኛ የለም', lb_future: 'ገና ያልደረሰ ቀን ላይ ምልክት ማድረግ አይቻልም',
+    en: { fm_share: 'Foreman', fm_mark: 'Mark attendance', fm_by: 'Marked by {n}, {t}', fm_given: 'Projects given to you', fm_of: 'From {n}', fm_lock: 'You can change today and the 2 days before. Older days are closed.', fm_owner: 'Set by {n}', fm_closed: 'This project is closed.', fm_wait: 'Waiting for the internet: {n}', fm_leave: 'Leave this project', fm_leave_q: 'Leave “{n}”? You can no longer mark its workers.', fm_gone: '“{n}” is no longer shared with you', fm_joined: 'You can now mark the workers of “{n}”', fm_wage_sw: 'May see the daily wages', fm_note: '{b} changed {w} on {d}. Wages up to that day are already paid: {s}', fm_nowage: '{n} workers have no wage yet', fm_rules: 'The new online rules are not published yet. Publish them in Firebase first, then share the project.', fm_invite: 'The foreman needs CallaaBook 3.16 or newer. He marks who came, but sees no cash books, and no wages unless you allow it. Whoever has the link can join until you cancel it.', fm_remove_q: 'Remove {n} from “{s}”? What he marked stays.', about_new_fm: 'Foremen: each one marks the attendance of his own project on his phone',
+      labour: 'Labour', lb_back: 'Back', lb_present: 'Present today', lb_due: 'Wages to pay', lb_workers: 'Workers', lb_sheet: 'Sheet', lb_sites: 'Projects', lb_add_site: 'Add project', lb_empty: 'No projects yet', lb_empty2: 'Add a project, then its workers. Mark who came each day, and pay the wages into your cash book.', lb_site: 'Project', lb_site_name: 'Name of the project', lb_edit_site: 'Edit project', lb_book: 'Cash book', lb_new_book: 'New book with this name', lb_no_book: 'Don’t add to a book', lb_closed: 'Closed projects', lb_close: 'Close this project', lb_reopen: 'Open this project again', lb_close_due: 'Wages of {a} are not paid yet in this project. Close it anyway?',
+      lb_n_present: '{n} present', lb_n_absent: '{n} absent', lb_n_open: '{n} not marked', lb_n_workers: '{n} workers', lb_all: 'All present', lb_all_note: 'Marks everyone who is not marked yet', lb_full: 'Full day', lb_half: 'Half day', lb_absent: 'Absent', lb_ot: 'Overtime', lb_ot_h: 'Overtime hours', lb_no_ot: 'No overtime', lb_hours: 'hours', lb_days: 'Days', lb_also: 'Also {n} day on {s}', lb_too_much: '{w} has more than one full day on this date', lb_no_crew: 'No workers in this project yet', lb_future: 'You cannot mark a day that has not come yet',
+      lb_add_worker: 'Add worker', lb_edit_worker: 'Edit worker', lb_job: 'Job', lb_wage: 'Wage for a day', lb_otr: 'Overtime for an hour', lb_otr_ph: '{a} (day ÷ 8)', lb_from: 'New wage from', lb_from_note: 'Earlier days keep the old wage.', lb_works_at: 'Works on', lb_exists: 'There is already a worker named {n}. Add another one?', lb_left: 'Left work', lb_leave: 'Mark as left', lb_return: 'Works again', lb_del_q: 'Delete {n}?', lb_no_wage: 'No wage yet',
+      lb_pay: 'Pay wages', lb_advance: 'Advance', lb_give_adv: 'Give an advance', lb_to_get: 'To get', lb_he_owes: 'Advance not worked off', lb_up_to: 'Wages up to', lb_paid_on: 'Paid on', lb_off: '{a} advance from {s} taken off', lb_off_other: 'advances from other projects taken off', lb_nobody: 'Nobody has wages to get up to this day.', lb_none_left: '{n} workers have nothing to get: their advance is higher.', lb_own_book: 'The book of each project', lb_total: 'Total', lb_more: '{a} more than he has to get. It counts as an advance.', lb_pay_btn: 'Pay {a}', lb_pick_one: 'Choose at least one worker', lb_paid_toast: 'Paid: {a}', lb_adv_toast: 'Advance: {a}', lb_book_gone: 'Choose a book',
+      lb_payments: 'Advances and payments', lb_del_pay: 'Delete this payment? Its entry in the cash book is deleted too.', lb_from_labour: 'This entry comes from the Labour tab. Change it there.', lb_earned: 'Earned', lb_before: 'Before', lb_paid: 'Paid', lb_left_to_pay: 'Left', lb_attendance: 'Attendance', lb_worker: 'Worker', lb_all_sites: 'All projects', lb_range: 'At most 92 days at once', lb_sheet_t: 'Attendance and wages', lb_ot_short: 'OT', lb_no_days: 'No days in this month', lb_cat: 'Labour', lb_wages_note: 'Wages up to {d}', about_new_lab: 'Labour: attendance for each project, advances and wages paid into your cash book. Reports are now at the top right', jobs: 'Mason|Carpenter|Steel fixer|Plasterer|Painter|Electrician|Plumber|Helper|Guard|Foreman', wd: 'Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday' },
+    om: { fm_share: 'Foormaanii', fm_mark: 'Argamuu mallatteessuu', fm_by: '{n} mallatteesse, {t}', fm_given: 'Pirojektoota siif kennaman', fm_of: 'Kan {n}', fm_lock: 'Har\'aa fi guyyoota 2 darban jijjiiruu dandeessa. Guyyoonni durii cufaadha.', fm_owner: '{n} kaa\'e', fm_closed: 'Pirojektiin kun cufaadha.', fm_wait: 'Intarneetii eegaa jira: {n}', fm_leave: 'Pirojektii kana keessaa ba\'i', fm_leave_q: '“{n}” keessaa baataa? Kana booda hojjattoota isaa mallatteessuu hin dandeessu.', fm_gone: '“{n}” kana booda siif hin qoodamne', fm_joined: 'Amma hojjattoota “{n}” mallatteessuu dandeessa', fm_wage_sw: 'Mindaa guyyaa arguu danda\'a', fm_note: '{b} guyyaa {d} kan {w} jijjiire. Mindaan hanga guyyaa sanaa kaffalameera: {s}', fm_nowage: 'Hojjattoonni {n} ammaaf mindaa hin qaban', fm_rules: 'Seerri online haaraan ammaaf hin maxxanfamne. Dura Firebase keessatti maxxansi, sana booda pirojektii qoodi.', fm_invite: 'Foormaaniin CallaaBook 3.16 ykn isa haaraa qabaachuu qaba. Eenyu akka dhufe mallatteessa, kitaaba callaa garuu hin argu; mindaas yoo ati hayyamte malee hin argu. Hanga ati haqxutti namni geessituu qabu makamuu danda\'a.', fm_remove_q: '{n} “{s}” keessaa haqxaa? Kan inni mallatteesse ni hafa.', about_new_fm: 'Foormaanii: tokkoon tokkoon isaa argamuu pirojektii isaa bilbila isaatiin mallatteessa',
+      labour: 'Hojjattoota', lb_back: 'Duubatti', lb_present: 'Har\'a argaman', lb_due: 'Mindaa kaffalamu', lb_workers: 'Hojjattoota', lb_sheet: 'Gabatee', lb_sites: 'Pirojektoota', lb_add_site: 'Pirojektii dabali', lb_empty: 'Ammaaf pirojektiin hin jiru', lb_empty2: 'Pirojektii dabali, sana booda hojjattoota isaa. Guyyaa guyyaan eenyu akka dhufe mallatteessi, mindaas kitaaba callaa keessatti kaffali.', lb_site: 'Pirojektii', lb_site_name: 'Maqaa pirojektii', lb_edit_site: 'Pirojektii gulaali', lb_book: 'Kitaaba callaa', lb_new_book: 'Kitaaba haaraa maqaa kanaan', lb_no_book: 'Kitaabatti hin dabalin', lb_closed: 'Pirojektoota cufaman', lb_close: 'Pirojektii kana cufi', lb_reopen: 'Pirojektii kana deebisii bani', lb_close_due: 'Mindaan {a} pirojektii kana keessatti hin kaffalamne. Haa cufamuu?',
+      lb_n_present: '{n} argaman', lb_n_absent: '{n} hafan', lb_n_open: '{n} hin mallattoofne', lb_n_workers: 'Hojjattoota {n}', lb_all: 'Hundi argaman', lb_all_note: 'Kan hin mallattoofne hunda mallatteessa', lb_full: 'Guyyaa guutuu', lb_half: 'Walakkaa guyyaa', lb_absent: 'Hafe', lb_ot: 'Sa\'aatii dabalataa', lb_ot_h: 'Sa\'aatii dabalataa', lb_no_ot: 'Dabalata malee', lb_hours: 'sa\'aatii', lb_days: 'Guyyaa', lb_also: '{s} irrattis guyyaa {n}', lb_too_much: '{w} guyyaa kana guyyaa guutuu tokko ol qaba', lb_no_crew: 'Pirojektiin kun ammaaf hojjataa hin qabu', lb_future: 'Guyyaa hin geenye mallatteessuun hin danda\'amu',
+      lb_add_worker: 'Hojjataa dabali', lb_edit_worker: 'Hojjataa gulaali', lb_job: 'Gosa hojii', lb_wage: 'Mindaa guyyaa', lb_otr: 'Sa\'aatii dabalataa tokkoof', lb_otr_ph: '{a} (guyyaa ÷ 8)', lb_from: 'Mindaan haaraan kan jalqabu', lb_from_note: 'Guyyoonni duraa mindaa durii qabatu.', lb_works_at: 'Pirojektii itti hojjatu', lb_exists: 'Hojjataan maqaan isaa {n} jedhu jira. Kan biraa haa dabalamuu?', lb_left: 'Hojii dhiise', lb_leave: 'Hojii dhiiseera', lb_return: 'Ammas hojjata', lb_del_q: '{n} haa haqamuu?', lb_no_wage: 'Mindaan hin galmoofne',
+      lb_pay: 'Mindaa kaffali', lb_advance: 'Dursa', lb_give_adv: 'Kaffaltii dursaa kenni', lb_to_get: 'Kan argatu', lb_he_owes: 'Dursa hin hojjatamne', lb_up_to: 'Mindaa hanga', lb_paid_on: 'Guyyaa kaffaltii', lb_off: 'Dursa {a} kan {s} hir\'ateera', lb_off_other: 'dursi pirojektii biraa hir\'ifamee', lb_nobody: 'Hanga guyyaa kanaatti kan mindaa argatu hin jiru.', lb_none_left: 'Hojjattoonni {n} waan argatan hin qaban: dursi isaanii caala.', lb_own_book: 'Kitaaba pirojektii tokkoon tokkoo', lb_total: 'Waliigala', lb_more: 'Kan argatu caalaa {a} dabalata. Akka dursaatti lakkaa\'ama.', lb_pay_btn: '{a} kaffali', lb_pick_one: 'Yoo xiqqaate hojjataa tokko filadhu', lb_paid_toast: 'Kaffalame: {a}', lb_adv_toast: 'Dursa: {a}', lb_book_gone: 'Kitaaba filadhu',
+      lb_payments: 'Dursa fi kaffaltiiwwan', lb_del_pay: 'Kaffaltiin kun haa haqamuu? Galmeen isaa kitaaba callaa keessaas ni haqama.', lb_from_labour: 'Galmeen kun kutaa Hojjattootaa irraa dhufe. Achitti jijjiiri.', lb_earned: 'Hojjate', lb_before: 'Duraan', lb_paid: 'Kaffalame', lb_left_to_pay: 'Hafe', lb_attendance: 'Argamuu', lb_worker: 'Hojjataa', lb_all_sites: 'Pirojektoota hunda', lb_range: 'Yeroo tokkotti guyyaa 92 qofa', lb_sheet_t: 'Argamuu fi mindaa', lb_ot_short: 'S.D', lb_no_days: 'Ji\'a kana keessa guyyaan hin jiru', lb_cat: 'Humna namaa', lb_wages_note: 'Mindaa hanga {d}', about_new_lab: 'Hojjattoota: argamuu pirojektii hundaa, dursa fi mindaa kitaaba callaa keessatti. Gabaasni amma gubbaa mirgaatti argama', jobs: 'Ijaaraa|Ogeessa mukaa|Ogeessa sibiilaa|Maragaa|Dibduu|Elektirishaanii|Ogeessa bishaanii|Gargaaraa|Eegduu|Foormaanii', wd: 'Dilbata|Wiixata|Kibxata|Roobii|Kamisa|Jimaata|Sanbata' },
+    am: { fm_share: 'ፎርማን', fm_mark: 'መገኘት ምልክት ማድረግ', fm_by: '{n} ምልክት አድርጓል፣ {t}', fm_given: 'ለእርስዎ የተሰጡ ፕሮጀክቶች', fm_of: 'ከ{n}', fm_lock: 'ዛሬንና ያለፉትን 2 ቀናት መቀየር ይችላሉ። የቆዩ ቀናት ተዘግተዋል።', fm_owner: 'በ{n} የተሞላ', fm_closed: 'ይህ ፕሮጀክት ተዘግቷል።', fm_wait: 'ኢንተርኔት በመጠበቅ ላይ፦ {n}', fm_leave: 'ከዚህ ፕሮጀክት ውጣ', fm_leave_q: 'ከ“{n}” ይወጣሉ? ከዚያ በኋላ ሠራተኞቹን ምልክት ማድረግ አይችሉም።', fm_gone: '“{n}” ከእንግዲህ ለእርስዎ አይጋራም', fm_joined: 'አሁን የ“{n}”ን ሠራተኞች ምልክት ማድረግ ይችላሉ', fm_wage_sw: 'የቀን ደመወዝ ማየት ይችላል', fm_note: '{b} የ{w}ን {d} ቀይሯል። እስከዚያ ቀን ያለው ደመወዝ ተከፍሏል፦ {s}', fm_nowage: '{n} ሠራተኞች ገና ደመወዝ አልተሞላላቸውም', fm_rules: 'አዲሶቹ የኦንላይን ደንቦች ገና አልታተሙም። መጀመሪያ በFirebase ያትሟቸው፣ ከዚያ ፕሮጀክቱን ያጋሩ።', fm_invite: 'ፎርማኑ CallaaBook 3.16 ወይም ከዚያ በላይ ያስፈልገዋል። ማን እንደመጣ ምልክት ያደርጋል፤ የገንዘብ ደብተሮችን አያይም፣ ደመወዝንም ካልፈቀዱለት አያይም። እስኪሰርዙት ድረስ ሊንኩ ያለው ሰው መቀላቀል ይችላል።', fm_remove_q: '{n} ከ“{s}” ይወገድ? ምልክት ያደረገው ይቆያል።', about_new_fm: 'ፎርማኖች፦ እያንዳንዱ የራሱን ፕሮጀክት መገኘት በስልኩ ምልክት ያደርጋል',
+      labour: 'ሠራተኞች', lb_back: 'ተመለስ', lb_present: 'ዛሬ የተገኙ', lb_due: 'የሚከፈል ደመወዝ', lb_workers: 'ሠራተኞች', lb_sheet: 'ሰንጠረዥ', lb_sites: 'ፕሮጀክቶች', lb_add_site: 'ፕሮጀክት ጨምር', lb_empty: 'እስካሁን ፕሮጀክት የለም', lb_empty2: 'ፕሮጀክት ይጨምሩ፣ ከዚያ ሠራተኞቹን። በየቀኑ ማን እንደመጣ ምልክት ያድርጉ፣ ደመወዙንም በገንዘብ ደብተርዎ ይክፈሉ።', lb_site: 'ፕሮጀክት', lb_site_name: 'የፕሮጀክቱ ስም', lb_edit_site: 'ፕሮጀክት አስተካክል', lb_book: 'የገንዘብ ደብተር', lb_new_book: 'በዚህ ስም አዲስ ደብተር', lb_no_book: 'ወደ ደብተር አትጨምር', lb_closed: 'የተዘጉ ፕሮጀክቶች', lb_close: 'ይህን ፕሮጀክት ዝጋ', lb_reopen: 'ይህን ፕሮጀክት እንደገና ክፈት', lb_close_due: 'በዚህ ፕሮጀክት {a} ደመወዝ አልተከፈለም። ይዘጋ?',
+      lb_n_present: '{n} ተገኝተዋል', lb_n_absent: '{n} ቀርተዋል', lb_n_open: '{n} ምልክት የላቸውም', lb_n_workers: '{n} ሠራተኞች', lb_all: 'ሁሉም ተገኝተዋል', lb_all_note: 'ገና ምልክት የሌላቸውን ሁሉ ምልክት ያደርጋል', lb_full: 'ሙሉ ቀን', lb_half: 'ግማሽ ቀን', lb_absent: 'ቀርቷል', lb_ot: 'ትርፍ ሰዓት', lb_ot_h: 'ትርፍ ሰዓቶች', lb_no_ot: 'ትርፍ ሰዓት የለም', lb_hours: 'ሰዓት', lb_days: 'ቀናት', lb_also: 'በ{s}ም {n} ቀን', lb_too_much: '{w} በዚህ ቀን ከአንድ ሙሉ ቀን በላይ አለው', lb_no_crew: 'በዚህ ፕሮጀክት እስካሁን ሠራተኛ የለም', lb_future: 'ገና ያልደረሰ ቀን ላይ ምልክት ማድረግ አይቻልም',
       lb_add_worker: 'ሠራተኛ ጨምር', lb_edit_worker: 'ሠራተኛ አስተካክል', lb_job: 'የሥራ ዓይነት', lb_wage: 'የቀን ደመወዝ', lb_otr: 'ለአንድ ትርፍ ሰዓት', lb_otr_ph: '{a} (ቀን ÷ 8)', lb_from: 'አዲሱ ደመወዝ የሚጀምረው', lb_from_note: 'ያለፉት ቀናት የድሮውን ደመወዝ ይይዛሉ።', lb_works_at: 'የሚሠራበት', lb_exists: '{n} የሚባል ሠራተኛ አለ። ሌላ ይጨመር?', lb_left: 'ሥራ የለቀቁ', lb_leave: 'ሥራ ለቋል', lb_return: 'እንደገና ይሠራል', lb_del_q: '{n} ይሰረዝ?', lb_no_wage: 'ደመወዝ አልተሞላም',
-      lb_pay: 'ደመወዝ ክፈል', lb_advance: 'ቅድሚያ', lb_give_adv: 'ቅድሚያ ክፍያ ስጥ', lb_to_get: 'የሚያገኘው', lb_he_owes: 'ገና ያልተሠራበት ቅድሚያ', lb_up_to: 'ደመወዝ እስከ', lb_paid_on: 'የተከፈለበት', lb_off: 'የ{s} ቅድሚያ {a} ተቀንሷል', lb_off_other: 'የሌሎች ቦታዎች ቅድሚያ ተቀንሶ', lb_nobody: 'እስከዚህ ቀን ደመወዝ የሚያገኝ የለም።', lb_none_left: '{n} ሠራተኞች የሚያገኙት የለም፦ ቅድሚያቸው ይበልጣል።', lb_own_book: 'የእያንዳንዱ ቦታ ደብተር', lb_total: 'ድምር', lb_more: 'ከሚያገኘው በ{a} ይበልጣል። እንደ ቅድሚያ ይቆጠራል።', lb_pay_btn: '{a} ክፈል', lb_pick_one: 'ቢያንስ አንድ ሠራተኛ ይምረጡ', lb_paid_toast: 'ተከፍሏል፦ {a}', lb_adv_toast: 'ቅድሚያ፦ {a}', lb_book_gone: 'ደብተር ይምረጡ',
-      lb_payments: 'ቅድሚያዎች እና ክፍያዎች', lb_del_pay: 'ይህ ክፍያ ይሰረዝ? በገንዘብ ደብተር ያለው መዝገብም ይሰረዛል።', lb_from_labour: 'ይህ መዝገብ ከሠራተኞች ክፍል የመጣ ነው። እዚያ ይቀይሩት።', lb_earned: 'የሠራው', lb_before: 'ከዚህ በፊት', lb_paid: 'የተከፈለ', lb_left_to_pay: 'ቀሪ', lb_attendance: 'መገኘት', lb_worker: 'ሠራተኛ', lb_all_sites: 'ሁሉም ቦታዎች', lb_range: 'በአንድ ጊዜ ቢበዛ 92 ቀን', lb_sheet_t: 'መገኘት እና ደመወዝ', lb_ot_short: 'ት.ሰ', lb_no_days: 'በዚህ ወር ቀን የለም', lb_cat: 'የጉልበት ሥራ', lb_wages_note: 'ደመወዝ እስከ {d}', about_new_lab: 'ሠራተኞች፦ የየሥራ ቦታው መገኘት፣ ቅድሚያ እና በደብተርዎ የሚከፈል ደመወዝ። ሪፖርቶች አሁን ከላይ በቀኝ ናቸው', jobs: 'ግንበኛ|አናጺ|ብረት ሠራተኛ|ለሳኝ|ቀለም ቀቢ|ኤሌክትሪሻን|ቧንቧ ሠራተኛ|ረዳት|ጥበቃ|ፎርማን', wd: 'እሑድ|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|ቅዳሜ' }
+      lb_pay: 'ደመወዝ ክፈል', lb_advance: 'ቅድሚያ', lb_give_adv: 'ቅድሚያ ክፍያ ስጥ', lb_to_get: 'የሚያገኘው', lb_he_owes: 'ገና ያልተሠራበት ቅድሚያ', lb_up_to: 'ደመወዝ እስከ', lb_paid_on: 'የተከፈለበት', lb_off: 'የ{s} ቅድሚያ {a} ተቀንሷል', lb_off_other: 'የሌሎች ፕሮጀክቶች ቅድሚያ ተቀንሶ', lb_nobody: 'እስከዚህ ቀን ደመወዝ የሚያገኝ የለም።', lb_none_left: '{n} ሠራተኞች የሚያገኙት የለም፦ ቅድሚያቸው ይበልጣል።', lb_own_book: 'የእያንዳንዱ ፕሮጀክት ደብተር', lb_total: 'ድምር', lb_more: 'ከሚያገኘው በ{a} ይበልጣል። እንደ ቅድሚያ ይቆጠራል።', lb_pay_btn: '{a} ክፈል', lb_pick_one: 'ቢያንስ አንድ ሠራተኛ ይምረጡ', lb_paid_toast: 'ተከፍሏል፦ {a}', lb_adv_toast: 'ቅድሚያ፦ {a}', lb_book_gone: 'ደብተር ይምረጡ',
+      lb_payments: 'ቅድሚያዎች እና ክፍያዎች', lb_del_pay: 'ይህ ክፍያ ይሰረዝ? በገንዘብ ደብተር ያለው መዝገብም ይሰረዛል።', lb_from_labour: 'ይህ መዝገብ ከሠራተኞች ክፍል የመጣ ነው። እዚያ ይቀይሩት።', lb_earned: 'የሠራው', lb_before: 'ከዚህ በፊት', lb_paid: 'የተከፈለ', lb_left_to_pay: 'ቀሪ', lb_attendance: 'መገኘት', lb_worker: 'ሠራተኛ', lb_all_sites: 'ሁሉም ፕሮጀክቶች', lb_range: 'በአንድ ጊዜ ቢበዛ 92 ቀን', lb_sheet_t: 'መገኘት እና ደመወዝ', lb_ot_short: 'ት.ሰ', lb_no_days: 'በዚህ ወር ቀን የለም', lb_cat: 'የጉልበት ሥራ', lb_wages_note: 'ደመወዝ እስከ {d}', about_new_lab: 'ሠራተኞች፦ የየፕሮጀክቱ መገኘት፣ ቅድሚያ እና በደብተርዎ የሚከፈል ደመወዝ። ሪፖርቶች አሁን ከላይ በቀኝ ናቸው', jobs: 'ግንበኛ|አናጺ|ብረት ሠራተኛ|ለሳኝ|ቀለም ቀቢ|ኤሌክትሪሻን|ቧንቧ ሠራተኛ|ረዳት|ጥበቃ|ፎርማን', wd: 'እሑድ|ሰኞ|ማክሰኞ|ረቡዕ|ሐሙስ|ዓርብ|ቅዳሜ' }
   };
   Object.keys(T).forEach(function (l) { var d = root.CB_I18N[l] || (root.CB_I18N[l] = {}); Object.keys(T[l]).forEach(function (k) { d[k] = T[l][k]; }); });
 
   root.CBLabour = function (h) {
-    var B = root.CBLab, L = h.L, el = h.el, t = h.t, btn = h.btn, money = h.money, box = h.box;
-    var ui = { page: 'home', site: '', worker: '', from: '', date: '', month: '', closed: false, q: '' };
+    var B = root.CBLab, X = root.CBSites, L = h.L, el = h.el, t = h.t, btn = h.btn, money = h.money, box = h.box;
+    var ui = { page: 'home', site: '', worker: '', from: '', date: '', month: '', closed: false, q: '', given: '' };
+    function F() { return h.sites() || { got: function () { return {}; }, by: function () { return null; }, notes: function () { return []; }, shared: function () { return 0; } }; }      // foremen: nothing before the online part has started
     function lab() { return h.state().labour; }
     function rec(id) { var r = lab().r[id]; return r && !r.x ? r : null; }
     function today() { return L.todayStr(); }
@@ -55,9 +59,9 @@
     /* ---------- screens ---------- */
     function render() {
       if (!box) return;
-      if (ui.page === 'site' && !rec(ui.site)) ui.page = 'home'; if (ui.page === 'worker' && !rec(ui.worker)) ui.page = ui.from === 'workers' ? 'workers' : rec(ui.site) ? 'site' : 'home';
+      if (ui.page === 'site' && !rec(ui.site)) ui.page = 'home'; if (ui.page === 'worker' && !rec(ui.worker)) ui.page = ui.from === 'workers' ? 'workers' : rec(ui.site) ? 'site' : 'home'; if (ui.page === 'given' && !F().got()[ui.given]) ui.page = 'home';
       box.textContent = '';
-      ({ home: home, site: site, worker: worker, workers: workers })[ui.page]();
+      ({ home: home, site: site, given: given, worker: worker, workers: workers })[ui.page]();
     }
     function back() {
       if (ui.page === 'home') return false;
@@ -67,6 +71,17 @@
       var S = B.sites(lab()), open = S.filter(function (s) { return !s.r.c; }), shut = S.filter(function (s) { return s.r.c; }), D = B.dues(lab(), today(), '', ''), due = {}, all = 0, come = {};
       D.rows.forEach(function (r) { due[r.s] = B.r2((due[r.s] || 0) + r.due); all += r.due; });
       if (h.foreign()) { var f = el('div', 'bkbanner'); f.appendChild(el('p', null, t('d_foreign'))); f.appendChild(btn(t('d_claim'), '', h.claim)); box.appendChild(f); }
+      F().notes().forEach(function (n, i) {
+        var b = el('div', 'bkbanner lbnote'), w = rec(n.w); b.appendChild(el('p', null, '⚠ ' + t('fm_note', { b: n.b || t('fm_share'), w: w ? w.n : '–', d: h.fmtDate(n.d), s: siteName(n.s) })));
+        b.appendChild(btn(t('ok_btn'), '', function () { F().clearNote(i); render(); })); box.appendChild(b);
+      });
+      var G = F().got(), gk = Object.keys(G).filter(function (k) { return !G[k].gone; }).sort(function (a, b) { return G[a].n.localeCompare(G[b].n); });
+      if (gk.length) {
+        box.appendChild(el('h3', 'lbh', t('fm_given'))); var gl = el('ul', 'list');
+        gk.forEach(function (k) { var g = G[k], c = X.crewGiven(g), m = X.marksGiven(g, today()), n = 0, o = 0; c.forEach(function (w) { if (!m[w.id]) o++; else if (m[w.id][0] || m[w.id][1]) n++; }); gl.appendChild(press(item('📁', '', g.n, [g.by ? t('fm_of', { n: g.by }) : '', g.closed ? t('fm_closed') : c.length ? t('lb_n_present', { n: n }) + (o ? ' · ' + t('lb_n_open', { n: o }) : '') : t('lb_no_crew')]), function () { go('given', { given: k, date: today() }); })); });
+        box.appendChild(gl); if (!S.length) { box.appendChild(btn('+ ' + t('lb_add_site'), 'block lbadd', function () { siteForm(''); })); return; } box.appendChild(el('h3', 'lbh', t('lb_sites')));
+      }
+      var nw = B.workers(lab()).filter(function (w) { return !w.r.z && !B.rateOn(w.r, today()).r; }); if (nw.length) box.appendChild(btn('⚠ ' + t('fm_nowage', { n: nw.length }), 'block lbnowage', function () { if (nw.length === 1) { go('worker', { worker: nw[0].id, from: 'workers', month: '' }); workerForm(nw[0].id, {}); } else go('workers'); }));
       if (!S.length) {
         var e = el('div', 'lbempty'); e.appendChild(el('div', 'bigico', '👷')); e.appendChild(el('h3', null, t('lb_empty'))); e.appendChild(el('p', 'muted', t('lb_empty2'))); e.appendChild(btn('+ ' + t('lb_add_site'), 'primary block', function () { siteForm(''); })); box.appendChild(e); return;
       }
@@ -74,7 +89,7 @@
         var m = B.marks(lab(), s.id, today()), crew = B.crew(lab(), s.id, today()), n = 0, o = 0;
         crew.forEach(function (w) { if (!m[w.id]) o++; else if (m[w.id][0] || m[w.id][1]) { n++; come[w.id] = 1; } });
         var bk = bookOf(s.id);
-        return press(item('🏗️', '', s.r.n, [crew.length ? t('lb_n_present', { n: n }) + (o ? ' · ' + t('lb_n_open', { n: o }) : '') : t('lb_no_crew'), bk ? '📒 ' + bk.name : ''], due[s.id] ? money(due[s.id]) : '', 'out', t('lb_due')), function () { go('site', { site: s.id, date: today() }); });
+        return press(item('📁', '', s.r.n, [crew.length ? t('lb_n_present', { n: n }) + (o ? ' · ' + t('lb_n_open', { n: o }) : '') : t('lb_no_crew'), byText(s.id, today()), bk ? '📒 ' + bk.name : ''], due[s.id] ? money(due[s.id]) : '', 'out', t('lb_due')), function () { go('site', { site: s.id, date: today() }); });
       }
       var list = el('ul', 'list'); open.forEach(function (s) { list.appendChild(row(s)); });
       var sum = el('div', 'summary lbsum'); [[t('lb_present'), String(Object.keys(come).length), 'in'], [t('lb_due'), money(B.r2(all)), 'out']].forEach(function (x) { var c = el('div', 'card ' + x[2]); c.appendChild(el('span', 'label', x[0])); var v = el('span', 'value'); h.setVal(v, x[1]); c.appendChild(v); sum.appendChild(c); });
@@ -84,21 +99,55 @@
       if (shut.length) { var d = el('details', 'panel'), su = el('summary', null, t('lb_closed') + ' (' + shut.length + ')'), ul = el('ul', 'list'); d.open = ui.closed; d.addEventListener('toggle', function () { ui.closed = d.open; }); d.appendChild(su); shut.forEach(function (s) { ul.appendChild(row(s)); }); d.appendChild(ul); box.appendChild(d); }
     }
 
+    function byText(id, date) { var b = F().by(id, date); return b ? '👤 ' + t('fm_by', { n: b.n || t('fm_share'), t: h.fmtTime(b.t) }) : ''; }
+    function dayNav(p, last) {
+      var nav = el('div', 'monthnav');
+      function move(n) { var d = L.addDaysStr(ui.date, n); if (d > today()) return; ui.date = d; render(); }
+      var pv = btn('‹', 'icon', function () { move(-1); }), nx = btn('›', 'icon', function () { move(1); }); nx.disabled = ui.date >= today(); pv.setAttribute('aria-label', '‹'); nx.setAttribute('aria-label', '›');
+      var db = btn('', 'lbdate', function () { h.pickDate(t('date'), ui.date, function (v) { if (v > today()) { h.toast(t('lb_future')); return; } ui.date = last && v < last ? last : v; render(); }); }); if (last && ui.date <= last) pv.disabled = true;
+      db.appendChild(el('b', null, h.fmtDate(ui.date))); db.appendChild(el('small', null, weekday(ui.date))); nav.appendChild(pv); nav.appendChild(db); nav.appendChild(nx); p.appendChild(nav);
+    }
+    /* who came, in words; gives the number not marked */
+    function counts(p, crew, m) {
+      var yes = 0, no = 0, open = 0; crew.forEach(function (w) { var x = m[w.id]; if (!x) open++; else if (x[0] || x[1]) yes++; else no++; });
+      p.appendChild(el('p', 'lbcount', [t('lb_n_present', { n: yes }), no ? t('lb_n_absent', { n: no }) : '', open ? t('lb_n_open', { n: open }) : ''].filter(Boolean).join(' · '))); return open;
+    }
+    /* a site that somebody else gave me: only its days */
+    function given() {
+      var id = ui.given, g = F().got()[id], first = L.addDaysStr(today(), -20); if (!ui.date || ui.date > today() || ui.date < first) ui.date = today();
+      var crew = X.crewGiven(g), m = X.marksGiven(g, ui.date), can = X.canMark(g, ui.date, today()), n = X.dayNo(ui.date), wait = Object.keys(g.q).length + Object.keys(g.nw).length;
+      head(g.n, g.by ? t('fm_of', { n: g.by }) : '', function () { h.actionSheet(g.n, [{ label: t('fm_leave'), danger: true, run: function () { if (window.confirm(t('fm_leave_q', { n: g.n }))) F().leave(id); } }]); });
+      var p = el('div', 'panel lbday'); dayNav(p, first);
+      if (!crew.length) p.appendChild(el('p', 'muted', t('lb_no_crew'))); else {
+        var open = counts(p, crew, m); if (!can) p.appendChild(el('p', 'dnote lblock', '🔒 ' + t(g.closed ? 'fm_closed' : 'fm_lock')));
+        if (open && can) p.appendChild(btn('✓ ' + t('lb_all'), 'block lball', function () { crew.forEach(function (w) { if (!m[w.id]) X.setMark(g, ui.date, w.id, [1, 0]); }); F().marked(); render(); }));
+        crew.forEach(function (w) {
+          var own = X.ownerSet(g, n, w.id), q = g.wages && g.wages[w.id], lines = [el('div', 'detail', [w.j, q ? money(q) : ''].filter(Boolean).join(' · '))]; if (own) lines.push(el('div', 'detail', '🔒 ' + t('fm_owner', { n: g.by || '–' })));
+          p.appendChild(row4(w.n, lines, w.ph && function () { h.call(w.ph, w.n); }, m[w.id], !can || own, function (v) { X.setMark(g, ui.date, w.id, v); F().marked(); render(); }));
+        });
+      }
+      if (wait) p.appendChild(el('p', 'dnote', '⏳ ' + t('fm_wait', { n: wait })));
+      if (!g.closed) p.appendChild(btn('+ ' + t('lb_add_worker'), 'block', function () { newForGiven(id); })); box.appendChild(p);
+    }
+    function newForGiven(id) {
+      form(t('lb_add_worker'), '', function (m, sv, dirty) {
+        var n = text('', 60, t('d_name')), ph = text('', 30, t('phone') + ' (' + t('optional') + ')', 'tel'), j = text('', 40, t('lb_job') + ' (' + t('optional') + ')'), c = el('div', 'chips'); m.appendChild(n); m.appendChild(ph); m.appendChild(j);
+        t('jobs').split('|').forEach(function (x) { c.appendChild(btn(x, '', function () { j.value = x; dirty(); })); }); m.appendChild(c); setTimeout(function () { n.focus(); }, 60);
+        return function () { var g = F().got()[id], v = n.value.trim(), k = L.personKey(v); if (!v) { n.focus(); return t('required'); } if (!g) return null; if (X.crewGiven(g).some(function (w) { return L.personKey(w.n) === k; }) && !window.confirm(t('lb_exists', { n: v }))) return undefined; X.addWorker(g, { n: v, ph: ph.value, j: j.value }); F().marked(); render(); return null; };
+      });
+    }
+
     function site() {
       var id = ui.site, s = rec(id); if (!ui.date || ui.date > today()) ui.date = today();
       var D = B.dues(lab(), today(), id, ''), due = 0, bk = bookOf(id); D.rows.forEach(function (r) { due += r.due; });
       head(s.n, s.c ? t('lb_closed') : '', function () { siteMenu(id); });
-      bigCard(t('lb_due'), money(B.r2(due)), [bk ? '📒 ' + bk.name : t('lb_no_book')]);
-      acts([['💰', t('lb_pay'), function () { payForm(id, ''); }, '', 'lbpay'], ['💵', t('lb_advance'), function () { advForm(id, ''); }], ['📤', t('lb_sheet'), function () { sheetForm(id, ''); }]]);
-      var crew = B.crew(lab(), id, ui.date), m = B.marks(lab(), id, ui.date), p = el('div', 'panel lbday'), nav = el('div', 'monthnav');
-      function move(n) { var d = L.addDaysStr(ui.date, n); if (d > today()) return; ui.date = d; render(); }
-      var pv = btn('‹', 'icon', function () { move(-1); }), nx = btn('›', 'icon', function () { move(1); }); nx.disabled = ui.date >= today(); pv.setAttribute('aria-label', '‹'); nx.setAttribute('aria-label', '›');
-      var db = btn('', 'lbdate', function () { h.pickDate(t('date'), ui.date, function (v) { if (v > today()) { h.toast(t('lb_future')); return; } ui.date = v; render(); }); });
-      db.appendChild(el('b', null, h.fmtDate(ui.date))); db.appendChild(el('small', null, weekday(ui.date))); nav.appendChild(pv); nav.appendChild(db); nav.appendChild(nx); p.appendChild(nav);
-      var yes = 0, no = 0, open = 0; crew.forEach(function (w) { var x = m[w.id]; if (!x) open++; else if (x[0] || x[1]) yes++; else no++; });
+      bigCard(t('lb_due'), money(B.r2(due)), [bk ? '📒 ' + bk.name : t('lb_no_book')]); var fn = F().shared(id);
+      acts([['💰', t('lb_pay'), function () { payForm(id, ''); }, '', 'lbpay'], ['💵', t('lb_advance'), function () { advForm(id, ''); }], ['📤', t('lb_sheet'), function () { sheetForm(id, ''); }], ['👥', t('fm_share') + (fn ? ' (' + fn + ')' : ''), function () { h.sites() ? h.sites().share(id) : h.toast(t('need_signin')); }]]);
+      var crew = B.crew(lab(), id, ui.date), m = B.marks(lab(), id, ui.date), p = el('div', 'panel lbday');
+      dayNav(p, '');
       if (!crew.length) p.appendChild(el('p', 'muted', t('lb_no_crew')));
       else {
-        p.appendChild(el('p', 'lbcount', [t('lb_n_present', { n: yes }), no ? t('lb_n_absent', { n: no }) : '', open ? t('lb_n_open', { n: open }) : ''].filter(Boolean).join(' · ')));
+        var open = counts(p, crew, m), bt = byText(id, ui.date); if (bt) p.appendChild(el('p', 'dnote lbby', bt));
         if (open) { var ab = btn('✓ ' + t('lb_all'), 'block lball', function () { crew.forEach(function (w) { if (m[w.id]) return; var e = B.elsewhere(lab(), w.id, ui.date, id).n; if (e < 1) B.mark(lab(), id, ui.date, w.id, [e ? 0.5 : 1, 0]); }); done(); }); ab.title = t('lb_all_note'); p.appendChild(ab); }
         crew.forEach(function (w) { p.appendChild(markRow(id, w, m[w.id])); });
       }
@@ -106,16 +155,20 @@
       var ps = B.list(lab(), 'p').filter(function (x) { return x.r.s === id; }); if (ps.length) payList(ps, '');
     }
     function markRow(id, w, x) {
-      var r = el('div', 'lbrow'), me = el('div', 'meta'), g = el('div', 'lbseg'), date = ui.date, e = B.elsewhere(lab(), w.id, date, id), q = B.rateOn(w.r, date);
-      me.appendChild(el('div', 'title', w.r.n)); me.appendChild(el('div', 'detail', [w.r.j, q.r ? money(q.r) : t('lb_no_wage')].filter(Boolean).join(' · ')));
-      if (e.n) me.appendChild(el('div', 'detail' + (x && x[0] + e.n > 1 ? ' late' : ''), (x && x[0] + e.n > 1 ? '⚠ ' : '') + t('lb_also', { n: nn(e.n), s: e.at.join(', ') })));
-      press(me, function () { go('worker', { worker: w.id, from: 'site', month: '' }); }); r.appendChild(me);
+      var date = ui.date, lines = [], e = B.elsewhere(lab(), w.id, date, id), q = B.rateOn(w.r, date);
+      lines.push(el('div', 'detail', [w.r.j, q.r ? money(q.r) : t('lb_no_wage')].filter(Boolean).join(' · ')));
+      if (e.n) lines.push(el('div', 'detail' + (x && x[0] + e.n > 1 ? ' late' : ''), (x && x[0] + e.n > 1 ? '⚠ ' : '') + t('lb_also', { n: nn(e.n), s: e.at.join(', ') })));
       function set(v) { B.mark(lab(), id, date, w.id, v); if (v && v[0] && v[0] + e.n > 1) h.toast(t('lb_too_much', { w: w.r.n })); done(); }
+      return row4(w.r.n, lines, function () { go('worker', { worker: w.id, from: 'site', month: '' }); }, x, false, set);
+    }
+    /* a name and the four buttons: full, half, absent, overtime */
+    function row4(name, lines, open, x, shut, set) {
+      var r = el('div', 'lbrow'), me = el('div', 'meta'), g = el('div', 'lbseg'); me.appendChild(el('div', 'title', name)); lines.forEach(function (l) { me.appendChild(l); }); if (open) press(me, open); r.appendChild(me);
       [[1, '✓', 'lb_full', 'y'], [0.5, '½', 'lb_half', 'f'], [0, '✗', 'lb_absent', 'n']].forEach(function (o) {
         var on = !!x && x[0] === o[0], b = btn(o[1], 'lbm ' + o[3] + (on ? ' on' : ''), function () { h.buzz(); set(on && !x[1] ? null : [o[0], o[0] ? (x ? x[1] : 0) : 0]); });
-        b.setAttribute('aria-label', w.r.n + ': ' + t(o[2])); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = t(o[2]); g.appendChild(b);
+        b.disabled = !!shut; b.setAttribute('aria-label', name + ': ' + t(o[2])); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = t(o[2]); g.appendChild(b);
       });
-      var ob = btn(x && x[1] ? '+' + x[1] : '⏱', 'lbm o' + (x && x[1] ? ' on' : ''), function () { otForm(w, x, set); }); ob.setAttribute('aria-label', w.r.n + ': ' + t('lb_ot')); ob.title = t('lb_ot'); g.appendChild(ob); r.appendChild(g); return r;
+      var ob = btn(x && x[1] ? '+' + x[1] : '⏱', 'lbm o' + (x && x[1] ? ' on' : ''), function () { otForm(name, x, set); }); ob.disabled = !!shut; ob.setAttribute('aria-label', name + ': ' + t('lb_ot')); ob.title = t('lb_ot'); g.appendChild(ob); r.appendChild(g); return r;
     }
     function payList(list, worker) {
       var d = el('details', 'panel lbpays'), ul = el('ul', 'list'); d.open = !!ui.pays; d.addEventListener('toggle', function () { ui.pays = d.open; }); d.appendChild(el('summary', null, t('lb_payments') + ' (' + list.length + ')'));
@@ -135,7 +188,7 @@
         ul.textContent = ''; var f = ui.q.trim().toLowerCase();
         W.slice().sort(function (a, b) { return (a.r.z || 0) - (b.r.z || 0); }).forEach(function (w) {
           if (f && (w.r.n + ' ' + w.r.ph + ' ' + w.r.j).toLowerCase().indexOf(f) < 0) return; var left = B.total(S[w.id], 'left');
-          ul.appendChild(press(item(w.r.n.charAt(0).toUpperCase(), '', w.r.n, [[w.r.j, w.r.z ? t('lb_left') : w.r.s.filter(rec).map(siteName).join(', ')].filter(Boolean).join(' · ')], left ? money(Math.abs(left)) : '', left < 0 ? 'in' : 'out', t(left < 0 ? 'lb_he_owes' : 'lb_to_get')), function () { go('worker', { worker: w.id, from: 'workers', month: '' }); }));
+          ul.appendChild(press(item(w.r.n.charAt(0).toUpperCase(), '', w.r.n, [[w.r.j, w.r.z ? t('lb_left') : w.r.s.filter(rec).map(siteName).join(', '), !w.r.z && !B.rateOn(w.r, today()).r ? '⚠ ' + t('lb_no_wage') : ''].filter(Boolean).join(' · ')], left ? money(Math.abs(left)) : '', left < 0 ? 'in' : 'out', t(left < 0 ? 'lb_he_owes' : 'lb_to_get')), function () { go('worker', { worker: w.id, from: 'workers', month: '' }); }));
         });
         if (!ul.children.length) ul.appendChild(el('li', 'muted', t('d_none_here')));
       }
@@ -187,7 +240,7 @@
         field(m, t('lb_site_name'), n); field(m, t('lb_book'), b); setTimeout(function () { if (!id) n.focus(); }, 60);
         return function () {
           var v = n.value.trim(); if (!v) { n.focus(); return t('required'); }
-          var ref = b.value === '+' ? h.newBook(v) : b.value ? h.bookRef(b.value) : '', r = { k: 's', n: v.slice(0, 40), b: ref }; if (s && s.c) r.c = 1;
+          var ref = b.value === '+' ? h.newBook(v) : b.value ? h.bookRef(b.value) : '', r = { k: 's', n: v.slice(0, 40), b: ref }; if (s && s.c) r.c = 1; if (s && s.o) r.o = s.o;
           var k = id || B.newId('s'); B.put(lab(), k, B.clean(r)); if (!id) { ui.page = 'site'; ui.site = k; ui.date = today(); } done(); return null;
         };
       });
@@ -240,8 +293,8 @@
       h.actionSheet(w.n, [{ label: '✏️ ' + t('lb_edit_worker'), run: function () { workerForm(id, {}); } }, { label: w.z ? '↩ ' + t('lb_return') : '🚪 ' + t('lb_leave'), run: function () { var r = clone(w); if (w.z) delete r.z; else r.z = 1; B.put(lab(), id, r); done(); } }]
         .concat(B.used(lab(), id) ? [] : [{ label: t('delete'), danger: true, run: function () { if (window.confirm(t('lb_del_q', { n: w.n }))) { B.drop(lab(), id); done(); } } }]));
     }
-    function otForm(w, x, set) {
-      form(t('lb_ot') + ' – ' + w.r.n, '', function (m, sv, dirty) {
+    function otForm(name, x, set) {
+      form(t('lb_ot') + ' – ' + name, '', function (m, sv, dirty) {
         var i = number(x && x[1], '0'), c = el('div', 'chips'); i.step = '0.5'; i.max = '24'; i.setAttribute('aria-label', t('lb_ot_h')); [1, 2, 3, 4].forEach(function (n) { c.appendChild(btn('+' + n, '', function () { i.value = n; dirty(); })); }); c.appendChild(btn(t('lb_no_ot'), '', function () { i.value = ''; dirty(); }));
         field(m, t('lb_ot_h'), i); m.appendChild(c);
         return function () { var n = B.r2(parseFloat(i.value) || 0); if (n < 0 || n > 24) return '0 – 24'; if (n || (x && x[1])) set([x ? x[0] : 1, n]); return null; };
@@ -376,10 +429,10 @@
         if (siteId && s.id !== siteId) return; var G = grid(s.id, from, to), W = B.workers(lab()).filter(function (w) { return G[w.id] && (!workerId || w.id === workerId); }); if (!W.length) return;
         var r = [[{ v: t('lb_attendance') + ' – ' + s.r.n, s: { b: true, sz: 14 } }], [{ v: h.fmtDate(from) + ' – ' + h.fmtDate(to) }], []]; r.push([{ v: t('lb_worker'), s: hs }].concat(ds.map(function (d) { var p = cal.parts ? cal.parts(d) : { d: +d.slice(8), m: +d.slice(5, 7) }; return { v: p.d + '/' + p.m, s: hs }; }), [{ v: t('lb_days'), s: hs }, { v: t('lb_ot_h'), s: hs }]));
         W.forEach(function (w) { var k = r.length + 1, td = 0, to1 = 0; r.push([{ v: w.r.n, s: c }].concat(ds.map(function (d) { var m = G[w.id][d]; if (m) { td += m[0]; to1 += m[1]; } return { v: m ? m[0] : '', s: d1 }; }), [{ f: 'SUM(B' + k + ':' + col(ds.length) + k + ')', v: B.r2(td), s: bold(d1) }, { v: B.r2(to1), s: d1 }])); });
-        var nm = s.r.n.replace(/[\\\/?*\[\]:']/g, ' ').trim().slice(0, 26) || 'Site', q = nm, i = 2; while (usedN[q]) q = nm + ' ' + i++; usedN[q] = 1; sheets.push({ name: q, cols: [26].concat(ds.map(function () { return 6; }), [9, 11]), rows: r, landscape: true });
+        var nm = s.r.n.replace(/[\\\/?*\[\]:']/g, ' ').trim().slice(0, 26) || 'Project', q = nm, i = 2; while (usedN[q]) q = nm + ' ' + i++; usedN[q] = 1; sheets.push({ name: q, cols: [26].concat(ds.map(function () { return 6; }), [9, 11]), rows: r, landscape: true });
       });
       return { sheets: sheets };
     }
-    return { render: render, back: back, home: function () { ui.page = 'home'; render(); }, open: openPay, paymentOf: paymentOf };
+    return { render: render, back: back, home: function () { ui.page = 'home'; render(); }, showGiven: function (id) { go('given', { given: id, date: '' }); }, open: openPay, paymentOf: paymentOf };
   };
 })(window);

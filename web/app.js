@@ -1429,6 +1429,7 @@
   function labLive(l) { return Object.keys(l.r).filter(function (id) { return !l.r[id].x; }).length; }
   var labour = window.CBLabour({ L: L, el: el, btn: btn, t: t, money: money, setVal: setVal, fmtDate: fmtDate, fmtTime: fmtTime, box: $('view-labour'), cal: cal, toast: toast, buzz: buzz, actionSheet: actionSheet, pickDate: pickDate, when: whenField, amount: amountBox, dismiss: dismiss,
     state: function () { return state; }, save: save, renderAll: renderAll, myName: myName, safeName: safeName, pdfMenu: pdfMenu, excel: saveWorkbook, phoneBook: hasPhoneBook ? pickFromPhone : null,
+    sites: function () { return window.__sites || null; }, call: function (ph, n) { var x = ph.replace(/[^+0-9]/g, ''); if (x) actionSheet(n, [{ label: '📞 ' + ph, run: function () { var a = document.createElement('a'); a.href = 'tel:' + x; document.body.appendChild(a); a.click(); a.remove(); } }]); },
     foreign: function () { return !!(window.__debtsForeign && window.__debtsForeign()); }, claim: function () { $('debtClaim').click(); },
     books: function () { return state.books.filter(canAdd); }, current: function () { return canAdd(book()) ? book().id : ''; }, bookByRef: bookByRef, bookRef: function (id) { return bookRef(bookById(id)); }, entry: entryAnywhere, canChange: function (x) { return canChange(x.b, x.e); }, rights: rightsNote,
     newBook: function (name) { var id = 'b' + L.newId(); state.books.push({ id: id, name: name.slice(0, 40), businessId: state.business || '', updated: L.todayStr(), entries: [] }); return id; },
@@ -2156,7 +2157,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.15.0', APP_BUILD = 76;
+  var APP_VERSION = '3.16.0', APP_BUILD = 77;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2664,6 +2665,7 @@
         var chain = Promise.resolve();
         Object.keys(idx).filter(function (id) { return !have[id]; }).forEach(function (id) {
           chain = chain.then(function () {
+            if (window.CBSites.isSite(id)) return window.CBSites.indexPut(cloud, id, { n: String((idx[id] || {}).name || '').slice(0, 40) }).then(function () { return cloud.indexDelete(id); });      // given while this phone had an older version
             return cloud.getBook(id).catch(function (e) { if (e && e.code === 'permission') return null; throw e; }).then(function (data) {
               var role = roleOf(data);
               if (!role) return cloud.indexDelete(id);
@@ -2800,7 +2802,7 @@
           });
         });
         return chain;
-      }).then(syncDebts).then(function (ch) { if (ch) changed = true; return peopleTick(); }).then(function () {
+      }).then(syncDebts).then(function (ch) { if (ch) changed = true; return syncSites(); }).then(function (ch) { if (ch) changed = true; return peopleTick(); }).then(function () {
         busy = false; syncFailed = false; status = t('synced'); syncBad = false; syncedAt = Date.now(); dot('ok');
         saveRaw();
         if (changed) renderAll(); else renderCloud();
@@ -2820,7 +2822,7 @@
     function ptr(k, v) { return window.CBPeople.tr(state.settings.lang, k, v); }
     function peopleHost(redraw) { return { people: people, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, redraw: redraw, news: news }; }
     function pullInbox() {
-      return people.pull(function (it) { return cloud.indexPut(it.id, it.name, it.role); }).then(function (got) {
+      return people.pull(function (it) { return window.CBSites.isSite(it.id) ? window.CBSites.indexPut(cloud, it.id, { n: String(it.name || '').slice(0, 40) }) : cloud.indexPut(it.id, it.name, it.role); }).then(function (got) {
         if (got.length) news.fresh();
       }, function (e) { if (e && e.code === 'network') throw e; });
     }
@@ -2835,7 +2837,7 @@
     var joiner = window.CBShare.createJoin({ app: 'callaa', cloud: cloud, lang: function () { return state.settings.lang; }, toast: toast, ready: function () { return ready(); }, signIn: toSignIn,
       join: function (c) { joinBook(c, true); }, locked: function () { return $('lock').classList.contains('open'); } });
     window.__joinLook = joiner.look;
-    function giveWish(id, who, r) { return cloud.getBook(id).then(function (d) { return !d || roleOf(d) !== 'owner' ? false : cloud.addMember(id, who, r.role); }); }
+    function giveWish(id, who, r) { if (window.CBSites.isSite(id)) return giveSite(id, who).then(function () { return true; }); return cloud.getBook(id).then(function (d) { return !d || roleOf(d) !== 'owner' ? false : cloud.addMember(id, who, r.role); }); }
     function peopleTick() { if (erasing) return Promise.resolve(); return news.tick().then(function () { return window.CBShare.settle({ people: people, cloud: cloud, lang: function () { return state.settings.lang; }, toast: toast, ekey: window.CBPeople.ekey, give: giveWish }); }).catch(function () { /* next time */ }); }
     /* everyone I already share with */
     function knownUsers() {
@@ -2866,7 +2868,7 @@
       delete copy.settings.pinHash; delete copy.settings.pinSalt;
       copy.repeats.forEach(function (r) { copy.books.forEach(function (b) { if (b.sync && b.sync.id === r.bk) r.bk = b.id; }); });   // the copy has no online ids
       Object.keys(copy.labour.r).forEach(function (id) { var r = copy.labour.r[id]; if (r.k === 's') copy.books.forEach(function (b) { if (b.sync && b.sync.id === r.b) r.b = b.id; }); });
-      copy.labour.v = {}; copy.labour.q = {};
+      copy.labour.v = {}; copy.labour.q = {}; Object.keys(copy.labour.r).forEach(function (id) { delete copy.labour.r[id].o; });
       copy.books.forEach(function (b) { delete b.sync; delete b.nolink; });
       return JSON.stringify(copy);
     }
@@ -2884,6 +2886,61 @@
         openRestore(JSON.parse(b.data), b.u || 0);
       }).catch(fail);
     }
+
+    /* ----- sites shared with foremen (sitelink.js) ----- */
+    var SITES = 'cashbook.sites.v1', siteMem = null, siteUid = '';
+    function siteC() {
+      var u = cloud.cfg().uid || ''; if (siteMem && siteUid === u) return siteMem;
+      var all = {}; try { all = JSON.parse(Store.getItem(SITES)) || {}; } catch (e) { /* nothing yet */ }
+      siteUid = u; siteMem = Object.assign(window.CBSites.empty(), u && all[u]); return siteMem;
+    }
+    function keepSites() { if (!siteUid || paused) return; var all = {}; try { all = JSON.parse(Store.getItem(SITES)) || {}; } catch (e) { /* nothing yet */ } all[siteUid] = siteMem; try { Store.setItem(SITES, JSON.stringify(all)); } catch (e) { /* full */ } }
+    function syncSites() {
+      if (window.__debtsForeign()) return Promise.resolve(false);
+      var C = siteC(), before = JSON.stringify(state.labour.q);
+      return window.CBSites.syncAll(cloud, state.labour, C, L.todayStr()).then(function (r) {
+        keepSites(); saveRaw(); r.gone.forEach(function (n) { toast(t('fm_gone', { n: n })); });
+        if (JSON.stringify(state.labour.q) !== before) again = true;      // what the foremen marked goes to my other phones
+        return r.changed;
+      }, function (e) { keepSites(); saveRaw(); throw e; });
+    }
+    function giveSite(id, who) { var m = { role: 'mark', name: String(who.name || '').slice(0, 60), email: String(who.email || '').slice(0, 120) }; return cloud.db('PUT', 'sites/' + id + '/members/' + who.uid, m).then(function () { return m; }); }
+    function noRules(e) { if (e && e.code === 'permission') { toast(t('fm_rules')); return; } fail(e); }
+    function joinSite(p) {
+      var X = window.CBSites, C = siteC();
+      if (C.own[p.bookId] || (C.got[p.bookId] && !C.got[p.bookId].gone)) { toast(t('already_joined')); return; }
+      X.join(cloud, p.bookId, p.code).then(function () { return cloud.db('GET', 'sites/' + p.bookId + '/meta/name'); }).then(function (n) {
+        return X.indexPut(cloud, p.bookId, { n: String(n || '').slice(0, 40) }).then(function () { var g = C.got[p.bookId] = X.given(p.bookId, n); return X.syncGiven(cloud, p.bookId, g, L.todayStr()); });
+      }).then(function () { keepSites(); showView('labour'); labour.showGiven(p.bookId); toast(t('fm_joined', { n: C.got[p.bookId].n })); }).catch(fail);
+    }
+    window.__sites = {
+      got: function () { return ready() ? siteC().got : {}; }, notes: function () { return ready() ? siteC().notes : []; }, clearNote: function (i) { siteC().notes.splice(i, 1); keepSites(); },
+      marked: function () { keepSites(); schedule(); },
+      shared: function (local) { var s = state.labour.r[local], c = s && s.o && ready() && siteC().own[s.o]; return c ? Object.keys(c.members).length : 0; },
+      by: function (local, date) { var s = state.labour.r[local], c = s && s.o && ready() && siteC().own[s.o], b = c && c.by[window.CBSites.dayNo(date)]; if (!b) return null; var m = c.members[b.b] || {}, d = new Date(b.at), z = function (n) { return (n < 10 ? '0' : '') + n; }; return { n: m.name || m.email || '', t: z(d.getHours()) + ':' + z(d.getMinutes()) }; },
+      leave: function (id) { window.CBSites.leave(cloud, id).then(function () { delete siteC().got[id]; keepSites(); renderAll(); }, fail); },
+      share: function (local) {
+        var X = window.CBSites; function s() { return state.labour.r[local] || {}; } function c() { var C = siteC(); return C.own[s().o] || (C.own[s().o] = { ver: '', seen: {}, by: {}, members: {} }); } function at(u) { return 'sites/' + s().o + '/members/' + u; } function touch() { c().wages = ''; c().again = true; keepSites(); schedule(0); }
+        var host = shareBase({
+          name: function () { return s().n; }, id: function () { return s().o || ''; }, auto: true,
+          link: function () { return whenIdle().then(function () { return X.link(cloud, state.labour, local); }).then(function () { save(); schedule(0); }); },
+          owner: function () { return true; }, ownerName: function () { return ''; }, myRole: function () { return ''; }, leave: function () { /* mine */ },
+          roles: [['mark', t('fm_mark')]], role: function () { return 'mark'; }, setRole: function () { /* only one */ }, rights: function () { return { role: 'mark' }; },
+          load: function () { return X.link(cloud, state.labour, local).then(function () { return cloud.db('GET', 'sites/' + s().o + '/members'); }).then(function (m) { c().members = m || {}; keepSites(); }); }, members: function () { return s().o ? c().members : {}; },
+          give: function (who) { return giveSite(s().o, who).then(function (m) { c().members[who.uid] = m; touch(); }); },
+          change: function () { return Promise.resolve(); }, remove: function (u) { return cloud.db('DELETE', at(u)).then(function () { delete c().members[u]; touch(); }); },
+          confirmRemove: function (n) { return window.confirm(t('fm_remove_q', { n: n, s: s().n })); },
+          invite: function () { return cloud.createSiteInvite(s().o).then(function (k) { return s().o + '.' + k; }); }, revoke: function () { return cloud.db('DELETE', 'sinvites/' + s().o); }, inviteNote: function () { return t('fm_invite'); },
+          memberExtra: function (u, m, redraw) {
+            var l = el('label', 'check shwage'), i = document.createElement('input'); i.type = 'checkbox'; i.checked = m.w === true; l.appendChild(i); l.appendChild(el('span', null, t('fm_wage_sw')));
+            i.addEventListener('change', function () { i.disabled = true; (i.checked ? cloud.db('PUT', at(u) + '/w', true) : cloud.db('DELETE', at(u) + '/w')).then(function () { if (i.checked) m.w = true; else delete m.w; touch(); redraw(); }, function (e) { noRules(e); redraw(); }); });
+            return l;
+          },
+          changed: function () { renderAll(); }
+        });
+        host.fail = noRules; window.CBShare.open(host);
+      }
+    };
 
     /* ----- sharing ----- */
     window.__shareBook = function (b) {
@@ -2911,6 +2968,7 @@
       var p = CS.parseShare(window.CBShare.codeIn(text));
       if (!p) { toast(t('bad_code')); return; }
       if (!ready()) { toast(t('need_signin')); return; }
+      if (p.role === 'mark') { joinSite(p); return; }
       if (p.bookId.indexOf('sp') === 0) { toast(t('bad_code')); return; }
       if (state.books.some(function (b) { return b.sync && b.sync.id === p.bookId; })) { toast(t('already_joined')); return; }
       cloud.join(p.bookId, p.code, p.role).then(function () { return cloud.getBook(p.bookId); }).then(function (data) {

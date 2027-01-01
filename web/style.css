@@ -919,3 +919,7 @@ body.view-labour .fab, body.view-labour .bookbar select, body.view-labour #bookB
 #view-labour .card.balance .value { font-size: clamp(1.3rem, 7.6vw, 2.1rem); white-space: nowrap; }
 body.view-reports:not(.wide) #searchBtn, body.view-reports:not(.wide) #newsBtn { display: none; }      /* room for the name of the book */
 @media (max-width: 359px) { body:not(.view-reports):not(.view-settings) .top h1 { font-size: 1rem; gap: 6px; } .bookbar { gap: 4px; } .bookbar button.icon { width: 34px; height: 34px; font-size: .95rem; } }
+
+/* ---- 3.16: foremen ---- */
+.lbh { margin: 6px 0 8px; font-size: 1rem; } .lbnote { margin-bottom: 12px; } .lbnowage { margin-bottom: 12px; border-color: #d9a21b; } .lblock, .lbby { text-align: center; margin: 0 0 8px; } .lbm:disabled { opacity: 1; cursor: default; } .lbm:disabled:not(.on) { opacity: .35; } .shwage { margin: 2px 0 10px 4px; font-size: .88rem; }
+@media (max-width: 359px) { .lbacts > * { font-size: .68rem; padding-left: 1px; padding-right: 1px; } }

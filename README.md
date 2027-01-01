@@ -8,6 +8,16 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.16.0: foremen
+
+In the app a "site" is called a **project** (more general); the code and the online data keep the word `site`.
+
+**Publish `firebase-rules.json` again** (new parts `sites` and `sinvites`; nothing else changed). Until then sharing a site is refused with a clear message; everything else works. The same file is in Construction PM and TruckBook.
+
+- `web/sitelink.js`: what is online for a shared site, and how the marks of owner and foreman come together (described at its top). The owner's mark wins and closes that mark for the foreman.
+- Wages are in their own place online, only while a foreman is allowed to see them, and the rules refuse reading to everybody else.
+- The app lets a foreman change today and the 2 days before. The rules accept days up to about two weeks old, so that marks made in time without internet can still be sent later.
+
 ## 3.15.0: labour
 
 - `web/lablogic.js` counts (records, wages, dues, merging), `web/labour.js` has the screens and texts. The format of the records is described at the top of `lablogic.js`.

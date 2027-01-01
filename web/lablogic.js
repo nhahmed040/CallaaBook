@@ -2,7 +2,7 @@
    state.labour = { r: { id: record }, v: { bucket: version last read online }, q: { id: not sent yet } }
    q[id] = 1, or { m: marks before the first change that was not sent } for a day, or 2 = replaces what is online
    Records (u = time of the last change; { k, u, x: 1, d } = deleted):
-     s site     { n: name, b: cash book, c: 1 = closed }
+     s site     { n: name, b: cash book, c: 1 = closed, o: its id online when shared with foremen (sitelink.js) }
      w worker   { n: name, ph: phone, j: job, s: [site ids], z: 1 = left, rt: [{ d: from, r: wage of a day, o: overtime per hour, 0 = r / 8 }] }
      d day      { s: site, d: date, m: { worker: [days 0 | 0.5 | 1, overtime hours] } }        id = d<site>_<date>, the same on every phone
      p payment  { y: 'adv' | 'pay', s: site, d: date, t: time, to: wages up to, e: book entry or 0, n: note,
@@ -29,7 +29,7 @@
     if (!r || typeof r !== 'object') return null;
     var u = r.u > 0 && isFinite(r.u) ? r.u : 1, o, k;
     if (r.x === 1) return ['s', 'w', 'd', 'p'].indexOf(r.k) < 0 ? null : isDate(r.d) ? { k: r.k, u: u, x: 1, d: r.d } : { k: r.k, u: u, x: 1 };
-    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; return o; }
+    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; if (typeof r.o === 'string' && /^ls[a-z0-9]{12}$/.test(r.o)) o.o = r.o; return o; }
     if (r.k === 'w') {
       if (!str(r.n, 60)) return null;
       var rt = (Array.isArray(r.rt) ? r.rt : []).filter(function (x) { return x && isDate(x.d); }).map(function (x) { return { d: x.d, r: num(x.r, 1e7), o: num(x.o, 1e6) }; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });

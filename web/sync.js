@@ -145,13 +145,14 @@
     return out;
   }
   function newBookId() { return 'sb' + randomString(12, 'abcdefghjkmnpqrstuvwxyz23456789'); }
-  var ROLE_CODE = { E: 'edit', V: 'view', A: 'add' };      // the first letter of an invite code tells the role
+  var ROLE_CODE = { E: 'edit', V: 'view', A: 'add', M: 'mark' };      // the first letter of an invite code tells the role
   function cleanRole(r) { return r === 'edit' || r === 'add' ? r : 'view'; }
   function newInviteCode(role) { return cleanRole(role).charAt(0).toUpperCase() + randomString(7, CODE_ALPHABET.replace(/[EVA]/g, '')); }
   function parseShare(text) {
     var m = /^\s*([a-z0-9]{6,20})[.\-\s]+([A-Za-z0-9]{6,12})\s*$/.exec(String(text || ''));
     var code = m ? m[2].toUpperCase() : '';
     var role = ROLE_CODE[code.charAt(0)];
+    if (m && (role === 'mark') !== (m[1].indexOf('ls') === 0)) return null;        // a site for a foreman, not a book
     return m && role ? { bookId: m[1], code: code, role: role } : null;
   }
 
@@ -229,13 +230,13 @@
       });
     }
 
-    function db(method, path, body) {
+    function db(method, path, body, query) {
       var base = cleanDbUrl(cfg().dbUrl);
       if (!base) return Promise.reject(CloudError('not-configured'));
       return token().then(function (tk) {
         var opts = { method: method, headers: {} };
         if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
-        return env.fetch(base + '/' + path + '.json?auth=' + encodeURIComponent(tk), opts);
+        return env.fetch(base + '/' + path + '.json?auth=' + encodeURIComponent(tk) + (query ? '&' + query : ''), opts);
       }).then(json, function (e) { throw e && e.code ? e : netFail(); }).then(function (r) {
         if (r.status === 401 || r.status === 403) throw CloudError('permission');
         if (!r.ok) throw CloudError('server-' + r.status);
@@ -300,6 +301,7 @@
       var code = newInviteCode(role);
       return db('PUT', 'invites/' + id + '/' + code, cleanRole(role)).then(function () { return code; });
     }
+    function createSiteInvite(id) { var code = 'M' + newInviteCode('view').slice(1); return db('PUT', 'sinvites/' + id + '/' + code, 'mark').then(function () { return code; }); }
     function revokeInvites(id) { return db('DELETE', 'invites/' + id); }
     function join(id, code, role) {
       var me = cfg();
@@ -320,7 +322,7 @@
       backupPut: backupPut, backupGet: backupGet,
       createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, setBookBudgets: setBookBudgets, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
-      createInvite: createInvite, revokeInvites: revokeInvites, join: join,
+      createInvite: createInvite, createSiteInvite: createSiteInvite, revokeInvites: revokeInvites, join: join,
       setRole: setRole, removeMember: removeMember, addMember: addMember, db: db, authCall: authCall, token: token, deleteBook: deleteBook
     };
   }

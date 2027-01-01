@@ -54,8 +54,15 @@
     }
     function del(path) { return db('DELETE', path); }
 
+    /* sites: mine go for everybody, from others I take myself out */
+    function eraseSites(step) {
+      return soft(db('GET', 'users/' + me() + '/callaabook/sites')).then(function (m) { return each(keys(m), function (id) {
+        step(); return soft(db('GET', 'sites/' + id + '/meta/owner')).then(function (o) { return o === me() ? soft(db('DELETE', 'sinvites/' + id)).then(function () { return db('DELETE', 'sites/' + id); }) : soft(db('DELETE', 'sites/' + id + '/members/' + me())); });
+      }); });
+    }
     function eraseApp(ids, step) {
       return each(ids, function (id) { step(); return thing('', 'books', id); })
+        .then(function () { return eraseSites(step); })
         .then(function () { return del('users/' + me() + '/books'); })
         .then(function () { return del('users/' + me() + '/callaabook'); })
         .then(function () { return del('backups/' + me() + '/cashbook'); });

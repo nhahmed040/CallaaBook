@@ -10,8 +10,8 @@ android {
         applicationId 'com.nhahmed.cashbook'
         minSdk 26
         targetSdk 36
-        versionCode 76
-        versionName '3.15.0'
+        versionCode 77
+        versionName '3.16.0'
     }
 
     // A fixed key, so every build is signed the same way and a new APK can be
