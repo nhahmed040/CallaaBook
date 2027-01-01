@@ -8,6 +8,13 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.18.0: month, piece, teams
+
+- `lablogic.js`: a wage entry of a worker has a kind `k` (day, `m` month, `p` piece, `x` none); records `j` (work), `i` (kind of work with its last price), `g` (team). `salaryTo` explains how a salary grows day by day; `ledger` lists what makes up the earnings.
+- `web/piece.js`: units, kinds, teams and the form. A supervisor writes work without prices (`j` inside his mark online), so the rules did not change.
+- **All phones of an account need 3.18.** Older versions do not know month and piece: they show no wage for such a worker, and saving that worker there removes his salary.
+- Fixed: a supervisor's marks could stay unseen by the owner until the next change when the connection broke at one moment.
+
 ## 3.17.0: accounts, project types, paydays
 
 - `web/banks.js`: bank and mobile money accounts of people (`state.accts`, online `users/<uid>/callaabook/accts`), verifying, and the list of banks (32 licensed banks, June 2025). Entries and debts only keep `acc = bank|last 4|id`; the full number never goes into a shared book.

@@ -74,6 +74,9 @@
       function look() { two.hidden = !sel.value; nf.hidden = sel.value !== 'x'; two.classList.toggle('one', sel.value !== 'x'); } sel.addEventListener('change', function () { look(); if (sel.value === 'x') n.focus(); }); look();
       return function () { if (!sel.value) return null; var k = sel.value === 'x' ? Math.floor(+n.value) : +sel.value; if (sel.value === 'x' && !(k >= 1 && k <= 366)) { n.focus(); return false; } return { n: k, s: from }; };      // false = not complete
     }
+    var PC = null; function piece() { return PC || (PC = root.CBPiece({ h: h, B: B, form: form, field: field, text: text, number: number, select: select, item: item, press: press, typeOf: typeOf, done: done })); }
+    /* how he is paid, in words */
+    function payText(w, date) { var q = B.rateOn(w, date); return q.k === 'm' ? t('pk_per_m', { a: money(q.a) }) : q.k === 'p' ? t('pk') + ': ' + t('pk_p') : q.k === 'x' ? t('pk_none') : q.r ? money(q.r) : t('lb_no_wage'); }
     function person(id) { var w = rec(id); return { name: w ? w.n : '', w: id }; }
 
     /* ---------- screens ---------- */
@@ -101,13 +104,15 @@
         gk.forEach(function (k) { var g = G[k], c = X.crewGiven(g), m = X.marksGiven(g, today()), n = 0, o = 0; c.forEach(function (w) { if (!m[w.id]) o++; else if (m[w.id][0] || m[w.id][1]) n++; }); gl.appendChild(press(item(ICON[typeOf(g)], '', g.n, [g.by ? t('fm_of', { n: g.by }) : '', g.closed ? t('fm_closed') : c.length ? t('lb_n_present', { n: n }) + (o ? ' · ' + t('lb_n_open', { n: o }) : '') : t('lb_no_crew')]), function () { go('given', { given: k, date: today() }); })); });
         box.appendChild(gl); if (!S.length) { box.appendChild(btn('+ ' + t('lb_add_site'), 'block lbadd', function () { siteForm(''); })); return; } box.appendChild(el('h3', 'lbh', t('lb_sites')));
       }
-      var nw = B.workers(lab()).filter(function (w) { return !w.r.z && !B.rateOn(w.r, today()).r; }); if (nw.length) box.appendChild(btn('⚠ ' + t('fm_nowage', { n: nw.length }), 'block lbnowage', function () { if (nw.length === 1) { go('worker', { worker: nw[0].id, from: 'workers', month: '' }); workerForm(nw[0].id, {}); } else go('workers'); }));
+      var nw = B.workers(lab()).filter(function (w) { return !w.r.z && B.noWage(w.r, today()); });
+      var pj = piece().waiting(); if (pj.length) box.appendChild(btn('⚠ ' + t('pc_wait_n', { n: pj.length }), 'block lbnowage', function () { var x = pj[0]; go('site', { site: x.r.s, date: x.r.d }); piece().open(x.r.s, x.r.d, x.id); }));
+      if (nw.length) box.appendChild(btn('⚠ ' + t('fm_nowage', { n: nw.length }), 'block lbnowage', function () { if (nw.length === 1) { go('worker', { worker: nw[0].id, from: 'workers', month: '' }); workerForm(nw[0].id, {}); } else go('workers'); }));
       if (!S.length) {
         var e = el('div', 'lbempty'); e.appendChild(el('div', 'bigico', '👷')); e.appendChild(el('h3', null, t('lb_empty'))); e.appendChild(el('p', 'muted', t('lb_empty2'))); e.appendChild(btn('+ ' + t('lb_add_site'), 'primary block', function () { siteForm(''); })); box.appendChild(e); return;
       }
       function row(s) {
         var m = B.marks(lab(), s.id, today()), crew = B.crew(lab(), s.id, today()), n = 0, o = 0;
-        crew.forEach(function (w) { if (!m[w.id]) o++; else if (m[w.id][0] || m[w.id][1]) { n++; come[w.id] = 1; } });
+        crew.forEach(function (w) { if (!m[w.id] && B.rateOn(w.r, today()).k !== 'm') o++; else if (!m[w.id] || m[w.id][0] || m[w.id][1]) { n++; come[w.id] = 1; } });
         var bk = bookOf(s.id), st = status(s.id), pt = el('div', 'detail' + (st.due ? st.late ? ' late' : ' paytoday' : ''), '📅 ' + pdText(st));
         return press(item(ICON[typeOf(s.r)], '', s.r.n, [crew.length ? t('lb_n_present', { n: n }) + (o ? ' · ' + t('lb_n_open', { n: o }) : '') : t('lb_no_crew'), byText(s.id, today()), s.r.c && !st.due ? '' : pt, bk ? '📒 ' + bk.name : ''], due[s.id] ? money(due[s.id]) : '', 'out', t('lb_due')), function () { go('site', { site: s.id, date: today() }); });
       }
@@ -130,7 +135,7 @@
     }
     /* who came, in words; gives the number not marked */
     function counts(p, crew, m) {
-      var yes = 0, no = 0, open = 0; crew.forEach(function (w) { var x = m[w.id]; if (!x) open++; else if (x[0] || x[1]) yes++; else no++; });
+      var yes = 0, no = 0, open = 0; crew.forEach(function (w) { var x = m[w.id]; if (!x && !w.auto) open++; else if (!x || x[0] || x[1]) yes++; else no++; });
       p.appendChild(el('p', 'lbcount', [t('lb_n_present', { n: yes }), no ? t('lb_n_absent', { n: no }) : '', open ? t('lb_n_open', { n: open }) : ''].filter(Boolean).join(' · '))); return open;
     }
     /* a site that somebody else gave me: only its days */
@@ -147,6 +152,7 @@
           p.appendChild(row4(w.n, lines, w.ph && function () { h.call(w.ph, w.n); }, m[w.id], !can || own, function (v) { X.setMark(g, ui.date, w.id, v); F().marked(); render(); }));
         });
       }
+      piece().givenDay(p, id, g, ui.date, can, X, function () { F().marked(); render(); });
       if (wait) p.appendChild(el('p', 'dnote', '⏳ ' + t('fm_wait', { n: wait })));
       if (!g.closed) p.appendChild(btn('+ ' + t('lb_add_worker'), 'block', function () { newForGiven(id); })); box.appendChild(p);
     }
@@ -164,29 +170,30 @@
       head(s.n, s.c ? t('lb_closed') : '', function () { siteMenu(id); });
       var st = status(id); bigCard(t('lb_due'), money(B.r2(due)), ['📅 ' + pdName(B.sitePd(lab(), id, today())) + ' · ' + pdText(st), bk ? '📒 ' + bk.name : t('lb_no_book')]); var fn = F().shared(id);
       acts([['💰', t('lb_pay'), function () { payForm(id, ''); }, '', 'lbpay'], ['💵', t('lb_advance'), function () { advForm(id, ''); }], ['📤', t('lb_sheet'), function () { sheetForm(id, ''); }], ['👥', t('fm_share') + (fn ? ' (' + fn + ')' : ''), function () { h.sites() ? h.sites().share(id) : h.toast(t('need_signin')); }]]);
-      var crew = B.crew(lab(), id, ui.date), m = B.marks(lab(), id, ui.date), p = el('div', 'panel lbday');
+      var crew = B.crew(lab(), id, ui.date), m = B.marks(lab(), id, ui.date), p = el('div', 'panel lbday'); crew.forEach(function (w) { w.auto = B.rateOn(w.r, ui.date).k === 'm'; });      // paid by month: no mark = worked
       dayNav(p, '');
       if (!crew.length) p.appendChild(el('p', 'muted', t('lb_no_crew')));
       else {
         var open = counts(p, crew, m), bt = byText(id, ui.date); if (bt) p.appendChild(el('p', 'dnote lbby', bt));
-        if (open) { var ab = btn('✓ ' + t('lb_all'), 'block lball', function () { crew.forEach(function (w) { if (m[w.id]) return; var e = B.elsewhere(lab(), w.id, ui.date, id).n; if (e < 1) B.mark(lab(), id, ui.date, w.id, [e ? 0.5 : 1, 0]); }); done(); }); ab.title = t('lb_all_note'); p.appendChild(ab); }
+        if (open) { var ab = btn('✓ ' + t('lb_all'), 'block lball', function () { crew.forEach(function (w) { if (m[w.id] || w.auto) return; var e = B.elsewhere(lab(), w.id, ui.date, id).n; if (e < 1) B.mark(lab(), id, ui.date, w.id, [e ? 0.5 : 1, 0]); }); done(); }); ab.title = t('lb_all_note'); p.appendChild(ab); }
         crew.forEach(function (w) { p.appendChild(markRow(id, w, m[w.id])); });
       }
+      if (crew.length) piece().day(p, id, ui.date);
       p.appendChild(btn('+ ' + t('lb_add_worker'), 'block', function () { addWorker(id); })); box.appendChild(p);
       var ps = B.list(lab(), 'p').filter(function (x) { return x.r.s === id; }); if (ps.length) payList(ps, '');
     }
     function markRow(id, w, x) {
-      var date = ui.date, lines = [], e = B.elsewhere(lab(), w.id, date, id), q = B.rateOn(w.r, date);
-      lines.push(el('div', 'detail', [w.r.j, q.r ? money(q.r) : t('lb_no_wage')].filter(Boolean).join(' · ')));
+      var date = ui.date, lines = [], e = B.elsewhere(lab(), w.id, date, id);
+      lines.push(el('div', 'detail', [w.r.j, payText(w.r, date)].filter(Boolean).join(' · ')));
       if (e.n) lines.push(el('div', 'detail' + (x && x[0] + e.n > 1 ? ' late' : ''), (x && x[0] + e.n > 1 ? '⚠ ' : '') + t('lb_also', { n: nn(e.n), s: e.at.join(', ') })));
       function set(v) { B.mark(lab(), id, date, w.id, v); if (v && v[0] && v[0] + e.n > 1) h.toast(t('lb_too_much', { w: w.r.n })); done(); }
-      return row4(w.r.n, lines, function () { go('worker', { worker: w.id, from: 'site', month: '' }); }, x, false, set);
+      return row4(w.r.n, lines, function () { go('worker', { worker: w.id, from: 'site', month: '' }); }, x, false, set, w.auto);
     }
     /* a name and the four buttons: full, half, absent, overtime */
-    function row4(name, lines, open, x, shut, set) {
+    function row4(name, lines, open, x, shut, set, auto) {
       var r = el('div', 'lbrow'), me = el('div', 'meta'), g = el('div', 'lbseg'); me.appendChild(el('div', 'title', name)); lines.forEach(function (l) { me.appendChild(l); }); if (open) press(me, open); r.appendChild(me);
       [[1, '✓', 'lb_full', 'y'], [0.5, '½', 'lb_half', 'f'], [0, '✗', 'lb_absent', 'n']].forEach(function (o) {
-        var on = !!x && x[0] === o[0], b = btn(o[1], 'lbm ' + o[3] + (on ? ' on' : ''), function () { h.buzz(); set(on && !x[1] ? null : [o[0], o[0] ? (x ? x[1] : 0) : 0]); });
+        var on = !!x && x[0] === o[0], b = btn(o[1], 'lbm ' + o[3] + (on ? ' on' : auto && !x && o[0] === 1 ? ' auto' : ''), function () { h.buzz(); set(on && !x[1] ? null : [o[0], o[0] ? (x ? x[1] : 0) : 0]); });
         b.disabled = !!shut; b.setAttribute('aria-label', name + ': ' + t(o[2])); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = t(o[2]); g.appendChild(b);
       });
       var ob = btn(x && x[1] ? '+' + x[1] : '⏱', 'lbm o' + (x && x[1] ? ' on' : ''), function () { otForm(name, x, set); }); ob.disabled = !!shut; ob.setAttribute('aria-label', name + ': ' + t('lb_ot')); ob.title = t('lb_ot'); g.appendChild(ob); r.appendChild(g); return r;
@@ -209,26 +216,32 @@
         ul.textContent = ''; var f = ui.q.trim().toLowerCase();
         W.slice().sort(function (a, b) { return (a.r.z || 0) - (b.r.z || 0); }).forEach(function (w) {
           if (f && (w.r.n + ' ' + w.r.ph + ' ' + w.r.j).toLowerCase().indexOf(f) < 0) return; var left = B.total(S[w.id], 'left');
-          ul.appendChild(press(item(w.r.n.charAt(0).toUpperCase(), '', w.r.n, [[w.r.j, w.r.z ? t('lb_left') : w.r.s.filter(rec).map(siteName).join(', '), !w.r.z && !B.rateOn(w.r, today()).r ? '⚠ ' + t('lb_no_wage') : ''].filter(Boolean).join(' · ')], left ? money(Math.abs(left)) : '', left < 0 ? 'in' : 'out', t(left < 0 ? 'lb_he_owes' : 'lb_to_get')), function () { go('worker', { worker: w.id, from: 'workers', month: '' }); }));
+          ul.appendChild(press(item(w.r.n.charAt(0).toUpperCase(), '', w.r.n, [[w.r.j, w.r.z ? t('lb_left') : w.r.s.filter(rec).map(siteName).join(', '), !w.r.z ? (B.noWage(w.r, today()) ? '⚠ ' : '') + payText(w.r, today()) : ''].filter(Boolean).join(' · ')], left ? money(Math.abs(left)) : '', left < 0 ? 'in' : 'out', t(left < 0 ? 'lb_he_owes' : 'lb_to_get')), function () { go('worker', { worker: w.id, from: 'workers', month: '' }); }));
         });
         if (!ul.children.length) ul.appendChild(el('li', 'muted', t('d_none_here')));
       }
       draw(); box.appendChild(ul); box.appendChild(btn('+ ' + t('lb_add_worker'), 'block', function () { addWorker(''); }));
     }
 
+    function withDate(li, d) { li.querySelector('.meta').appendChild(el('div', 'detail', h.fmtDate(d) + ' · ' + weekday(d))); return li; }
+    /* first and last day of a month of the calendar in use */
+    function monthRange(key) { var cal = h.cal(), d = today(); function first(x) { while (cal.monthKey(L.addDaysStr(x, -1)) === cal.monthKey(x)) x = L.addDaysStr(x, -1); return x; } d = first(d); while (cal.monthKey(d) > key) d = first(L.addDaysStr(d, -1)); while (cal.monthKey(d) < key) { var n = L.addDaysStr(d, 1); while (cal.monthKey(n) === cal.monthKey(d)) n = L.addDaysStr(n, 1); d = n; } var e = d; while (cal.monthKey(L.addDaysStr(e, 1)) === key) e = L.addDaysStr(e, 1); return [d, e]; }
     function worker() {
       var id = ui.worker, w = rec(id), S = B.sums(lab(), '', today())[id] || {}, left = B.total(S, 'left'), q = B.rateOn(w, today()), num = w.ph.replace(/[^+0-9]/g, ''), cal = h.cal();
       head(w.n, [w.j, w.ph].filter(Boolean).join(' · '), function () { workerMenu(id); });
       var by = Object.keys(S).filter(function (s) { return S[s].left; });
-      bigCard(t(left < 0 ? 'lb_he_owes' : 'lb_to_get'), money(Math.abs(left)), [by.length > 1 ? by.map(function (s) { return siteName(s) + ': ' + money(S[s].left); }).join(' · ') : '', q.r ? t('lb_wage') + ': ' + money(q.r) : t('lb_no_wage'), w.pd ? '📅 ' + pdName(w.pd) : ''].filter(Boolean), left < 0);
+      bigCard(t(left < 0 ? 'lb_he_owes' : 'lb_to_get'), money(Math.abs(left)), [by.length > 1 ? by.map(function (s) { return siteName(s) + ': ' + money(S[s].left); }).join(' · ') : '', q.k ? payText(w, today()) : q.r ? t('lb_wage') + ': ' + money(q.r) : t('lb_no_wage'), w.pd ? '📅 ' + pdName(w.pd) : ''].filter(Boolean), left < 0);
       acts([left > 0 && ['💰', t('lb_pay'), function () { payForm('', id); }, '', 'lbpay'], ['💵', t('lb_advance'), function () { advForm('', id); }], num && ['📞', t('call'), null, 'tel:' + num], ['🏦', t('bk_bank') + (h.bank.of(person(id)).length ? '' : ' +'), function () { h.bank.manage(person(id)); }], ['✏️', t('d_edit'), function () { workerForm(id, {}); }], ['📤', t('lb_sheet'), function () { sheetForm('', id); }]]);
       if (!ui.month) ui.month = cal.monthKey(today());
       var p = el('div', 'panel'), nav = el('div', 'monthnav'), ul = el('ul', 'list lbdays'), rows = [], days = 0, ot = 0, earned = 0;
       [['‹', -1], null, ['›', 1]].forEach(function (x) { nav.appendChild(x ? btn(x[0], 'icon', function () { ui.month = cal.shiftMonth(ui.month, x[1]); render(); }) : el('strong', null, cal.monthLabel(ui.month, h.state().settings.lang))); }); p.appendChild(nav);
-      B.list(lab(), 'd').forEach(function (d) { var m = d.r.m[id]; if (!m || cal.monthKey(d.r.d) !== ui.month) return; days += m[0]; ot += m[1]; var g = B.wage(w, d.r.d, m); earned += g; rows.push({ d: d.r.d, s: d.r.s, m: m, g: g }); });
-      rows.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+      var mr = monthRange(ui.month); B.ledger(lab(), id, mr[0], mr[1]).forEach(function (r) { if (r.t === 'day') { days += r.m[0]; ot += r.m[1]; } earned += r.g; rows.unshift(r); });
       p.appendChild(el('p', 'lbcount', rows.length ? t('lb_days') + ': ' + B.r2(days) + (ot ? ' · ' + t('lb_ot') + ': ' + B.r2(ot) + ' ' + t('lb_hours') : '') + ' · ' + money(B.r2(earned)) : t('lb_no_days')));
-      rows.forEach(function (r) { var c = r.m[0] === 1 ? 'y' : r.m[0] ? 'f' : 'n'; ul.appendChild(press(item(r.m[0] === 1 ? '✓' : r.m[0] ? '½' : '✗', 'lbi ' + c, h.fmtDate(r.d) + ' · ' + weekday(r.d), [siteName(r.s) + (r.m[1] ? ' · +' + r.m[1] + ' ' + t('lb_hours') : '')], money(r.g)), function () { if (rec(r.s)) go('site', { site: r.s, date: r.d }); })); });
+      rows.forEach(function (r) {
+        if (r.t === 'job') { ul.appendChild(withDate(piece().line({ id: r.id, r: r.j }, id), r.d)); return; }
+        if (r.t === 'sal') { ul.appendChild(item('🗓️', '', t('pk_sal'), [siteName(r.s)], money(r.g))); return; }
+        var c = r.m[0] === 1 ? 'y' : r.m[0] ? 'f' : 'n'; ul.appendChild(press(item(r.m[0] === 1 ? '✓' : r.m[0] ? '½' : '✗', 'lbi ' + c, h.fmtDate(r.d) + ' · ' + weekday(r.d), [siteName(r.s) + (r.m[1] ? ' · +' + r.m[1] + ' ' + t('lb_hours') : '')], r.g ? money(r.g) : ''), function () { if (rec(r.s)) go('site', { site: r.s, date: r.d }); }));
+      });
       p.appendChild(ul); box.appendChild(p);
       var ps = B.list(lab(), 'p').filter(function (x) { return x.r.w[id]; }); if (ps.length) payList(ps, id);
     }
@@ -268,10 +281,11 @@
     }
     function siteMenu(id) {
       var s = rec(id), inUse = B.used(lab(), id);
-      h.actionSheet(s.n, [{ label: '✏️ ' + t('lb_edit_site'), run: function () { siteForm(id); } },
+      h.actionSheet(s.n, [{ label: '✏️ ' + t('lb_edit_site'), run: function () { siteForm(id); } }, { label: '👥 ' + t('pc_teams') + ' (' + Object.keys(piece().teams(id)).length + ')', run: function () { piece().manageTeams(id); } },
         { label: s.c ? '🔓 ' + t('lb_reopen') : '🔒 ' + t('lb_close'), run: function () {
           var due = 0; if (!s.c) B.dues(lab(), today(), id, '').rows.forEach(function (r) { due += r.due; });
-          if (due && !window.confirm(t('lb_close_due', { a: money(B.r2(due)) }))) return; var r = clone(s); if (s.c) delete r.c; else r.c = 1; B.put(lab(), id, r); if (r.c) ui.page = 'home'; done(); } }
+          if (due && !window.confirm(t('lb_close_due', { a: money(B.r2(due)) }))) return; var sal = s.c ? [] : B.workers(lab()).filter(function (w) { var q = B.rateOn(w.r, today()); return q.k === 'm' && q.s === id; }); if (sal.length && !window.confirm(t('pk_close_m', { n: sal.map(function (w) { return w.r.n; }).join(', ') }))) return; sal.forEach(function (w) { var x = clone(w.r); if (B.stopPay(x, today())) B.put(lab(), w.id, x); });
+          var r = clone(s); if (s.c) delete r.c; else r.c = 1; B.put(lab(), id, r); if (r.c) ui.page = 'home'; done(); } }
       ].concat(inUse ? [] : [{ label: t('delete'), danger: true, run: function () { if (window.confirm(t('lb_del_q', { n: s.n }))) { B.drop(lab(), id); ui.page = 'home'; done(); } } }]));
     }
 
@@ -288,7 +302,7 @@
       });
     }
     function workerForm(id, pre) {
-      var w = id ? rec(id) : pre, at = (w.s || []).slice(), cur = id ? B.rateOn(w, today()) : { r: 0 }, lastO = id && w.rt.length ? w.rt.filter(function (x) { return x.d <= today(); }).slice(-1)[0] : null, oldO = lastO ? lastO.o : 0;
+      var w = id ? rec(id) : pre, at = (w.s || []).slice(), cur = id ? B.rateOn(w, today()) : { r: 0, k: '' }, lastO = id && w.rt.length ? w.rt.filter(function (x) { return x.d <= today(); }).slice(-1)[0] : null, oldO = lastO ? lastO.o : 0;
       var open = B.sites(lab()).filter(function (s) { return !s.r.c || at.indexOf(s.id) >= 0; }); if (!id && !at.length && open.length === 1) at = [open[0].id];
       form(t(id ? 'lb_edit_worker' : 'lb_add_worker'), '', function (m, sv, dirty) {
         var n = text(w.n, 60, t('d_name')), ph = text(w.ph, 30, t('phone') + ' (' + t('optional') + ')', 'tel'), j = text(w.j, 40, t('lb_job') + ' (' + t('optional') + ')'), a = number(cur.r, ''), o = number(oldO, ''), from = today(), F = el('div'), jc = el('div', 'chips lbjobs'), sc = el('div', 'chips');
@@ -296,23 +310,35 @@
         var types = {}; at.forEach(function (x) { types[typeOf(rec(x))] = 1; }); var jobs = jobList(Object.keys(types).length ? Object.keys(types) : ['con']);
         function jl() { Array.prototype.forEach.call(jc.children, function (b) { b.classList.toggle('on', b.textContent.toLowerCase() === j.value.trim().toLowerCase()); }); }
         jobs.forEach(function (x) { jc.appendChild(btn(x, '', function () { j.value = x; dirty(); jl(); })); }); j.addEventListener('input', jl); jl(); m.appendChild(jc);
-        var two = el('div', 'lbtwo'); field(two, t('lb_wage'), a); field(two, t('lb_otr'), o); m.appendChild(two);
-        var db = btn(h.fmtDate(from), 'whenbtn', function () { h.pickDate(t('lb_from'), from, function (v) { from = v; db.textContent = h.fmtDate(v); dirty(); }); }); field(F, t('lb_from'), db); F.appendChild(el('p', 'dnote', t('lb_from_note'))); m.appendChild(F);
-        function look() { o.placeholder = t('lb_otr_ph', { a: B.r2((parseFloat(a.value) || 0) / 8) }); F.hidden = !id || !w.rt.length || !cur.r || (B.r2(parseFloat(a.value) || 0) === cur.r && B.r2(parseFloat(o.value) || 0) === oldO); } a.addEventListener('input', look); o.addEventListener('input', look); look();
+        /* by day, month or piece */
+        var kd = cur.k === 'x' ? '' : cur.k, K = select([['', t('pk_d')], ['m', t('pk_m')], ['p', t('pk_p')]], kd), sal = number(cur.a, ''), Q = select(['30', '26'].map(function (n) { return [n, t('pk_q', { n: n })]; }), String(cur.q || 30)), HS = select(B.sites(lab()).filter(function (s) { return !s.r.c || s.id === cur.s; }).map(function (s) { return [s.id, s.r.n]; }), cur.s || at[0] || ''), mb = el('div', 'pcbox'), pn = el('p', 'dnote'); field(m, t('pk'), K);
+        var two = el('div', 'lbtwo'); var af = field(two, t('lb_wage'), a); var of = field(two, t('lb_otr'), o); field(mb, t('pk_salary'), sal); field(mb, t('pk_absent'), Q); field(mb, t('pk_home'), HS); m.appendChild(mb); m.appendChild(two); m.appendChild(pn);
+        var db = btn(h.fmtDate(from), 'whenbtn', function () { h.pickDate(t('lb_from'), from, function (v) { from = v; db.textContent = h.fmtDate(v); dirty(); }); }); var ff = field(F, t('lb_from'), db); F.appendChild(el('p', 'dnote', t('lb_from_note'))); m.appendChild(F);
+        function val(i) { return B.r2(parseFloat(i.value) || 0); }
+        function want() { return K.value === 'm' ? { k: 'm', a: val(sal), q: +Q.value, c: cur.k === 'm' ? cur.c : h.cal().id === 'ethiopian' ? 'e' : 'g', s: HS.value, o: val(o) } : K.value === 'p' ? { k: 'p' } : { r: val(a), o: val(o) }; }
+        function same() { var v = want(); return (v.k || '') === cur.k && (v.k === 'm' ? v.a === cur.a && v.q === cur.q && v.s === cur.s && v.o === oldO : v.k === 'p' ? true : v.r === cur.r && v.o === oldO); }
+        function first() { return !id || !w.rt.length || (!cur.r && !cur.k && w.rt.length < 2); }      // nothing was known about his pay yet
+        /* only a salary so far: its first day can be corrected; another amount counts from today */
+        var start = id && w.rt.length === 1 && cur.k === 'm' ? w.rt[0].d : '', was = null;
+        function look() {
+          if (start && same() !== was) { was = same(); from = was ? start : today(); db.textContent = h.fmtDate(from); }
+          var k = K.value; mb.hidden = k !== 'm'; af.hidden = k === 'm'; two.hidden = k === 'p'; two.classList.toggle('one', k === 'm'); pn.hidden = !k; pn.textContent = k ? t('pk_' + k + '_note') : '';
+          o.placeholder = t('lb_otr_ph', { a: B.r2((k === 'm' ? val(sal) / +Q.value : val(a)) / 8) }); F.hidden = start && was ? false : same() || (first() && k !== 'm'); ff.firstChild.textContent = t(first() || (start && was) ? 'pk_since' : k === cur.k && !k ? 'lb_from' : 'pk_from'); F.lastChild.hidden = first() || !!(start && was);
+        } [a, o, sal].forEach(function (x) { x.addEventListener('input', look); }); [K, Q, HS].forEach(function (x) { x.addEventListener('change', look); }); look();
         if (open.length) { open.forEach(function (s) { var b = btn(s.r.n, at.indexOf(s.id) >= 0 ? 'on' : '', function () { var i = at.indexOf(s.id); if (i < 0) at.push(s.id); else at.splice(i, 1); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', i < 0 ? 'true' : 'false'); dirty(); }); b.setAttribute('aria-pressed', at.indexOf(s.id) >= 0 ? 'true' : 'false'); sc.appendChild(b); }); field(m, t('lb_works_at'), sc); }
         var pd = pdField(m, w.pd || null, true, dirty);
         if (!id) setTimeout(function () { (w.n ? a : n).focus(); }, 60);
         return function () {
-          var v = n.value.trim(), r = B.r2(parseFloat(a.value) || 0), x = B.r2(parseFloat(o.value) || 0); if (!v) { n.focus(); return t('required'); } if (r < 0 || x < 0) return t('d_need_amt'); var day = pd(); if (day === false) return t('pd_bad');
+          var v = n.value.trim(), y = want(); if (!v) { n.focus(); return t('required'); } if (y.r < 0 || y.o < 0) return t('d_need_amt'); if (y.k === 'm') { if (!(y.a > 0)) { sal.focus(); return t('pk_need_sal'); } if (!y.s) return t('pk_need_home'); if (at.indexOf(y.s) < 0) at.push(y.s); } var day = pd(); if (day === false) return t('pd_bad');
           var q = { k: 'w', n: v, ph: ph.value, j: j.value, s: at, rt: id ? clone(w.rt) : [] }; if (w.z) q.z = 1; if (day) q.pd = day;
-          if (r !== cur.r || x !== oldO || !q.rt.length) { if (id && !cur.r && q.rt.length < 2) q.rt = []; B.setRate(q, from, r, x); }      // the first wage counts for the days already marked
+          if (!same() || !q.rt.length || (start && from !== start)) { if (first() || (start && same())) q.rt = []; B.setPay(q, from, y); }      // the first wage counts for the days already marked
           var k = id || B.newId('w'); B.put(lab(), k, B.clean(q)); if (id && w.n !== v) h.bank.renamed(id, v); done(); return null;
         };
       });
     }
     function workerMenu(id) {
       var w = rec(id);
-      h.actionSheet(w.n, [{ label: '✏️ ' + t('lb_edit_worker'), run: function () { workerForm(id, {}); } }, { label: w.z ? '↩ ' + t('lb_return') : '🚪 ' + t('lb_leave'), run: function () { var r = clone(w); if (w.z) delete r.z; else r.z = 1; B.put(lab(), id, r); done(); } }]
+      h.actionSheet(w.n, [{ label: '✏️ ' + t('lb_edit_worker'), run: function () { workerForm(id, {}); } }, { label: w.z ? '↩ ' + t('lb_return') : '🚪 ' + t('lb_leave'), run: function () { var r = clone(w); if (w.z) { delete r.z; B.resumePay(r, today()); } else { r.z = 1; B.stopPay(r, today()); } B.put(lab(), id, r); done(); } }]
         .concat(B.used(lab(), id) ? [] : [{ label: t('delete'), danger: true, run: function () { if (window.confirm(t('lb_del_q', { n: w.n }))) { B.drop(lab(), id); done(); } } }]));
     }
     function otForm(name, x, set) {
@@ -326,7 +352,7 @@
     /* make a payment and its entry in the book */
     function record(p, book, party, how) {
       p.k = 'p'; var c = B.clean(p); if (!c) return '';
-      var cash = cashOf(c); if (book && cash) c.e = h.cash(book, { amount: cash, date: c.d, time: c.t, note: [siteName(c.s), c.y === 'adv' ? t('lb_advance') : t('lb_wages_note', { d: h.fmtDate(c.to) }), party ? '' : names(c), c.n].filter(Boolean).join(' · '), party: party, mode: how.mode, acc: party ? (c.w[Object.keys(c.w)[0]] || [])[2] || '' : '', photos: how.photos() }) || 0;
+      var cash = cashOf(c); if (book && cash) c.e = h.cash(book, { amount: cash, date: c.d, time: c.t, note: [siteName(c.s), c.y === 'adv' ? t('lb_advance') : t('lb_wages_note', { d: h.fmtDate(c.to) }), party ? '' : names(c), c.n].filter(Boolean).join(' · '), party: party, mode: how.mode, acc: party ? (c.w[c.r || Object.keys(c.w)[0]] || [])[2] || '' : '', photos: how.photos() }) || 0;
       var id = B.newId('p'); B.put(lab(), id, c); return id;
     }
     function undo(ids) { ids.forEach(function (id) { var p = rec(id); if (!p) return; if (p.e) h.removeEntry(p.e); B.drop(lab(), id); }); done(); }
@@ -360,7 +386,11 @@
         var tb = btn(h.fmtDate(to), 'whenbtn', function () { h.pickDate(t('lb_up_to'), to, function (v) { to = v > today() ? today() : v; tb.textContent = h.fmtDate(to); dirty(); load(); }); }); field(m, t('lb_up_to'), tb);
         if (st && st.due && st.to && Object.keys(st.rows).some(function (w) { return !rec(w).pd; })) { to = st.to; tb.textContent = h.fmtDate(to); } else if (!st) { B.dues(lab(), to, '', workerId).rows.forEach(function (r) { var x = status(r.s), p = rec(workerId).pd, k = p ? B.lastPayday(p, today(), h.cal()) : -1, d = !x.rows[workerId] ? '' : p ? B.payday(p, k, h.cal()) : x.to; if (d && (to === today() || d > to)) to = d; }); tb.textContent = h.fmtDate(to); }
         if (st && st.to) m.appendChild(el('p', 'dnote', '📅 ' + t('pd_period', { p: pdName(B.sitePd(lab(), siteId, today())), a: h.fmtDate(st.from), b: h.fmtDate(st.to) })));
-        var W2 = how(m, function () { return workerId ? person(workerId) : null; }, dirty, siteId ? function () { rows.forEach(function (r) { r.bk.draw(); }); } : null); m.appendChild(list); m.appendChild(none); m.appendChild(tot);
+        var W2 = how(m, function () { return workerId ? person(workerId) : null; }, dirty, siteId ? function () { rows.forEach(function (r) { r.bk.draw(); }); if (LB) LB.fresh(); } : null);
+        var TM = siteId ? piece().teams(siteId) : {}, tk = Object.keys(TM).filter(function (g) { return TM[g].m.length > 1 && rec(TM[g].l); }), RC = tk.length ? select([['', t('pc_to_each')]].concat(tk.map(function (g) { return [g, t('pc_to_leader', { n: rec(TM[g].l).n, g: TM[g].n })]; })), '') : null, LB = null;
+        function team() { return RC && RC.value ? TM[RC.value] : null; }
+        if (RC) { field(m, t('pc_to'), RC); LB = h.bank.field({ who: function () { var g = team(); return g ? person(g.l) : null; }, mode: function () { return team() ? W2.mode() : ''; }, pick: dirty }); m.appendChild(LB.node); RC.addEventListener('change', function () { var g = team(); rows.forEach(function (r) { r.c.checked = g ? g.m.indexOf(r.w) >= 0 : true; r.bk.draw(); }); LB.fresh(); sum(); }); }
+        m.appendChild(list); m.appendChild(none); m.appendChild(tot);
         var b = select((siteId ? [] : [['own', t('lb_own_book')]]).concat(bookOpts(), [['', t('lb_no_book')]]), siteId ? bookId(siteId) : 'own'); field(m, t('lb_book'), b);
         var WH = h.when(today(), L.nowTime(), dirty); field(m, t('lb_paid_on'), WH.node); var N = text('', 80, t('d_note') + ' (' + t('optional') + ')'); m.appendChild(N); var PH = photos(m, b); PH.look();
         function load() {
@@ -368,7 +398,7 @@
           rows.forEach(function (r) {
             var l = el('div', 'lbpr'), c = el('input'), me = el('label', 'meta'), i = number(r.due, '0'), nt = el('div', 'detail late'); c.type = 'checkbox'; c.checked = !st || !st.due || !rec(r.w).pd || !!st.rows[r.w]; c.id = 'lp' + r.w + r.s; me.htmlFor = c.id;
             me.appendChild(el('div', 'title', siteId ? rec(r.w).n : siteName(r.s))); me.appendChild(el('div', 'detail', t('lb_to_get') + ': ' + money(r.due))); Object.keys(r.off).forEach(function (s) { me.appendChild(el('div', 'detail', '− ' + t('lb_off', { a: money(r.off[s]), s: siteName(s) }))); }); me.appendChild(nt);
-            i.setAttribute('aria-label', (siteId ? rec(r.w).n : siteName(r.s)) + ': ' + t('amount')); r.c = c; r.i = i; r.nt = nt; c.addEventListener('change', sum); i.addEventListener('input', sum); l.appendChild(c); l.appendChild(me); l.appendChild(i); list.appendChild(l); if (siteId) { r.bk = h.bank.field({ who: function () { return person(r.w); }, mode: W2.mode, pick: dirty }); l.appendChild(r.bk.node); }
+            i.setAttribute('aria-label', (siteId ? rec(r.w).n : siteName(r.s)) + ': ' + t('amount')); r.c = c; r.i = i; r.nt = nt; c.addEventListener('change', sum); i.addEventListener('input', sum); l.appendChild(c); l.appendChild(me); l.appendChild(i); list.appendChild(l); if (siteId) { r.bk = h.bank.field({ who: function () { return person(r.w); }, mode: function () { return team() ? '' : W2.mode(); }, pick: dirty }); l.appendChild(r.bk.node); }
           });
           if (!rows.length) list.appendChild(el('p', 'muted', t('lb_nobody'))); none.hidden = !D.none; none.textContent = D.none ? t('lb_none_left', { n: D.none }) : ''; sum();
         }
@@ -379,9 +409,10 @@
           var by = {}, n = 0; rows.forEach(function (r) { if (!r.c.checked || !(val(r) > 0 || Object.keys(r.off).length)) return; (by[r.s] = by[r.s] || {})[r.w] = [val(r), r.off]; n += val(r); });
           var S = Object.keys(by); if (!S.length) return t('lb_pick_one');
           if (b.value === 'own' && S.some(function (s) { return !bookId(s) && rec(s) && rec(s).b; })) return t('lb_book_gone');
-          function accOf(r) { return siteId ? r.bk.value() : W2.acc(); } var used = rows.filter(function (r) { return (by[r.s] || {})[r.w] && val(r) > 0; }); if (!W2.sure(used.map(function (r) { return [rec(r.w).n, accOf(r)]; }))) return undefined;
-          used.forEach(function (r) { var a = h.bank.ref(accOf(r)); if (a) by[r.s][r.w].push(a); });
-          var ids = S.map(function (s) { var k = Object.keys(by[s]); return record({ y: 'pay', s: s, d: WH.date(), t: WH.time(), to: to, n: N.value, w: by[s] }, b.value === 'own' ? bookId(s) : b.value, k.length === 1 ? rec(k[0]).n : '', { mode: W2.mode(), photos: PH.take }); }); PH.done();
+          var tg = team(), lead = tg ? tg.l : ''; if (lead && (!by[siteId][lead])) lead = Object.keys(by[siteId])[0];
+          function accOf(r) { return tg ? (r.w === lead ? LB.value() : null) : siteId ? r.bk.value() : W2.acc(); } var used = rows.filter(function (r) { return (by[r.s] || {})[r.w] && val(r) > 0; }); if (!W2.sure(tg ? [[rec(lead).n, LB.value()]] : used.map(function (r) { return [rec(r.w).n, accOf(r)]; }))) return undefined;
+          used.forEach(function (r) { var a = h.bank.ref(accOf(r)); if (a) by[r.s][r.w].push(a); }); if (tg && !N.value.trim()) N.value = t('pc_to_note', { g: tg.n, n: rec(lead).n });
+          var ids = S.map(function (s) { var k = Object.keys(by[s]); return record({ y: 'pay', r: lead, s: s, d: WH.date(), t: WH.time(), to: to, n: N.value, w: by[s] }, b.value === 'own' ? bookId(s) : b.value, lead ? rec(lead).n : k.length === 1 ? rec(k[0]).n : '', { mode: W2.mode(), photos: PH.take }); }); PH.done();
           done(); h.toast(t('lb_paid_toast', { a: money(B.r2(n)) }), { label: t('undo'), run: function () { undo(ids); } }); return null;
         };
       });
@@ -405,7 +436,7 @@
       var p = rec(id); if (!p) return; var e = p.e ? h.entry(p.e) : null, ov = el('div', 'overlay open sheetov'), m = el('div', 'modal');
       function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
       m.appendChild(el('h2', null, t(p.y === 'adv' ? 'lb_advance' : 'lb_paid') + ': ' + money(cashOf(p))));
-      m.appendChild(el('p', 'muted', [siteName(p.s), h.fmtDate(p.d) + (p.t ? ' ' + h.fmtTime(p.t) : ''), p.y === 'pay' ? t('lb_wages_note', { d: h.fmtDate(p.to) }) : '', e ? '📒 ' + e.b.name + (e.e.mode ? ' · ' + t('mode_' + e.e.mode) : '') : t('lb_no_book'), p.n].filter(Boolean).join(' · ')));
+      m.appendChild(el('p', 'muted', [siteName(p.s), h.fmtDate(p.d) + (p.t ? ' ' + h.fmtTime(p.t) : ''), p.y === 'pay' ? t('lb_wages_note', { d: h.fmtDate(p.to) }) : '', p.r && rec(p.r) ? '👥 → ' + rec(p.r).n : '', e ? '📒 ' + e.b.name + (e.e.mode ? ' · ' + t('mode_' + e.e.mode) : '') : t('lb_no_book'), p.n].filter(Boolean).join(' · ')));
       var l = el('div', 'lbpaylist'); Object.keys(p.w).forEach(function (w) { var r = el('div', 'lbpr'), me = el('div', 'meta'); me.appendChild(el('div', 'title', rec(w) ? rec(w).n : '–')); if (p.w[w][2]) me.appendChild(el('div', 'detail', '🏦 ' + h.bank.label(p.w[w][2]))); Object.keys(p.w[w][1] || {}).forEach(function (s) { me.appendChild(el('div', 'detail', '− ' + t('lb_off', { a: money(p.w[w][1][s]), s: siteName(s) }))); }); r.appendChild(me); r.appendChild(el('b', null, money(p.w[w][0]))); l.appendChild(r); }); m.appendChild(l); if (e) h.thumbs(m, e.e.photos);
       m.appendChild(btn(t('delete'), 'danger block', function () { if (e && !h.canChange(e)) { h.toast(h.rights(e.b)); return; } if (!window.confirm(t('lb_del_pay'))) return; close(); undo([id]); }));
       m.appendChild(btn(t('close'), 'block', close)); ov.addEventListener('click', function (x) { if (x.target === ov) close(); }); ov.appendChild(m); document.body.appendChild(ov);
@@ -439,15 +470,16 @@
     function model(from, to, siteId, workerId) {
       var D = data(from, to, siteId, workerId), secs = [], name = workerId ? rec(workerId).n : siteId ? siteName(siteId) : t('lb_all_sites'), M = function (n) { return n ? money(n) : ''; };
       if (workerId) {
-        var w = rec(workerId), rs = [], ps = [];
-        B.list(lab(), 'd').forEach(function (d) { var m = d.r.m[workerId]; if (m && d.r.d >= from && d.r.d <= to) rs.push([d.r.d, d.r.s, m]); }); rs.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+        var rs = [], ps = [];
+        rs = B.ledger(lab(), workerId, from, to);
         secs.push({ title: t('lb_attendance'), cols: [{ h: t('date'), w: 28 }, { h: t('lb_site'), w: 24 }, { h: t('lb_days'), w: 12, n: true }, { h: t('lb_ot_short'), w: 12, n: true }, { h: t('lb_earned'), w: 22, n: true }],
-          rows: rs.map(function (r) { return { cells: [{ a: h.fmtDate(r[0]), b: weekday(r[0]) }, siteName(r[1]), nn(r[2][0]), r[2][1] ? String(r[2][1]) : '', money(B.wage(w, r[0], r[2]))] }; }).concat([{ bold: true, cells: [t('total'), '', String(D.sum.days), D.sum.ot ? String(D.sum.ot) : '', money(D.sum.earned)] }]) });
+          rows: rs.map(function (r) { return { cells: [r.t === 'sal' ? t('pk_sal') : { a: h.fmtDate(r.d), b: r.t === 'job' ? r.j.n + ' · ' + piece().qtyText(r.j) + (r.j.p ? ' × ' + money(r.j.p) : '') : weekday(r.d) }, siteName(r.s), r.m ? nn(r.m[0]) : '', r.m && r.m[1] ? String(r.m[1]) : '', r.g ? money(r.g) : ''] }; }).concat([{ bold: true, cells: [t('total'), '', String(D.sum.days), D.sum.ot ? String(D.sum.ot) : '', money(D.sum.earned)] }]) });
         B.list(lab(), 'p').filter(function (p) { return p.r.w[workerId] && p.r.d >= from && p.r.d <= to; }).sort(byDay).reverse().forEach(function (p) { ps.push({ cells: [h.fmtDate(p.r.d), { a: t(p.r.y === 'adv' ? 'lb_advance' : 'lb_paid'), b: p.r.n }, siteName(p.r.s), money(p.r.w[workerId][0])] }); });
         if (ps.length) secs.push({ title: t('lb_payments'), cols: [{ h: t('date'), w: 24 }, { h: t('details'), w: 30 }, { h: t('lb_site'), w: 24 }, { h: t('amount'), w: 22, n: true }], rows: ps });
       } else {
         secs.push({ title: t('lb_due'), cols: [{ h: t('lb_worker'), w: 23 }, { h: t('lb_days'), w: 9, n: true }, { h: t('lb_ot_short'), w: 8, n: true }, { h: t('lb_before'), w: 14, n: true }, { h: t('lb_earned'), w: 15, n: true }, { h: t('lb_advance'), w: 14, n: true }, { h: t('lb_paid'), w: 15, n: true }, { h: t('lb_left_to_pay'), w: 15, n: true }],
           rows: D.rows.map(function (r) { return { cells: [{ a: r.n, b: r.j }, r.days ? String(r.days) : '', r.ot ? String(r.ot) : '', M(r.left0), M(r.earned), M(r.adv), M(r.paid), money(r.left)] }; }).concat([{ bold: true, cells: [t('total'), String(D.sum.days), D.sum.ot ? String(D.sum.ot) : '', M(D.sum.left0), M(D.sum.earned), M(D.sum.adv), M(D.sum.paid), money(D.sum.left)] }]) });
+        var js = workList(from, to, siteId); if (js.length) secs.push({ title: t('pc_work'), cols: [{ h: t('date'), w: 15 }, { h: t('pc_kind'), w: 35 }, { h: t('pc_qty'), w: 16, n: true }, { h: t('pc_price0'), w: 16, n: true }, { h: t('amount'), w: 18, n: true }], rows: js.map(function (x) { return { cells: [h.fmtDate(x.r.d), { a: x.r.n, b: piece().whoText(x.r).replace('👥 ', '') }, piece().qtyText(x.r), M(x.r.p), M(B.jobTotal(x.r))] }; }).concat([{ bold: true, cells: [t('total'), '', '', '', money(B.r2(js.reduce(function (z, x) { return z + B.jobTotal(x.r); }, 0)))] }]) });
         var bl = bankList(D.rows); if (bl.length) secs.push({ title: t('bk_list'), cols: [{ h: t('bk_holder'), w: 27 }, { h: t('bk_bank'), w: 23 }, { h: t('bk_no'), w: 20 }, { h: t('lb_left_to_pay'), w: 15, n: true }, { h: '', w: 15 }], rows: bl.map(function (x) { return { cells: [{ a: x.a.own || x.r.n, b: x.a.own && x.a.own !== x.r.n ? x.r.n : '' }, x.a.bank, x.a.no, money(x.r.left), (x.a.v ? '✓ ' : '⚠ ') + t(x.a.v ? 'bk_ok' : 'bk_not')], color: ['', '', '', '', x.a.v ? 'in' : 'out'] }; }) });
         var G = grid(siteId, from, to), ds = days(from, to), cal = h.cal();
         for (var i = 0; i < ds.length; i += 16) (function (part) {
@@ -460,6 +492,7 @@
       return { title: t('lb_sheet_t') + ' – ' + name, meta: (off ? [[t('lb_due'), money(B.r2(due)) + ' (' + t('lb_off_other') + ')']] : []).concat([[t('period'), h.fmtDate(from) + ' – ' + h.fmtDate(to)], [t('prepared'), h.fmtDate(today()) + (h.myName() ? ' · ' + h.myName() : '')]]),
         totals: [[t('lb_days'), String(D.sum.days)], [t('lb_earned'), money(D.sum.earned)], [t('lb_advance') + ' + ' + t('lb_paid'), money(B.r2(D.sum.adv + D.sum.paid))], [t('lb_left_to_pay'), money(D.sum.left), 'out']], sections: secs, foot: 'CallaaBook · ' + name, lang: h.state().settings.lang, file: 'CallaaBook-' + h.safeName(name) + '-' + to };
     }
+    function workList(from, to, siteId) { return B.list(lab(), 'j').filter(function (x) { return x.r.d >= from && x.r.d <= to && (!siteId || x.r.s === siteId); }).sort(function (a, b) { return a.r.d < b.r.d ? -1 : a.r.d > b.r.d ? 1 : 0; }); }
     /* workers with something to get and a saved account */
     function bankList(rows) { return rows.map(function (r) { return { r: r, a: r.left > 0 ? h.bank.of(person(r.id))[0] : null }; }).filter(function (x) { return x.a; }); }
     function workbook(from, to, siteId, workerId) {
@@ -469,7 +502,8 @@
       D.rows.forEach(function (r) { var k = rows.length + 1; rows.push([{ v: r.n, s: c }, { v: r.j, s: c }, { v: r.days, s: d1 }, { v: r.ot, s: d1 }, { v: r.left0, s: n }, { v: r.earned, s: n }, { v: r.adv, s: n }, { v: r.paid, s: n }, { f: 'E' + k + '+F' + k + '-G' + k + '-H' + k, v: r.left, s: n }]); });
       var a = 5, z = rows.length, bold = function (s) { return Object.assign({}, s, { b: true }); };
       if (D.rows.length) rows.push([{ v: t('total'), s: bold(c) }, { v: '', s: c }].concat(['days', 'ot', 'left0', 'earned', 'adv', 'paid', 'left'].map(function (k, i) { var L1 = 'CDEFGHI'.charAt(i); return { f: 'SUM(' + L1 + a + ':' + L1 + z + ')', v: D.sum[k], s: bold(i < 2 ? d1 : n) }; })));
-      var ds = days(from, to), cal = h.cal(), sheets = [{ name: 'Wages', cols: [26, 16, 9, 11, 14, 14, 14, 14, 14], rows: rows, landscape: true }], usedN = { Wages: 1, Bank: 1 }, bl = bankList(D.rows);
+      var ds = days(from, to), cal = h.cal(), sheets = [{ name: 'Wages', cols: [26, 16, 9, 11, 14, 14, 14, 14, 14], rows: rows, landscape: true }], usedN = { Wages: 1, Bank: 1, Work: 1 }, bl = bankList(D.rows), js = workerId ? [] : workList(from, to, siteId);
+      if (js.length) sheets.push({ name: 'Work', cols: [13, 24, 36, 10, 10, 13, 15], rows: [[t('date'), t('pc_kind'), t('pc_who'), t('pc_qty'), t('pc_unit'), t('pc_price0'), t('amount')].map(function (x) { return { v: x, s: hs }; })].concat(js.map(function (x, i) { return [{ v: h.fmtDate(x.r.d), s: c }, { v: x.r.n, s: c }, { v: piece().whoText(x.r).replace('👥 ', ''), s: c }, { v: x.r.q, s: d1 }, { v: piece().unitName(x.r.un), s: c }, { v: x.r.p, s: n }, { f: 'ROUND(D' + (i + 2) + '*F' + (i + 2) + ',2)', v: B.jobTotal(x.r), s: n }]; }), [[{ v: t('total'), s: hs }, { v: '', s: hs }, { v: '', s: hs }, { v: '', s: hs }, { v: '', s: hs }, { v: '', s: hs }, { f: 'SUM(G2:G' + (js.length + 1) + ')', v: B.r2(js.reduce(function (z, x) { return z + B.jobTotal(x.r); }, 0)), s: Object.assign({}, n, { b: true }) }]]) });
       if (bl.length) sheets.push({ name: 'Bank', cols: [28, 32, 22, 16, 26, 18], rows: [[t('bk_holder'), t('bk_bank'), t('bk_no'), t('lb_left_to_pay'), t('lb_worker'), ''].map(function (x) { return { v: x, s: hs }; })].concat(bl.map(function (x) { return [{ v: x.a.own || x.r.n, s: c }, { v: x.a.bank, s: c }, { v: String(x.a.no), s: c }, { v: x.r.left, s: n }, { v: x.r.n, s: c }, { v: t(x.a.v ? 'bk_ok' : 'bk_not'), s: c }]; }), [[{ v: t('total'), s: hs }, { v: '', s: hs }, { v: '', s: hs }, { f: 'SUM(D2:D' + (bl.length + 1) + ')', v: B.r2(bl.reduce(function (z, x) { return z + x.r.left; }, 0)), s: Object.assign({}, n, { b: true }) }]]) });
       function col(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
       B.sites(lab()).forEach(function (s) {
