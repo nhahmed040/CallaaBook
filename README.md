@@ -8,6 +8,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.19.1: tidier project page
+
+- One **+ Add** button beside the date with a list (worker, work by piece, team); the two wide buttons are gone. Short card, one line for each worker, warnings under the row.
+
 ## 3.19.0: income tax, pension, payment sheet
 
 - Off until switched on in a project (`site.tx` = first day it counts, always the start of an Ethiopian month). `worker.tm` = always / never, otherwise free up to 30 working days in 12 months (Regulation 410/2017, art. 54); a monthly salary always pays.

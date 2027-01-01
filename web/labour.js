@@ -88,6 +88,7 @@
       ({ home: home, site: site, given: given, worker: worker, workers: workers })[ui.page]();
     }
     function back() {
+      if (shutMenu) { shutMenu(); return true; }
       if (ui.page === 'home') return false;
       go(ui.page === 'worker' ? (ui.from === 'workers' ? 'workers' : 'site') : 'home'); return true;
     }
@@ -132,7 +133,17 @@
       function move(n) { var d = L.addDaysStr(ui.date, n); if (d > today()) return; ui.date = d; render(); }
       var pv = btn('‹', 'icon', function () { move(-1); }), nx = btn('›', 'icon', function () { move(1); }); nx.disabled = ui.date >= today(); pv.setAttribute('aria-label', '‹'); nx.setAttribute('aria-label', '›');
       var db = btn('', 'lbdate', function () { h.pickDate(t('date'), ui.date, function (v) { if (v > today()) { h.toast(t('lb_future')); return; } ui.date = last && v < last ? last : v; render(); }); }); if (last && ui.date <= last) pv.disabled = true;
-      db.appendChild(el('b', null, h.fmtDate(ui.date))); db.appendChild(el('small', null, weekday(ui.date))); nav.appendChild(pv); nav.appendChild(db); nav.appendChild(nx); p.appendChild(nav);
+      db.appendChild(el('b', null, h.fmtDate(ui.date))); db.appendChild(el('small', null, weekday(ui.date))); nav.appendChild(pv); nav.appendChild(db); nav.appendChild(nx); var top = el('div', 'lbtop'); top.appendChild(nav); p.appendChild(top); return top;
+    }
+    /* one button beside the date; its list: [[icon, text, run], ...] */
+    var shutMenu = null;
+    function addMenu(top, items) {
+      items = items.filter(Boolean); if (!items.length) return; var w = el('div', 'lbplus'), b = btn('+ ' + t('pc_plus'), 'primary', function () { if (shutMenu) { shutMenu(); return; } open(); }); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); w.appendChild(b); top.appendChild(w);
+      function open() {
+        var m = el('div', 'lbmenu'); m.setAttribute('role', 'menu'); items.forEach(function (x) { var i = btn('', '', function () { shutMenu(); x[2](); }); i.setAttribute('role', 'menuitem'); i.appendChild(el('span', 'ico', x[0])); i.appendChild(el('span', null, x[1])); m.appendChild(i); }); w.appendChild(m); b.setAttribute('aria-expanded', 'true');
+        function out(e) { if (!w.contains(e.target)) shutMenu(); } document.addEventListener('click', out, true);
+        shutMenu = function () { document.removeEventListener('click', out, true); if (m.parentNode) m.parentNode.removeChild(m); b.setAttribute('aria-expanded', 'false'); shutMenu = null; };
+      }
     }
     /* who came, in words; gives the number not marked */
     function counts(p, crew, m) {
@@ -144,7 +155,7 @@
       var id = ui.given, g = F().got()[id], first = L.addDaysStr(today(), -20); if (!ui.date || ui.date > today() || ui.date < first) ui.date = today();
       var crew = X.crewGiven(g), m = X.marksGiven(g, ui.date), can = X.canMark(g, ui.date, today()), n = X.dayNo(ui.date), wait = Object.keys(g.q).length + Object.keys(g.nw).length;
       head(g.n, g.by ? t('fm_of', { n: g.by }) : '', function () { h.actionSheet(g.n, [{ label: t('fm_leave'), danger: true, run: function () { if (window.confirm(t('fm_leave_q', { n: g.n }))) F().leave(id); } }]); });
-      var p = el('div', 'panel lbday'); dayNav(p, first);
+      var p = el('div', 'panel lbday'), top = dayNav(p, first);
       if (!crew.length) p.appendChild(el('p', 'muted', t('lb_no_crew'))); else {
         var open = counts(p, crew, m); if (!can) p.appendChild(el('p', 'dnote lblock', '🔒 ' + t(g.closed ? 'fm_closed' : 'fm_lock')));
         if (open && can) p.appendChild(btn('✓ ' + t('lb_all'), 'block lball', function () { crew.forEach(function (w) { if (!m[w.id]) X.setMark(g, ui.date, w.id, [1, 0]); }); F().marked(); render(); }));
@@ -153,9 +164,9 @@
           p.appendChild(row4(w.n, lines, w.ph && function () { h.call(w.ph, w.n); }, m[w.id], !can || own, function (v) { X.setMark(g, ui.date, w.id, v); F().marked(); render(); }));
         });
       }
-      piece().givenDay(p, id, g, ui.date, can, X, function () { F().marked(); render(); });
+      var work = piece().givenDay(p, id, g, ui.date, can, X, function () { F().marked(); render(); });
       if (wait) p.appendChild(el('p', 'dnote', '⏳ ' + t('fm_wait', { n: wait })));
-      if (!g.closed) p.appendChild(btn('+ ' + t('lb_add_worker'), 'block', function () { newForGiven(id); })); box.appendChild(p);
+      if (!g.closed && !crew.length) p.appendChild(btn('+ ' + t('lb_add_worker'), 'primary block', function () { newForGiven(id); })); else addMenu(top, [!g.closed && ['👷', t('lb_worker'), function () { newForGiven(id); }], work && ['📦', t('pc_work'), work]]); box.appendChild(p);
     }
     function newForGiven(id) {
       form(t('lb_add_worker'), '', function (m, sv, dirty) {
@@ -167,12 +178,12 @@
 
     function site() {
       var id = ui.site, s = rec(id); if (!ui.date || ui.date > today()) ui.date = today();
-      var D = B.dues(lab(), today(), id, ''), due = 0, bk = bookOf(id); D.rows.forEach(function (r) { due += r.due; });
+      var D = B.dues(lab(), today(), id, ''), due = 0; D.rows.forEach(function (r) { due += r.due; });
       head(s.n, s.c ? t('lb_closed') : '', function () { siteMenu(id); });
-      var st = status(id); bigCard(t('lb_due'), money(B.r2(due)), ['📅 ' + pdName(B.sitePd(lab(), id, today())) + ' · ' + pdText(st), bk ? '📒 ' + bk.name : t('lb_no_book'), s.tx ? '🧾 ' + t('tx_before') : ''].filter(Boolean)); var fn = F().shared(id);
+      var st = status(id); bigCard(t('lb_due'), money(B.r2(due)), ['📅 ' + pdText(st)]); box.lastChild.classList.add('slim'); var fn = F().shared(id);
       acts([['💰', t('lb_pay'), function () { payForm(id, ''); }, '', 'lbpay'], ['💵', t('lb_advance'), function () { advForm(id, ''); }], ['📤', t('lb_sheet'), function () { sheetForm(id, ''); }], ['👥', t('fm_share') + (fn ? ' (' + fn + ')' : ''), function () { h.sites() ? h.sites().share(id) : h.toast(t('need_signin')); }]]);
       var crew = B.crew(lab(), id, ui.date), m = B.marks(lab(), id, ui.date), p = el('div', 'panel lbday'); crew.forEach(function (w) { w.auto = B.rateOn(w.r, ui.date).k === 'm'; });      // paid by month: no mark = worked
-      dayNav(p, '');
+      var top = dayNav(p, '');
       if (!crew.length) p.appendChild(el('p', 'muted', t('lb_no_crew')));
       else {
         var open = counts(p, crew, m), bt = byText(id, ui.date); if (bt) p.appendChild(el('p', 'dnote lbby', bt));
@@ -180,7 +191,9 @@
         crew.forEach(function (w) { p.appendChild(markRow(id, w, m[w.id])); });
       }
       if (crew.length) piece().day(p, id, ui.date);
-      p.appendChild(btn('+ ' + t('lb_add_worker'), 'block', function () { addWorker(id); })); box.appendChild(p);
+      if (!crew.length) p.appendChild(btn('+ ' + t('lb_add_worker'), 'primary block', function () { addWorker(id); }));
+      else addMenu(top, [['👷', t('lb_worker'), function () { addWorker(id); }], ['📦', t('pc_work'), function () { piece().open(id, ui.date); }], ['👥', t('pc_team'), function () { piece().manageTeams(id); }]]);
+      box.appendChild(p);
       var ps = B.list(lab(), 'p').filter(function (x) { return x.r.s === id; }); if (ps.length) payList(ps, '');
     }
     function markRow(id, w, x) {
@@ -193,12 +206,12 @@
     }
     /* a name and the four buttons: full, half, absent, overtime */
     function row4(name, lines, open, x, shut, set, auto) {
-      var r = el('div', 'lbrow'), me = el('div', 'meta'), g = el('div', 'lbseg'); me.appendChild(el('div', 'title', name)); lines.forEach(function (l) { me.appendChild(l); }); if (open) press(me, open); r.appendChild(me);
+      var r = el('div', 'lbrow'), me = el('div', 'meta'), g = el('div', 'lbseg'); me.appendChild(el('div', 'title', name)); lines.slice(0, 1).forEach(function (l) { l.textContent = l.textContent.replace(/\.00(?!\d)/g, ''); me.appendChild(l); }); if (open) press(me, open); r.appendChild(me);
       [[1, '✓', 'lb_full', 'y'], [0.5, '½', 'lb_half', 'f'], [0, '✗', 'lb_absent', 'n']].forEach(function (o) {
         var on = !!x && x[0] === o[0], b = btn(o[1], 'lbm ' + o[3] + (on ? ' on' : auto && !x && o[0] === 1 ? ' auto' : ''), function () { h.buzz(); set(on && !x[1] ? null : [o[0], o[0] ? (x ? x[1] : 0) : 0]); });
         b.disabled = !!shut; b.setAttribute('aria-label', name + ': ' + t(o[2])); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = t(o[2]); g.appendChild(b);
       });
-      var ob = btn(x && x[1] ? '+' + x[1] : '⏱', 'lbm o' + (x && x[1] ? ' on' : ''), function () { otForm(name, x, set); }); ob.disabled = !!shut; ob.setAttribute('aria-label', name + ': ' + t('lb_ot')); ob.title = t('lb_ot'); g.appendChild(ob); r.appendChild(g); return r;
+      var ob = btn(x && x[1] ? '+' + x[1] : '⏱', 'lbm o' + (x && x[1] ? ' on' : ''), function () { otForm(name, x, set); }); ob.disabled = !!shut; ob.setAttribute('aria-label', name + ': ' + t('lb_ot')); ob.title = t('lb_ot'); g.appendChild(ob); r.appendChild(g); lines.slice(1).forEach(function (l) { l.classList.add('lbmore'); r.appendChild(l); }); return r;      /* warnings stand under the row, over its whole width */
     }
     function payList(list, worker) {
       var d = el('details', 'panel lbpays'), ul = el('ul', 'list'); d.open = !!ui.pays; d.addEventListener('toggle', function () { ui.pays = d.open; }); d.appendChild(el('summary', null, t('lb_payments') + ' (' + list.length + ')'));
@@ -283,7 +296,7 @@
     }
     function siteMenu(id) {
       var s = rec(id), inUse = B.used(lab(), id);
-      h.actionSheet(s.n, [{ label: '✏️ ' + t('lb_edit_site'), run: function () { siteForm(id); } }, { label: '👥 ' + t('pc_teams') + ' (' + Object.keys(piece().teams(id)).length + ')', run: function () { piece().manageTeams(id); } },
+      h.actionSheet(s.n, [{ label: '✏️ ' + t('lb_edit_site'), run: function () { siteForm(id); } },
         { label: s.c ? '🔓 ' + t('lb_reopen') : '🔒 ' + t('lb_close'), run: function () {
           var due = 0; if (!s.c) B.dues(lab(), today(), id, '').rows.forEach(function (r) { due += r.due; });
           if (due && !window.confirm(t('lb_close_due', { a: money(B.r2(due)) }))) return; var sal = s.c ? [] : B.workers(lab()).filter(function (w) { var q = B.rateOn(w.r, today()); return q.k === 'm' && q.s === id; }); if (sal.length && !window.confirm(t('pk_close_m', { n: sal.map(function (w) { return w.r.n; }).join(', ') }))) return; sal.forEach(function (w) { var x = clone(w.r); if (B.stopPay(x, today())) B.put(lab(), w.id, x); });
