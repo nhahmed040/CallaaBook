@@ -1,5 +1,5 @@
 /* Sites shared with a foreman: what is online, and how both phones come to the same marks.  No screens (labour.js has them).
-   sites/<id>   meta { owner, ownerName, name, closed }        id starts with 'ls'
+   sites/<id>   meta { owner, ownerName, name, closed, type }      id starts with 'ls'
                 members/<uid> { role: 'mark', name, email, code, w: true = may see wages }
                 crew/<worker> { n, ph, j }                     written by the owner
                 wages/<worker> number                          only there while somebody may see them; the rules let nobody else read it
@@ -91,7 +91,7 @@
       var s = lab.r[local], crew = crewOf(lab, local), w = {}; out.crew = JSON.stringify(crew); if (out.crew !== c.crew) send('crew', crew);
       if (keys(c.members).some(function (u) { return c.members[u].w === true; })) keys(crew).forEach(function (x) { var n = B.rateOn(lab.r[x], today).r; if (n) w[x] = n; });
       out.wages = JSON.stringify(w); if (out.wages !== (c.wages || '{}') || (R && !c.wages)) send('wages', keys(w).length ? w : null);
-      out.meta = JSON.stringify([s.n, !!s.c]); if (out.meta !== c.meta) { send('meta/name', s.n); send('meta/closed', s.c ? true : null); }
+      out.meta = JSON.stringify([s.n, !!s.c, s.t || '']); if (out.meta !== c.meta) { send('meta/name', s.n); send('meta/type', s.t || null); send('meta/closed', s.c ? true : null); }
       return out;
     }
     function paid(w, d) { return B.list(lab, 'p').some(function (p) { return p.r.y === 'pay' && p.r.s === local && p.r.w[w] && p.r.to >= d; }); }
@@ -112,7 +112,7 @@
     function read() {
       return Promise.all([cloud.db('GET', at + '/meta'), cloud.db('GET', at + '/members/' + me), cloud.db('GET', at + '/crew'), cloud.db('GET', at + '/new'), days(cloud, id, today)]).then(function (r) {
         if (!r[0] || !r[1]) throw Object.assign(new Error('gone'), { code: 'permission' });
-        g.n = text(r[0].name, 40); g.by = text(r[0].ownerName, 60); g.closed = r[0].closed === true; g.crew = r[2] || {}; g.add = r[3] || {}; g.days = r[4] || {};
+        g.n = text(r[0].name, 40); g.by = text(r[0].ownerName, 60); g.closed = r[0].closed === true; g.t = B.TYPES.indexOf(r[0].type) > 0 ? r[0].type : 'con'; g.crew = r[2] || {}; g.add = r[3] || {}; g.days = r[4] || {};
         if (r[1].w !== true) { g.wages = null; return null; }
         return cloud.db('GET', at + '/wages').then(function (w) { g.wages = w || {}; }, function (e) { if (!denied(e)) throw e; g.wages = null; });
       });

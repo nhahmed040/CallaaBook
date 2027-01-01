@@ -3,10 +3,11 @@
    q[id] = 1, or { m: marks before the first change that was not sent } for a day, or 2 = replaces what is online
    Records (u = time of the last change; { k, u, x: 1, d } = deleted):
      s site     { n: name, b: cash book, c: 1 = closed, o: its id online when shared with foremen (sitelink.js) }
+     (s also has t: type of the project, pd: payday { n: days, 0 = month, s: first day }; a worker may have his own pd)
      w worker   { n: name, ph: phone, j: job, s: [site ids], z: 1 = left, rt: [{ d: from, r: wage of a day, o: overtime per hour, 0 = r / 8 }] }
      d day      { s: site, d: date, m: { worker: [days 0 | 0.5 | 1, overtime hours] } }        id = d<site>_<date>, the same on every phone
      p payment  { y: 'adv' | 'pay', s: site, d: date, t: time, to: wages up to, e: book entry or 0, n: note,
-                  w: { worker: [cash, { other site: advance of that site taken off here }] } }
+                  w: { worker: [cash, { other site: advance of that site taken off here }, account it went to] } }
    What a worker still gets at a site = wages - advances - payments there.  An advance of site A taken off at site B
    lowers B and raises A by the same amount, so the total stays right and no money moves between the books.
    Online the records lie in buckets: 'base' (sites, workers) and one for each month, so a change only sends and reads its own bucket. */
@@ -25,15 +26,54 @@
   function dayId(site, date) { return 'd' + site + '_' + date; }
   function validKey(id) { return isId(id) || /^d[a-z0-9]{5,12}_\d{4}-\d{2}-\d{2}$/.test(id); }
 
+  var TYPES = ['con', 'farm', 'shop', 'hotel', 'fact', 'tran', 'other'];      // the first is the default and is not stored
+  function cleanPd(p) { return p && typeof p === 'object' && isDate(p.s) && typeof p.n === 'number' && p.n >= 0 && p.n <= 366 && p.n === Math.floor(p.n) ? { n: p.n, s: p.s } : null; }
+  function addDays(d, n) { var x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function diff(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+  /* first day of period k (0, 1, 2 ...); a month keeps its day in the calendar of the user, the 12 Ethiopian months without Pagume */
+  function periodStart(pd, k, cal) {
+    if (pd.n) return addDays(pd.s, pd.n * k);
+    var p = cal.parts(pd.s), m = Math.min(p.m, 12), day = p.m > 12 ? 30 : p.d, i = m - 1 + k, y = p.y + Math.floor(i / 12); m = (i % 12 + 12) % 12 + 1;
+    return cal.fromParts(y, m, Math.min(day, cal.daysInMonth(y, m)));
+  }
+  function payday(pd, k, cal) { return addDays(periodStart(pd, k + 1, cal), -1); }      // the last day of the period
+  /* number of the last payday up to a date; -1 = none yet */
+  function lastPayday(pd, date, cal) {
+    var d = diff(pd.s, date); if (d < 0) return -1;
+    if (pd.n) return Math.floor((d + 1) / pd.n) - 1;
+    var k = Math.floor(d / 30) + 1; while (k >= 0 && payday(pd, k, cal) > date) k--; return k;
+  }
+  /* the payday of a site: weekly from its first marked day when nothing was chosen */
+  function sitePd(lab, site, today) {
+    var s = lab.r[site]; if (s.pd) return s.pd; var first = today;
+    for (var id in lab.r) { var r = lab.r[id]; if (r.k === 'd' && !r.x && r.s === site && r.d < first) first = r.d; }
+    return { n: 7, s: first };
+  }
+  /* where the wages of a site stand: { due, day: payday that is due ('' = none), late: days, from, to: last finished period, next, rows: { worker: due } } */
+  function payStatus(lab, site, today, cal) {
+    var main = sitePd(lab, site, today), groups = {}, out = { due: 0, day: '', late: 0, next: '', rows: {} }, k0 = lastPayday(main, today, cal);
+    if (k0 >= 0) { out.from = periodStart(main, k0, cal); out.to = payday(main, k0, cal); }
+    workers(lab).forEach(function (w) { var p = w.r.pd || main, j = p.n + '/' + p.s; (groups[j] = groups[j] || { pd: p, w: {} }).w[w.id] = 1; });
+    if (!Object.keys(groups).length) groups.x = { pd: main, w: {} };
+    Object.keys(groups).forEach(function (j) {
+      var g = groups[j], k = lastPayday(g.pd, today, cal), nx = payday(g.pd, k + 1, cal);
+      function sum(i, keep) { var n = 0; if (i < 0) return 0; dues(lab, payday(g.pd, i, cal), site, '').rows.forEach(function (r) { if (!g.w[r.w] || !(r.due > 0)) return; n += r.due; if (keep) out.rows[r.w] = r.due; }); return r2(n); }
+      if ((!out.next || nx < out.next) && (g.pd === main || Object.keys(g.w).some(function (w) { return lab.r[w].s.indexOf(site) >= 0 && !lab.r[w].z; }))) out.next = nx;
+      var n = sum(k, true); if (!n) return; out.due = r2(out.due + n);
+      var a = 0, b = k; while (a < b) { var c = Math.floor((a + b) / 2); if (sum(c) > 0) b = c; else a = c + 1; }      // the oldest payday that is still open
+      var day = payday(g.pd, a, cal); if (!out.day || day < out.day) out.day = day;
+    });
+    if (out.day) out.late = diff(out.day, today); return out;
+  }
   function clean(r) {
     if (!r || typeof r !== 'object') return null;
     var u = r.u > 0 && isFinite(r.u) ? r.u : 1, o, k;
     if (r.x === 1) return ['s', 'w', 'd', 'p'].indexOf(r.k) < 0 ? null : isDate(r.d) ? { k: r.k, u: u, x: 1, d: r.d } : { k: r.k, u: u, x: 1 };
-    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; if (typeof r.o === 'string' && /^ls[a-z0-9]{12}$/.test(r.o)) o.o = r.o; return o; }
+    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; if (typeof r.o === 'string' && /^ls[a-z0-9]{12}$/.test(r.o)) o.o = r.o; if (TYPES.indexOf(r.t) > 0) o.t = r.t; if (cleanPd(r.pd)) o.pd = cleanPd(r.pd); return o; }
     if (r.k === 'w') {
       if (!str(r.n, 60)) return null;
       var rt = (Array.isArray(r.rt) ? r.rt : []).filter(function (x) { return x && isDate(x.d); }).map(function (x) { return { d: x.d, r: num(x.r, 1e7), o: num(x.o, 1e6) }; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
-      o = { k: 'w', u: u, n: str(r.n, 60), ph: str(r.ph, 30), j: str(r.j, 40), s: (Array.isArray(r.s) ? r.s : []).filter(function (x, i, a) { return isId(x) && a.indexOf(x) === i; }), rt: rt }; if (r.z === 1) o.z = 1; return o;
+      o = { k: 'w', u: u, n: str(r.n, 60), ph: str(r.ph, 30), j: str(r.j, 40), s: (Array.isArray(r.s) ? r.s : []).filter(function (x, i, a) { return isId(x) && a.indexOf(x) === i; }), rt: rt }; if (r.z === 1) o.z = 1; if (cleanPd(r.pd)) o.pd = cleanPd(r.pd); return o;
     }
     if (r.k === 'd') {
       if (!isId(r.s) || !isDate(r.d)) return null;
@@ -47,7 +87,7 @@
       for (k in r.w || {}) {
         var c = r.w[k], off = {}; if (!isId(k) || !Array.isArray(c)) continue;
         for (var s in c[1] || {}) if (isId(s) && s !== r.s && num(c[1][s], 1e9)) off[s] = num(c[1][s], 1e9);
-        var cash = num(c[0], 1e9); if (cash || Object.keys(off).length) o.w[k] = Object.keys(off).length ? [cash, off] : [cash];
+        var cash = num(c[0], 1e9); var acc = typeof c[2] === 'string' && /^[^|]{1,40}\|[A-Z0-9+]{1,4}\|\d{1,17}$/.test(c[2]) ? c[2] : ''; if (cash || Object.keys(off).length) o.w[k] = acc ? [cash, off, acc] : Object.keys(off).length ? [cash, off] : [cash];
       }
       return Object.keys(o.w).length ? o : null;
     }
@@ -146,5 +186,5 @@ if (l && lab.q[id] && lab.q[id] !== 2 && l.k === 'd' && r.k === 'd') {        //
   /* a backup took the place of what was here: everything in it is new for the other phones, and what it does not have is deleted there */
   function restored(old, next) { var id, now = Date.now(); next.v = {}; next.q = {}; for (id in next.r) { next.r[id].u = now; next.q[id] = 2; } for (id in old.r) if (!next.r[id]) { var r = old.r[id]; next.r[id] = r.d ? { k: r.k, u: now, x: 1, d: r.d } : { k: r.k, u: now, x: 1 }; next.q[id] = 2; } }
   return { empty: empty, sanitize: sanitize, clean: clean, newId: newId, dayId: dayId, put: put, drop: drop, sites: sites, workers: workers, list: list, rateOn: rateOn, setRate: setRate, wage: wage, sums: sums, total: total, dues: dues, marks: marks, mark: mark,
-    elsewhere: elsewhere, crew: crew, used: used, merge: merge, wire: wire, buckets: buckets, bucketOf: bucket, bucketOk: bucketOk, restored: restored, r2: r2 };
+    elsewhere: elsewhere, crew: crew, used: used, merge: merge, wire: wire, buckets: buckets, bucketOf: bucket, bucketOk: bucketOk, restored: restored, TYPES: TYPES, cleanPd: cleanPd, periodStart: periodStart, payday: payday, lastPayday: lastPayday, sitePd: sitePd, payStatus: payStatus, r2: r2 };
 });

@@ -9,6 +9,7 @@
   var CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'KES', 'SAR', 'AED', 'none'];
   var THEMES = ['system', 'light', 'dark'];
   var CATS = typeof module === 'object' && module.exports ? require('./cats.js') : window.CBCats;
+  var BANKS = typeof module === 'object' && module.exports ? require('./banks.js') : window.CBBanks;
   var LAB = typeof module === 'object' && module.exports ? require('./lablogic.js') : window.CBLab;
   var CALENDARS = ['gregorian', 'ethiopian'];
   var MODES = ['cash', 'bank', 'mobile', 'cheque', 'other'];
@@ -81,6 +82,7 @@
       party: str(e.party, 60),
       photos: photoIds(e.photos),
       mode: MODES.indexOf(e.mode) >= 0 ? e.mode : '',
+      acc: BANKS.pays(e.mode) ? BANKS.cleanRef(e.acc) : '',      // account it was paid to or from (banks.js)
       by: str(e.by, 40),
       contactId: validId(e.contactId) ? e.contactId : 0,
       tr: validId(e.tr) ? e.tr : 0             // transfer between two books: id of the entry in the other book
@@ -129,7 +131,7 @@
     if (!isFinite(amt) || amt <= 0 || !name) return null;
     var parts = fitParts(d.parts, amt);
     return { id: d.id, u: u, person: name, phone: str(d.phone, 30), type: d.type === 'got' ? 'got' : 'gave', amount: amt,
-      date: isDate(d.date) ? d.date : todayStr(), time: isTime(d.time) ? d.time : '', due: parts.length ? parts[0].d : isDate(d.due) ? d.due : '', parts: parts, note: str(d.note, 80), photos: photoIds(d.photos), entryId: validId(d.entryId) ? d.entryId : 0 };
+      date: isDate(d.date) ? d.date : todayStr(), time: isTime(d.time) ? d.time : '', due: parts.length ? parts[0].d : isDate(d.due) ? d.due : '', parts: parts, mode: MODES.indexOf(d.mode) >= 0 ? d.mode : '', acc: BANKS.pays(d.mode) ? BANKS.cleanRef(d.acc) : '', note: str(d.note, 80), photos: photoIds(d.photos), entryId: validId(d.entryId) ? d.entryId : 0 };
   }
   /* paying in parts: parts = [{ d: date, a: amount }], oldest first, always adding up to the amount; [] = in one piece.
      If the amount was changed elsewhere, the last parts take the difference.  `due` = first date, for versions without parts. */
@@ -217,7 +219,7 @@
     function read(id, r, old) {
       if (!r || typeof r !== 'object') return null;
       if (r.x === 1) return clean({ id: Number(id), u: r.u, x: 1 });
-      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; if (old && !old.x) { o.photos = old.photos; if (o.time === undefined) o.time = old.time; if (o.parts === undefined && o.due === old.due) o.parts = old.parts; } return clean(o); } catch (e) { return null; }      // an older version does not know the time and the parts
+      try { var o = JSON.parse(r.d); o.id = Number(id); o.u = r.u; if (old && !old.x) { o.photos = old.photos; if (o.time === undefined) o.time = old.time; if (o.parts === undefined && o.due === old.due) o.parts = old.parts; if (o.mode === undefined) { o.mode = old.mode; o.acc = old.acc; } } return clean(o); } catch (e) { return null; }      // an older version does not know the time and the parts
     }
     local.forEach(function (d) {
       seen[d.id] = 1;
@@ -287,6 +289,7 @@
       books: [{ id: 'main', name: 'Main', businessId: '', opening: 0, entries: [] }],
       contacts: [],
       debts: [],
+      accts: [],      // bank accounts of people (banks.js)
       cats: { add: [], hide: [] },      // my list of categories (cats.js)
       repeats: [],
       labour: LAB ? LAB.empty() : { r: {}, v: {}, q: {} },      // sites, workers, attendance, wages (lablogic.js)
@@ -420,6 +423,7 @@
     s.debts = mapList(raw.debts, sanitizeDebt, 20000);
     s.cats = CATS ? CATS.sanitize(raw.cats) : { add: [], hide: [] };
     s.repeats = mapList(raw.repeats, sanitizeRepeat, 500);
+    s.accts = mapList(raw.accts, BANKS.sanitize, 5000);
     if (LAB) s.labour = LAB.sanitize(raw.labour);
     s.trash = sanitizeTrash(raw.trash);
     return s;

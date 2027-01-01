@@ -22,13 +22,14 @@
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
   // `tr` (the other half of a transfer) only counts when set, so the signatures of ordinary entries stay what they were
-  function sig(e) { return hash(FIELDS.map(function (f) { return String(e[f]); }).join('\u0001') + (e.tr ? '\u0001tr' + e.tr : '') + (e.time ? '\u0001t' + e.time : '')); }
+  function sig(e) { return hash(FIELDS.map(function (f) { return String(e[f]); }).join('\u0001') + (e.tr ? '\u0001tr' + e.tr : '') + (e.time ? '\u0001t' + e.time : '') + (e.acc ? '\u0001a' + e.acc : '')); }
 
   function pack(e, u) {
     var o = { u: u };
     FIELDS.forEach(function (f) { o[f] = e[f]; });
     if (e.tr) o.tr = e.tr;
     if (e.time) o.time = e.time;
+    if (e.mode === 'bank' || e.mode === 'mobile') o.acc = e.acc || '';      // the bank and the last 4 digits only
     return o;
   }
 
@@ -48,6 +49,7 @@
       FIELDS.forEach(function (f) { raw[f] = r[f]; });
       raw.tr = r.tr || (old && old.tr) || 0;
       raw.time = r.time || (old && old.time) || '';      // an older version of the app sends no time
+      raw.acc = r.acc !== undefined ? r.acc : old && old.mode === r.mode ? old.acc : '';
       if (old) { raw.photos = old.photos; raw.billId = old.billId; raw.certId = old.certId; raw.contactId = old.contactId; }
       var e = a.sanitize(raw);
       if (!e) return null;

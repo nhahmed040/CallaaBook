@@ -245,6 +245,7 @@
             <h3 data-i18n="st_book">This book</h3>
             <div class="setcard">
             <div id="bookPanel"></div>
+            <button type="button" id="myAccts" class="setrow go"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10l8-6 8 6M5 10h14M7 10v7M12 10v7M17 10v7M4 20h16"></path></svg></span><span class="stx"><b data-i18n="bk_mine">My accounts</b><small data-i18n="bk_mine_sub">Added to your debt reminders, so people know where to pay</small></span><span class="chev" aria-hidden="true">›</span></button>
             <button type="button" id="exportBtn" class="setrow go"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 10v7M9 14l3 3 3-3"></path></svg></span><span class="stx"><b data-i18n="export_csv">Export this book (CSV)</b><small data-i18n="st_export_sub">All its entries, for Excel</small></span><span class="chev" aria-hidden="true">›</span></button>
             <button type="button" id="clearBtn" class="setrow go risk"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"></path></svg></span><span class="stx"><b data-i18n="clear_book">Clear this book</b><small data-i18n="st_clear_sub">Removes every entry in this book</small></span><span class="chev" aria-hidden="true">›</span></button>
             </div>
@@ -336,6 +337,7 @@
           <input type="text" id="by" list="byList" data-i18n-ph="member" placeholder="Member" maxlength="40">
           <datalist id="byList"></datalist>
         </div>
+        <div id="entryAcct"></div>
         <select id="repeatSel" aria-label="Repeat">
           <option value="" data-i18n="rp_no">Does not repeat</option>
           <option value="week" data-i18n="rp_week">Every week</option>
@@ -392,7 +394,9 @@
           <li data-i18n="about_new_15">Transfers between books, repeating entries, monthly budgets, and an “add entries only” role for shared books</li>
           <li data-i18n="about_new_14">Debts: who owes you and whom you owe, with due dates, reminders and statements</li>
           <li data-i18n="about_new_12">New name: CashBook is now CallaaBook. Your data is unchanged</li>
-          <li data-i18n="about_new_fm">Foremen: each one marks the attendance of his own project on his phone</li>
+          <li data-i18n="about_new_bank">Bank and mobile money accounts of your people, with a mark for the ones you verified</li>
+          <li data-i18n="about_new_pay">Labour: type of project, paydays with reminders, and photos of payments</li>
+          <li data-i18n="about_new_fm">Supervisors: each one marks the attendance of his own project on his phone</li>
           <li data-i18n="about_new_lab">Labour: attendance for each project, advances and wages paid into your cash book. Reports are now at the top right</li>
           <li data-i18n="about_new_parts">Debts in parts: weekly or monthly, with a reminder for each part</li>
           <li data-i18n="about_new_deb">Debts: faster form, paid back in one tap, days late, more time, and photos</li>
@@ -467,6 +471,7 @@
 
   <script src="store.js"></script>
   <script src="cats.js"></script>
+  <script src="banks.js"></script>
   <script src="lablogic.js"></script>
   <script src="sitelink.js"></script>
   <script src="logic.js"></script>

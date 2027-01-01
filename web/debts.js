@@ -111,7 +111,7 @@
       m.appendChild(quick);
     }
     var over = el('p', 'dnote'); m.appendChild(over);
-    var P = h.btn('', 'catbtn personbtn', function () { choose(h, s.name, function (n, phone) { var p; s.name = n; p = acct(); if (p) s.name = p.name; s.phone = phone || (p ? p.phone : ''); dirty(); err(''); draw(); }); });
+    var P = h.btn('', 'catbtn personbtn', function () { choose(h, s.name, function (n, phone) { var p; s.name = n; p = acct(); if (p) s.name = p.name; s.phone = phone || (p ? p.phone : ''); BK.fresh(); dirty(); err(''); draw(); }); });
     if (!o.pay && !o.person) m.appendChild(P);
 
     /* pay-back date */
@@ -159,6 +159,9 @@
       B.addEventListener('change', function () { s.touched = true; draw(); });
       bl.appendChild(B); m.appendChild(bl); m.appendChild(hint); m.appendChild(warn);
     }
+    var MD = el('select', 'dmode'), md0 = link ? link.e.mode : rec ? rec.mode : 'cash'; [''].concat(L.MODES).forEach(function (k) { if (!k && md0) return; var x = el('option', null, t(k ? 'mode_' + k : 'mode_none')); x.value = k; MD.appendChild(x); }); MD.value = md0; MD.setAttribute('aria-label', t('payment_mode')); m.appendChild(MD);
+    var BK = h.bank.field({ who: function () { return s.name ? { name: s.name } : null; }, mode: function () { return MD.value; }, ref: link ? link.e.acc : rec ? rec.acc : '', keep: !!rec, pick: function (a) { dirty(); if (a && !s.name && a.who !== '*me') { s.name = a.name; draw(); } } }); m.appendChild(BK.node);
+    MD.addEventListener('change', BK.fresh);
     var pb = el('div'); h.photos(pb, ph); m.appendChild(pb);
     var E = el('p', 'err'); E.setAttribute('role', 'alert'); m.appendChild(E);
     function err(x) { E.textContent = x || ''; if (x) E.scrollIntoView({ block: 'nearest' }); }
@@ -203,7 +206,7 @@
       if (D.hidden && !rec) { s.due = ''; s.kind = ''; }
       var inParts = s.kind === 'p';
       if (inParts && (missing() || parts.some(function (x) { return !(x.a > 0); }))) { err(t('d_parts_sum', { a: h.money(amt()) })); return; }
-      var e = h.save({ rec: rec, type: s.type, person: s.name, phone: s.phone, amount: amt(), date: W.date(), time: W.time(), due: inParts ? '' : s.due, parts: inParts ? parts : [], note: N.value, photos: ph.ids, book: B ? B.value : '', fix: fix && fix.checked ? fixIds : [] });
+      var e = h.save({ rec: rec, type: s.type, person: s.name, phone: s.phone, amount: amt(), date: W.date(), time: W.time(), due: inParts ? '' : s.due, parts: inParts ? parts : [], note: N.value, mode: MD.value, acc: BK.ref(), photos: ph.ids, book: B ? B.value : '', fix: fix && fix.checked ? fixIds : [] });
       if (e) { err(e); return; }
       h.commit(ph); close();
     });

@@ -8,6 +8,12 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.17.0: accounts, project types, paydays
+
+- `web/banks.js`: bank and mobile money accounts of people (`state.accts`, online `users/<uid>/callaabook/accts`), verifying, and the list of banks (32 licensed banks, June 2025). Entries and debts only keep `acc = bank|last 4|id`; the full number never goes into a shared book.
+- `lablogic.js`: `t` = type of a project, `pd` = payday of a project or a worker, `payStatus` = what is due since when. Nothing stored means construction and weekly from the first marked day.
+- Foremen are called supervisors in the app. No new rules.
+
 ## 3.16.0: foremen
 
 In the app a "site" is called a **project** (more general); the code and the online data keep the word `site`.
