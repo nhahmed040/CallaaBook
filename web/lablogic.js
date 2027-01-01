@@ -1,0 +1,150 @@
+/* Labour: sites, workers, attendance, advances and wages.  Counting only, no screens (those are in labour.js).
+   state.labour = { r: { id: record }, v: { bucket: version last read online }, q: { id: not sent yet } }
+   q[id] = 1, or { m: marks before the first change that was not sent } for a day, or 2 = replaces what is online
+   Records (u = time of the last change; { k, u, x: 1, d } = deleted):
+     s site     { n: name, b: cash book, c: 1 = closed }
+     w worker   { n: name, ph: phone, j: job, s: [site ids], z: 1 = left, rt: [{ d: from, r: wage of a day, o: overtime per hour, 0 = r / 8 }] }
+     d day      { s: site, d: date, m: { worker: [days 0 | 0.5 | 1, overtime hours] } }        id = d<site>_<date>, the same on every phone
+     p payment  { y: 'adv' | 'pay', s: site, d: date, t: time, to: wages up to, e: book entry or 0, n: note,
+                  w: { worker: [cash, { other site: advance of that site taken off here }] } }
+   What a worker still gets at a site = wages - advances - payments there.  An advance of site A taken off at site B
+   lowers B and raises A by the same amount, so the total stays right and no money moves between the books.
+   Online the records lie in buckets: 'base' (sites, workers) and one for each month, so a change only sends and reads its own bucket. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CBLab = factory();
+})(this, function () {
+  'use strict';
+  function r2(n) { return Math.round((n + Number.EPSILON * (n < 0 ? -1 : 1)) * 100) / 100; }
+  function str(v, n) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : ''; }
+  function isDate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')); }
+  function isId(s) { return typeof s === 'string' && /^[a-z][a-z0-9]{4,11}$/.test(s); }
+  function num(v, max) { var n = r2(Number(v)); return isFinite(n) && n > 0 ? Math.min(n, max) : 0; }
+  function empty() { return { r: {}, v: {}, q: {} }; }
+  function newId(k) { var s = k; while (s.length < 8) s += Math.floor(Math.random() * 36).toString(36); return s; }
+  function dayId(site, date) { return 'd' + site + '_' + date; }
+  function validKey(id) { return isId(id) || /^d[a-z0-9]{5,12}_\d{4}-\d{2}-\d{2}$/.test(id); }
+
+  function clean(r) {
+    if (!r || typeof r !== 'object') return null;
+    var u = r.u > 0 && isFinite(r.u) ? r.u : 1, o, k;
+    if (r.x === 1) return ['s', 'w', 'd', 'p'].indexOf(r.k) < 0 ? null : isDate(r.d) ? { k: r.k, u: u, x: 1, d: r.d } : { k: r.k, u: u, x: 1 };
+    if (r.k === 's') { if (!str(r.n, 40)) return null; o = { k: 's', u: u, n: str(r.n, 40), b: str(r.b, 40) }; if (r.c === 1) o.c = 1; return o; }
+    if (r.k === 'w') {
+      if (!str(r.n, 60)) return null;
+      var rt = (Array.isArray(r.rt) ? r.rt : []).filter(function (x) { return x && isDate(x.d); }).map(function (x) { return { d: x.d, r: num(x.r, 1e7), o: num(x.o, 1e6) }; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+      o = { k: 'w', u: u, n: str(r.n, 60), ph: str(r.ph, 30), j: str(r.j, 40), s: (Array.isArray(r.s) ? r.s : []).filter(function (x, i, a) { return isId(x) && a.indexOf(x) === i; }), rt: rt }; if (r.z === 1) o.z = 1; return o;
+    }
+    if (r.k === 'd') {
+      if (!isId(r.s) || !isDate(r.d)) return null;
+      o = { k: 'd', u: u, s: r.s, d: r.d, m: {} };
+      for (k in r.m || {}) { var a = r.m[k]; if (isId(k) && Array.isArray(a)) o.m[k] = [a[0] >= 1 ? 1 : a[0] > 0 ? 0.5 : 0, num(a[1], 24)]; }
+      return o;
+    }
+    if (r.k === 'p') {
+      if (!isId(r.s) || !isDate(r.d)) return null;
+      o = { k: 'p', u: u, y: r.y === 'adv' ? 'adv' : 'pay', s: r.s, d: r.d, t: /^\d{2}:\d{2}$/.test(r.t) ? r.t : '', to: isDate(r.to) ? r.to : r.d, e: typeof r.e === 'number' && r.e > 0 ? r.e : 0, n: str(r.n, 80), w: {} };
+      for (k in r.w || {}) {
+        var c = r.w[k], off = {}; if (!isId(k) || !Array.isArray(c)) continue;
+        for (var s in c[1] || {}) if (isId(s) && s !== r.s && num(c[1][s], 1e9)) off[s] = num(c[1][s], 1e9);
+        var cash = num(c[0], 1e9); if (cash || Object.keys(off).length) o.w[k] = Object.keys(off).length ? [cash, off] : [cash];
+      }
+      return Object.keys(o.w).length ? o : null;
+    }
+    return null;
+  }
+  function sanitize(raw) {
+    var o = empty(), k; if (!raw || typeof raw !== 'object') return o;
+    for (k in raw.r || {}) { var c = validKey(k) && clean(raw.r[k]); if (c) o.r[k] = c; }
+    for (k in raw.v || {}) if (typeof raw.v[k] === 'string' && bucketOk(k)) o.v[k] = raw.v[k].slice(0, 40);
+    for (k in raw.q || {}) if (o.r[k]) { var b = raw.q[k] && raw.q[k].m; o.q[k] = raw.q[k] === 2 ? 2 : b && typeof b === 'object' ? { m: JSON.parse(JSON.stringify(b)) } : 1; }
+    return o;
+  }
+  function bucketOk(b) { return b === 'base' || /^\d{4}-\d{2}$/.test(b); }
+  function bucket(r) { return r.k === 's' || r.k === 'w' ? 'base' : r.d ? r.d.slice(0, 7) : 'base'; }
+  function put(lab, id, r) { var old = lab.r[id]; r.u = Math.max(Date.now(), ((old && old.u) || 0) + 1); lab.r[id] = r; if (!lab.q[id]) lab.q[id] = old && old.k === 'd' ? { m: old.x ? {} : old.m } : 1; return r; }
+  function drop(lab, id) { var r = lab.r[id]; if (r && !r.x) put(lab, id, r.d ? { k: r.k, x: 1, d: r.d } : { k: r.k, x: 1 }); }
+  function list(lab, k) { var out = [], id; for (id in lab.r) { var r = lab.r[id]; if (r.k === k && !r.x) out.push({ id: id, r: r }); } return out; }
+  function byName(a, b) { return a.r.n.localeCompare(b.r.n) || (a.id < b.id ? -1 : 1); }
+  function sites(lab) { return list(lab, 's').sort(function (a, b) { return (a.r.c || 0) - (b.r.c || 0) || byName(a, b); }); }
+  function workers(lab) { return list(lab, 'w').sort(byName); }
+
+  function rateOn(w, date) { var x = w.rt[0] || { r: 0, o: 0 }; for (var i = 1; i < w.rt.length && w.rt[i].d <= date; i++) x = w.rt[i]; return { r: x.r, o: x.o || r2(x.r / 8) }; }
+  /* a new wage from a day on; earlier days keep theirs */
+  function setRate(w, date, r, o) { var n = { d: date, r: num(r, 1e7), o: num(o, 1e6) }; if (!w.rt.length) { n.d = '2000-01-01'; w.rt = [n]; return; } w.rt = w.rt.filter(function (x) { return x.d < date; }); if (!w.rt.length) n.d = '2000-01-01'; w.rt.push(n); }
+  function wage(w, date, m) { var q = rateOn(w, date); return r2(m[0] * q.r + m[1] * q.o); }
+
+  /* { worker: { site: { days, ot, earned, adv, paid, left } } } for everything up to `to` ('' = all); with `from` only what happened in between, and left0 = left before it */
+  function sums(lab, from, to) {
+    var out = {}, W = lab.r, id, k;
+    function cell(w, s) { var a = out[w] || (out[w] = {}); return a[s] || (a[s] = { days: 0, ot: 0, earned: 0, adv: 0, paid: 0, left: 0, left0: 0 }); }
+    function add(w, s, key, n, date, sign) { var c = cell(w, s), early = from && date < from; if (!early) c[key] += n; if (sign) { if (early) c.left0 += sign * n; c.left += sign * n; } }
+    for (id in W) {
+      var r = W[id]; if (r.x) continue;
+      if (r.k === 'd') { if (to && r.d > to) continue; for (k in r.m) { var wk = W[k]; if (!wk || wk.x) continue; var m = r.m[k]; add(k, r.s, 'days', m[0], r.d, 0); add(k, r.s, 'ot', m[1], r.d, 0); add(k, r.s, 'earned', wage(wk, r.d, m), r.d, 1); } }
+      else if (r.k === 'p') {
+        if (from && to && r.d > to) continue;                    // a statement shows its own days; what is still to pay counts every payment
+        for (k in r.w) { add(k, r.s, r.y === 'adv' ? 'adv' : 'paid', r.w[k][0], r.d, -1); for (var s in r.w[k][1] || {}) { add(k, r.s, 'adv', r.w[k][1][s], r.d, -1); add(k, s, 'adv', -r.w[k][1][s], r.d, -1); } }
+      }
+    }
+    for (id in out) for (k in out[id]) for (var f in out[id][k]) out[id][k][f] = r2(out[id][k][f]);
+    return out;
+  }
+  function total(row, key) { var n = 0; for (var s in row || {}) n += row[s][key]; return r2(n); }
+  /* who gets what: [{ w, s, left, off: { site: amount }, due }], one line for each worker and site where something is left; rest = those with nothing to get */
+  function dues(lab, to, site, worker) {
+    var S = sums(lab, '', to), rows = [], none = 0;
+    workers(lab).forEach(function (x) {
+      if (worker && x.id !== worker) return;
+      var a = S[x.id]; if (!a) return; var neg = [], any = false;
+      Object.keys(a).sort().forEach(function (s) { if (a[s].left < 0 && s !== site) neg.push([s, -a[s].left]); });
+      Object.keys(a).sort().forEach(function (s) {
+        if (site && s !== site) return; var left = a[s].left, off = {}; if (left <= 0) return;
+        neg.forEach(function (n) { var t = r2(Math.min(left, n[1])); if (t > 0) { off[n[0]] = t; n[1] = r2(n[1] - t); left = r2(left - t); } });
+        rows.push({ w: x.id, s: s, left: a[s].left, off: off, due: left, days: a[s].days }); any = true;
+      });
+      if (!any && site && a[site] && a[site].left < 0) none++;
+    });
+    return { rows: rows, none: none };
+  }
+  function marks(lab, site, date) { var r = lab.r[dayId(site, date)]; return r && !r.x ? r.m : {}; }
+  /* m = [days, overtime] or null = not marked */
+  function mark(lab, site, date, worker, m) {
+    var id = dayId(site, date), old = lab.r[id], o = {}, k; for (k in old && !old.x ? old.m : {}) o[k] = old.m[k];
+    if (m) o[worker] = m; else delete o[worker];
+    if (Object.keys(o).length) put(lab, id, { k: 'd', s: site, d: date, m: o }); else drop(lab, id);
+  }
+  function elsewhere(lab, worker, date, site) { var n = 0, at = []; sites(lab).forEach(function (s) { if (s.id === site) return; var m = marks(lab, s.id, date)[worker]; if (m && m[0]) { n += m[0]; at.push(s.r.n); } }); return { n: n, at: at }; }
+  /* the people of a site on a day: those who belong there, and anyone marked that day */
+  function crew(lab, site, date) { var m = marks(lab, site, date); return workers(lab).filter(function (w) { return m[w.id] || (!w.r.z && w.r.s.indexOf(site) >= 0); }); }
+  function used(lab, id) { for (var k in lab.r) { var r = lab.r[k]; if (!r.x && ((r.k === 'd' && (r.s === id || r.m[id])) || (r.k === 'p' && (r.s === id || r.w[id] || Object.keys(r.w).some(function (w) { return r.w[w][1] && r.w[w][1][id]; }))))) return true; } return false; }
+
+  /* one bucket read from the account: newer wins; of a day changed on two phones, every mark is kept */
+  function merge(lab, b, remote) {
+    var push = {}, changed = false, id; remote = remote && typeof remote === 'object' ? remote : {};
+    for (id in remote) {
+      if (!validKey(id)) continue; var r = null, l = lab.r[id];
+      try { r = clean(remote[id].x ? { k: remote[id].k, d: remote[id].d, u: remote[id].u, x: 1 } : Object.assign(JSON.parse(remote[id].d), { u: remote[id].u })); } catch (e) { r = null; }
+      if (!r || bucket(r) !== b) continue;
+      var same = l && JSON.stringify(wire(clean(l))) === JSON.stringify(wire(r));
+      if (same) { delete lab.q[id]; continue; }
+if (l && lab.q[id] && lab.q[id] !== 2 && l.k === 'd' && r.k === 'd') {        // changed here too: each worker's mark is taken from the phone that changed it
+        var base = lab.q[id].m || {}, mine = l.x ? {} : l.m, its = r.x ? {} : r.m, out = {}, ids = {}, k, J = JSON.stringify, parts = id.slice(1).split('_');
+        for (k in mine) ids[k] = 1; for (k in its) ids[k] = 1;
+        for (k in ids) { var here = J(mine[k]) !== J(base[k]), there = J(its[k]) !== J(base[k]), v = here && (!there || l.u >= r.u) ? mine[k] : its[k]; if (v) out[k] = v; }
+        if (J(out) !== J(mine)) changed = true;
+        l.u = Math.max(l.u, r.u); lab.q[id] = { m: its }; put(lab, id, Object.keys(out).length ? { k: 'd', s: parts[0], d: parts[1], m: out } : { k: 'd', x: 1, d: parts[1] }); continue;
+      }
+      if (!l || r.u > l.u || (r.u === l.u && JSON.stringify(r) > JSON.stringify(l))) { lab.r[id] = r; delete lab.q[id]; if (!l && r.x) continue; changed = true; }
+      else if (!lab.q[id]) lab.q[id] = 1;
+    }
+    for (id in lab.r) { var x = lab.r[id]; if (bucket(x) !== b) continue; if (!remote[id] && !lab.q[id]) lab.q[id] = 1; if (lab.q[id]) push[id] = wire(x); }
+    return { push: push, changed: changed };
+  }
+  function wire(r) { var o = {}, k; if (r.x) { o = { u: r.u, x: 1, k: r.k }; if (r.d) o.d = r.d; return o; } for (k in r) if (k !== 'u') o[k] = r[k]; return { u: r.u, d: JSON.stringify(o) }; }
+  function buckets(lab) { var o = {}; for (var id in lab.r) o[bucket(lab.r[id])] = 1; return Object.keys(o); }
+  /* a backup took the place of what was here: everything in it is new for the other phones, and what it does not have is deleted there */
+  function restored(old, next) { var id, now = Date.now(); next.v = {}; next.q = {}; for (id in next.r) { next.r[id].u = now; next.q[id] = 2; } for (id in old.r) if (!next.r[id]) { var r = old.r[id]; next.r[id] = r.d ? { k: r.k, u: now, x: 1, d: r.d } : { k: r.k, u: now, x: 1 }; next.q[id] = 2; } }
+  return { empty: empty, sanitize: sanitize, clean: clean, newId: newId, dayId: dayId, put: put, drop: drop, sites: sites, workers: workers, list: list, rateOn: rateOn, setRate: setRate, wage: wage, sums: sums, total: total, dues: dues, marks: marks, mark: mark,
+    elsewhere: elsewhere, crew: crew, used: used, merge: merge, wire: wire, buckets: buckets, bucketOf: bucket, bucketOk: bucketOk, restored: restored, r2: r2 };
+});

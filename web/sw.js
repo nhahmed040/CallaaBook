@@ -1,7 +1,7 @@
 /* Service worker of the web version: keeps the app's own files, so it opens without internet.
    It never touches Firebase requests. BUILD is replaced when the site is published. */
 var BUILD = 'dev', NAME = 'callaabook-' + BUILD;
-var FILES = ['./', 'index.html', 'style.css', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'store.js', 'cats.js', 'debts.js', 'logic.js', 'i18n.js', 'i18n-more.js',
+var FILES = ['./', 'index.html', 'style.css', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'store.js', 'cats.js', 'debts.js', 'lablogic.js', 'labour.js', 'logic.js', 'i18n.js', 'i18n-more.js',
   'i18n-contacts.js', 'i18n-om.js', 'i18n-am.js', 'i18n-web.js', 'print.js', 'pdf.js', 'xlsx.js', 'excel.js', 'photos.js', 'calendar.js', 'sync.js', 'people.js', 'share.js', 'account.js', 'join.html', 'privacy.html', 'delete-account.html', 'restore.js', 'i18n-share.js', 'cloud-config.js', 'app.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(NAME).then(function (c) {

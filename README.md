@@ -8,6 +8,13 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.15.0: labour
+
+- `web/lablogic.js` counts (records, wages, dues, merging), `web/labour.js` has the screens and texts. The format of the records is described at the top of `lablogic.js`.
+- Online: `users/<uid>/callaabook/labour/<bucket>/<id>` and `users/<uid>/callaabook/labv/<bucket>` (a version text that changes with every change, so an unchanged month is never downloaded again). No new rules are needed.
+- A wage payment or advance makes one cash entry; that entry can only be changed from the Labour tab.
+- Reports moved from the bottom tabs to the top right on phones. On a computer it stays in the side menu.
+
 ## 3.14.0: debts in parts
 
 - A debt record can have `parts: [{ d, a }]` (date, amount; they always add up to the amount, `L.fitParts`). `due` then holds the first date, for older versions. `parts: []` means one piece; a record without `parts` was written by an older version, and the parts already on this phone are kept.

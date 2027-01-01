@@ -9,6 +9,7 @@
   var CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'KES', 'SAR', 'AED', 'none'];
   var THEMES = ['system', 'light', 'dark'];
   var CATS = typeof module === 'object' && module.exports ? require('./cats.js') : window.CBCats;
+  var LAB = typeof module === 'object' && module.exports ? require('./lablogic.js') : window.CBLab;
   var CALENDARS = ['gregorian', 'ethiopian'];
   var MODES = ['cash', 'bank', 'mobile', 'cheque', 'other'];
   var KINDS = ['customer', 'supplier', 'other'];
@@ -288,6 +289,7 @@
       debts: [],
       cats: { add: [], hide: [] },      // my list of categories (cats.js)
       repeats: [],
+      labour: LAB ? LAB.empty() : { r: {}, v: {}, q: {} },      // sites, workers, attendance, wages (lablogic.js)
       businesses: [],
       business: '',
       trash: []
@@ -418,6 +420,7 @@
     s.debts = mapList(raw.debts, sanitizeDebt, 20000);
     s.cats = CATS ? CATS.sanitize(raw.cats) : { add: [], hide: [] };
     s.repeats = mapList(raw.repeats, sanitizeRepeat, 500);
+    if (LAB) s.labour = LAB.sanitize(raw.labour);
     s.trash = sanitizeTrash(raw.trash);
     return s;
   }

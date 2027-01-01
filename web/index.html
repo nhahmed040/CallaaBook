@@ -26,6 +26,7 @@
   <header class="top">
     <h1>CallaaBook</h1>
     <div class="bookbar">
+      <button type="button" id="reportBtn" class="icon" data-i18n-aria="reports" aria-label="Reports">📊</button>
       <button type="button" id="searchBtn" class="icon" aria-label="Search" title="Search">🔍</button>
       <button type="button" id="newsBtn" class="icon bellbtn" aria-label="News" title="News" hidden>🔔<span class="badge" hidden></span></button>
       <button type="button" id="syncDot" class="sync" aria-label="Sync" hidden></button>
@@ -161,6 +162,8 @@
     </section>
 
     <!-- REPORTS -->
+    <section id="view-labour" class="view" hidden></section>
+
     <section id="view-reports" class="view" hidden>
       <div class="monthnav">
         <button type="button" id="prevMonth" class="icon" aria-label="Previous">‹</button>
@@ -299,7 +302,8 @@
   <nav class="tabs">
     <button type="button" data-view="entries" class="active"><span>📒</span><b data-i18n="entries">Entries</b></button>
     <button type="button" data-view="debts"><span>🤝</span><b data-i18n="debts">Debts</b><i id="debtBadge" class="badge" hidden></i></button>
-    <button type="button" data-view="reports"><span>📊</span><b data-i18n="reports">Reports</b></button>
+    <button type="button" data-view="labour"><span>👷</span><b data-i18n="labour">Labour</b></button>
+    <button type="button" data-view="reports" class="wideonly"><span>📊</span><b data-i18n="reports">Reports</b></button>
     <button type="button" data-view="settings"><span>⚙️</span><b data-i18n="settings">Settings</b></button>
   </nav>
 
@@ -388,6 +392,7 @@
           <li data-i18n="about_new_15">Transfers between books, repeating entries, monthly budgets, and an “add entries only” role for shared books</li>
           <li data-i18n="about_new_14">Debts: who owes you and whom you owe, with due dates, reminders and statements</li>
           <li data-i18n="about_new_12">New name: CashBook is now CallaaBook. Your data is unchanged</li>
+          <li data-i18n="about_new_lab">Labour: attendance for each site, advances and wages paid into your cash book. Reports are now at the top right</li>
           <li data-i18n="about_new_parts">Debts in parts: weekly or monthly, with a reminder for each part</li>
           <li data-i18n="about_new_deb">Debts: faster form, paid back in one tap, days late, more time, and photos</li>
           <li data-i18n="about_new_13">Share a report as PDF, with any filter, and a day-by-day summary</li>
@@ -461,6 +466,7 @@
 
   <script src="store.js"></script>
   <script src="cats.js"></script>
+  <script src="lablogic.js"></script>
   <script src="logic.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n-more.js"></script>
@@ -482,6 +488,7 @@
   <script src="restore.js"></script>
   <script src="cloud-config.js"></script>
   <script src="debts.js"></script>
+  <script src="labour.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

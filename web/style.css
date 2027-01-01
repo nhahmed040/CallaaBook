@@ -899,3 +899,23 @@ a.setrow { text-decoration: none; color: inherit; }
 .debtwin .dquick { margin: 0; } .dquick button { padding: 8px 12px; } .dquick button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .partbox { flex: 1 1 100%; border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; } .partbox .part { display: flex; justify-content: space-between; gap: 10px; } .partbox .part b { white-space: nowrap; font-weight: 600; }
 .dparts .dprow > .whenbtn { flex-grow: 1.35; font-size: .84rem; padding: 10px 4px; }
+
+/* ---- 3.15: labour, reports at the top ---- */
+body:not(.wide) .tabs .wideonly { display: none; } .wide #reportBtn { display: none; } #reportBtn.on { background: #fff; }
+body.view-labour .fab, body.view-labour .bookbar select, body.view-labour #bookBtn { display: none; } .wide #view-labour { max-width: 760px; }
+.lbempty { text-align: center; padding: 28px 10px; } .lbempty .bigico { font-size: 3rem; }
+.lbhead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; } .lbtitle { flex: 1; min-width: 0; display: flex; flex-direction: column; } .lbtitle strong { font-size: 1.15rem; overflow-wrap: anywhere; } .lbhead .icon { flex: none; }
+.lbacts { margin: 12px 0; } .lbacts > * { flex: 1 1 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: inherit; text-decoration: none; text-align: center; } .lbacts .lbpay { background: #12805c; color: #fff; border: 0; font-weight: 700; }
+.lbadd { margin: 4px 0 14px; } .lbq { width: 100%; margin-bottom: 12px; } #view-labour .list .item { flex-wrap: wrap; row-gap: 4px; } #view-labour .list .item .meta { flex: 1 1 112px; } #view-labour .list .item .amtcol { margin-left: auto; } #view-labour details .list { margin-top: 10px; }
+.lbday .monthnav { margin-bottom: 8px; } .lbdate { flex: 1; display: flex; flex-direction: column; align-items: center; background: transparent; border: 0; padding: 4px; } .lbdate small { color: var(--muted); } .lbcount { text-align: center; color: var(--muted); font-size: .9rem; margin: 4px 0 10px; } .lball { margin-bottom: 6px; color: var(--in); font-weight: 700; } .lbday > .block { margin-top: 10px; }
+.lbrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 0; border-top: 1px solid var(--border); } .lbrow .meta { flex: 1 1 108px; min-width: 0; cursor: pointer; } .lbrow .title { overflow-wrap: anywhere; } .lbseg { display: flex; gap: 6px; margin-left: auto; }
+.lbm { width: 44px; height: 44px; padding: 0; border-radius: 12px; font-weight: 700; background: var(--bg); border: 1px solid var(--border); } .lbm.y.on { background: #12805c; color: #fff; border-color: #12805c; } .lbm.f.on { background: #d9a21b; color: #1b1f3b; border-color: #d9a21b; } .lbm.n.on { background: #c0392b; color: #fff; border-color: #c0392b; } .lbm.o.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-size: .85rem; }
+.ico.lbi.y { color: #12805c; } .ico.lbi.f { color: #b07d00; } .ico.lbi.n { color: #c0392b; }
+.lbtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; } .lbtwo > * { min-width: 0; margin: 0; } .lbtwo input, .lbtwo button { width: 100%; }
+.lbwin .chips { margin: 0; } .lbwin .chips button { padding: 8px 12px; } .lbwin .chips button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); } .lbwin .whenbtn { width: 100%; }
+.lbpaylist { display: flex; flex-direction: column; } .lbpr { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); } .lbpr .meta { flex: 1; min-width: 0; } .lbpr .title { overflow-wrap: anywhere; font-weight: 600; } .lbpr input[type=checkbox] { width: 22px; height: 22px; flex: none; margin: 0; } .lbpr input[type=number] { width: 116px; flex: none; text-align: right; } .lbpr b { white-space: nowrap; }
+.lbtotal { font-weight: 700; text-align: right; }
+#view-labour .dpsub { display: block; font-size: .86rem; opacity: .92; } .lbwin .entryfoot button { min-width: 0; padding-left: 8px; padding-right: 8px; } .lbwin .entryfoot .primary { font-size: .95rem; } .lbacts > * { font-size: .74rem; } .lbadd { margin-top: 10px; }
+#view-labour .card.balance .value { font-size: clamp(1.3rem, 7.6vw, 2.1rem); white-space: nowrap; }
+body.view-reports:not(.wide) #searchBtn, body.view-reports:not(.wide) #newsBtn { display: none; }      /* room for the name of the book */
+@media (max-width: 359px) { body:not(.view-reports):not(.view-settings) .top h1 { font-size: 1rem; gap: 6px; } .bookbar { gap: 4px; } .bookbar button.icon { width: 34px; height: 34px; font-size: .95rem; } }

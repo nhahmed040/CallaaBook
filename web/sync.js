@@ -260,6 +260,15 @@
     function ownGet(kind) { return db('GET', 'users/' + cfg().uid + '/callaabook/' + kind); }
     function ownPush(kind, map) { return Object.keys(map).length ? db('PATCH', 'users/' + cfg().uid + '/callaabook/' + kind, map) : Promise.resolve(null); }
 
+    /* labour: in buckets ('base' and one for each month).  labv/<bucket> changes with every change, so a phone only reads what is new */
+    function labVersions() { return db('GET', 'users/' + cfg().uid + '/callaabook/labv'); }
+    function labGet(b) { return db('GET', 'users/' + cfg().uid + '/callaabook/labour/' + b); }
+    function labPush(b, map) {
+      var ids = Object.keys(map); if (!ids.length) return Promise.resolve(null);
+      var upd = {}; ids.forEach(function (k) { upd['labour/' + b + '/' + k] = map[k]; }); upd['labv/' + b] = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      return db('PATCH', 'users/' + cfg().uid + '/callaabook', upd);
+    }
+
     /* shared books */
     function createBook(id, name) {
       var me = cfg(), pr = me.profile || {};
@@ -307,7 +316,7 @@
 
     return {
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, resetPassword: resetPassword, signedIn: signedIn,
-      ownGet: ownGet, ownPush: ownPush,
+      ownGet: ownGet, ownPush: ownPush, labVersions: labVersions, labGet: labGet, labPush: labPush,
       backupPut: backupPut, backupGet: backupGet,
       createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, setBookBudgets: setBookBudgets, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,

@@ -946,6 +946,7 @@
     applyEntriesScreen();
     renderEntries();
     renderDebts();
+    if (labour) labour.render();
     renderReports();
     renderSettings();
     renderBiz();
@@ -953,14 +954,15 @@
     if (window.__renderCloud) window.__renderCloud();
   }
 
-  var VIEWS = ['entries', 'debts', 'reports', 'settings'];
+  var VIEWS = ['entries', 'debts', 'labour', 'reports', 'settings'], beforeReports = 'entries';
   function showView(name) {
-    ui.view = name;
+    if (name === 'reports' && ui.view !== 'reports') beforeReports = ui.view;
+    ui.view = name; $('reportBtn').classList.toggle('on', name === 'reports');
     VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== name; });
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
       b.classList.toggle('active', b.getAttribute('data-view') === name);
     });
-    document.body.classList.remove('view-entries', 'view-debts', 'view-reports', 'view-settings');
+    document.body.classList.remove('view-entries', 'view-debts', 'view-labour', 'view-reports', 'view-settings');
     document.body.classList.add('view-' + name);
     applyEntriesScreen();
     window.scrollTo(0, 0);
@@ -978,6 +980,7 @@
     }
     if (e ? !canChange(book(), e) : !canAdd(book())) { toast(rightsNote(book())); return; }
     if (e && e.tr) { editTransfer(e, book()); return; }
+    if (e && labour && labour.paymentOf(e.id)) { toast(t('lb_from_labour')); labour.open(labour.paymentOf(e.id)); return; }
     ui.editingId = id || null;
     $('repeatSel').value = ''; $('repeatSel').hidden = !!e;
     $('toTransfer').hidden = !!e || state.books.filter(canAdd).length < 2;
@@ -1324,6 +1327,7 @@
     have = {};
     next.repeats.forEach(function (d) { have[d.id] = 1; d.u = now; });
     state.repeats.forEach(function (d) { if (!have[d.id]) next.repeats.push({ id: d.id, u: now, x: 1 }); });
+    window.CBLab.restored(state.labour, next.labour);
   }
   /* a cash entry that belongs to a debt record was edited in its book */
   function debtFromEntry(e) {
@@ -1343,6 +1347,11 @@
   }
   function nextMonth(d) { return L.repeatDate({ every: 'month', start: d }, 1, cal()); }
 
+  function amountBox(v, on) {
+    var w = el('div', 'amtrow'), i = document.createElement('input'), c = btn('', 'calcbtn', function () { openCalculator(i.value, function (x) { i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
+    i.type = 'number'; i.step = '0.01'; i.min = '0.01'; i.inputMode = 'decimal'; i.placeholder = t('amount'); i.setAttribute('aria-label', t('amount')); i.className = 'damount'; i.value = v; i.addEventListener('input', on);
+    c.innerHTML = CALC_SIGN; c.title = 'Calculator'; c.setAttribute('aria-label', 'Calculator'); w.appendChild(i); w.appendChild(c); return { node: w, input: i };
+  }
   /* rec: record to change, or null; pre: { person: account, type, pay: true for "paid back" }.  The form itself is in debts.js */
   function editDebt(rec, pre) {
     pre = pre || {};
@@ -1350,11 +1359,7 @@
     window.CBDebts.form({ L: L, el: el, btn: btn, t: t, money: money, fmtDate: fmtDate, debts: state.debts, entry: entryAnywhere, owes: owesText,
       books: writable.map(function (b) { return { id: b.id, name: b.name }; }), book: canAdd(book()) ? book().id : writable.length ? writable[0].id : '',
       when: whenField, pickDate: pickDate, nextMonth: nextMonth, cal: cal, photos: function (box, st) { photoWidget(box, st, null, true); }, commit: commitPhotos, rollback: rollbackPhotos, dismiss: dismiss,
-      amount: function (v, on) {
-        var w = el('div', 'amtrow'), i = document.createElement('input'), c = btn('', 'calcbtn', function () { openCalculator(i.value, function (x) { i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }); });
-        i.type = 'number'; i.step = '0.01'; i.min = '0.01'; i.inputMode = 'decimal'; i.placeholder = t('amount'); i.setAttribute('aria-label', t('amount')); i.className = 'damount'; i.value = v; i.addEventListener('input', on);
-        c.innerHTML = CALC_SIGN; c.title = 'Calculator'; c.setAttribute('aria-label', 'Calculator'); w.appendChild(i); w.appendChild(c); return { node: w, input: i };
-      },
+      amount: amountBox,
       phoneBook: hasPhoneBook ? pickFromPhone : null,
       groups: function () {
         var seen = {}, last = function (p) { return p.records[p.records.length - 1].d.u; }, all = people().sort(function (a, b) { return last(b) - last(a); });
@@ -1420,6 +1425,19 @@
       return { label: t(x[0]) + ' · ' + fmtDate(x[1]), run: function () { set(x[1]); } };
     }).concat([{ label: '📅 ' + t('d_other_date'), run: function () { pickDate(t('d_more_time_q'), L.addDaysStr(from, 7), set); } }]));
   }
+  /* ---------- labour (screens in labour.js, counting in lablogic.js) ---------- */
+  function labLive(l) { return Object.keys(l.r).filter(function (id) { return !l.r[id].x; }).length; }
+  var labour = window.CBLabour({ L: L, el: el, btn: btn, t: t, money: money, setVal: setVal, fmtDate: fmtDate, fmtTime: fmtTime, box: $('view-labour'), cal: cal, toast: toast, buzz: buzz, actionSheet: actionSheet, pickDate: pickDate, when: whenField, amount: amountBox, dismiss: dismiss,
+    state: function () { return state; }, save: save, renderAll: renderAll, myName: myName, safeName: safeName, pdfMenu: pdfMenu, excel: saveWorkbook, phoneBook: hasPhoneBook ? pickFromPhone : null,
+    foreign: function () { return !!(window.__debtsForeign && window.__debtsForeign()); }, claim: function () { $('debtClaim').click(); },
+    books: function () { return state.books.filter(canAdd); }, current: function () { return canAdd(book()) ? book().id : ''; }, bookByRef: bookByRef, bookRef: function (id) { return bookRef(bookById(id)); }, entry: entryAnywhere, canChange: function (x) { return canChange(x.b, x.e); }, rights: rightsNote,
+    newBook: function (name) { var id = 'b' + L.newId(); state.books.push({ id: id, name: name.slice(0, 40), businessId: state.business || '', updated: L.todayStr(), entries: [] }); return id; },
+    cash: function (bookId, x) {
+      var b = bookById(bookId), e = b && canAdd(b) ? L.sanitizeEntry({ id: L.newId(), type: 'out', amount: x.amount, date: x.date, time: x.time, category: t('lb_cat'), note: x.note.slice(0, 80), party: x.party || '', contactId: 0, by: myName(), mode: 'cash', photos: [] }) : null;
+      if (!e) return 0; b.entries.push(e); return e.id;
+    },
+    removeEntry: function (id) { var x = entryAnywhere(id); if (x && canChange(x.b, x.e)) x.b.entries = x.b.entries.filter(function (e) { return e.id !== id; }); }
+  });
   /* returns false when the user changed their mind */
   function deleteDebts(list, question) {
     if (!window.confirm(question)) return false;
@@ -2006,8 +2024,10 @@
       showView(v);
       if (v === 'reports') renderReports();
       if (v === 'debts') { ui.person = ''; renderDebts(); }
+      if (v === 'labour') labour.home();
     });
   });
+  $('reportBtn').addEventListener('click', function () { buzz(); if (ui.view === 'reports') { showView(beforeReports); return; } showView('reports'); renderReports(); });
 
   /* ---------- books ---------- */
   $('bookSelect').addEventListener('change', function () {
@@ -2125,6 +2145,8 @@
       return 'handled';
     }
     if (ui.view === 'debts' && ui.person) { ui.person = ''; renderDebts(); window.scrollTo(0, 0); return 'handled'; }
+    if (ui.view === 'labour' && labour.back()) return 'handled';
+    if (ui.view === 'reports' && beforeReports !== 'reports') { showView(beforeReports); return 'handled'; }
     if (ui.view !== 'entries') { showView('entries'); return 'handled'; }
     if (ui.bookOpen && !wide()) { ui.bookOpen = false; renderAll(); window.scrollTo(0, 0); return 'handled'; }
     var now = Date.now();
@@ -2134,7 +2156,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.14.0', APP_BUILD = 75;
+  var APP_VERSION = '3.15.0', APP_BUILD = 76;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2322,9 +2344,9 @@
   function dataCount() {
     var n = 0;
     state.books.forEach(function (b) { n += b.entries.length; });
-    return { entries: n, contacts: state.contacts.length, debts: state.debts.filter(function (d) { return !d.x; }).length };
+    return { entries: n, contacts: state.contacts.length, debts: state.debts.filter(function (d) { return !d.x; }).length, labour: labLive(state.labour) };
   }
-  function hasData() { var c = dataCount(); return c.entries + c.contacts + c.debts > 0; }
+  function hasData() { var c = dataCount(); return c.entries + c.contacts + c.debts + c.labour > 0; }
 
   function buildBackup() {
     var copy = JSON.parse(JSON.stringify(state));
@@ -2486,6 +2508,8 @@
       var now = Date.now(); nd.forEach(function (d) { state.debts = state.debts.filter(function (q) { return q.id !== d.id; }); d.u = now; state.debts.push(d); });
     } });
     var empty = !hasData();
+    var nl = Object.keys(next.labour.r).filter(function (id) { return !next.labour.r[id].x && (!state.labour.r[id] || state.labour.r[id].x); });
+    if (nl.length) items.push({ name: '👷 ' + t('labour'), info: t('rst_missing', { n: nl.length }), pick: function () { nl.forEach(function (id) { window.CBLab.put(state.labour, id, next.labour.r[id]); }); } });
     window.CBRestore.open({
       lang: state.settings.lang, el: el, btn: btn, date: dd && !isNaN(dd) ? dd.toLocaleString() : '', empty: empty, items: items,
       pinOk: state.settings.pinHash ? function (pin) { return L.hashPin(pin, state.settings.pinSalt) === state.settings.pinHash; } : null,
@@ -2708,12 +2732,12 @@
     var DEBT_UID = 'cashbook.debtuid';     // the account these debts belong to: another account on this phone never gets them by itself
     function debtOwner() { try { return Store.getItem(DEBT_UID) || ''; } catch (e) { return ''; } }
     function setDebtOwner(v) { try { Store.setItem(DEBT_UID, v); } catch (e) { /* ignore */ } }
-    window.__debtsForeign = function () { return ready() && !!debtOwner() && debtOwner() !== cloud.cfg().uid && state.debts.concat(state.repeats).some(function (d) { return !d.x; }); };
+    window.__debtsForeign = function () { return ready() && !!debtOwner() && debtOwner() !== cloud.cfg().uid && (state.debts.concat(state.repeats).some(function (d) { return !d.x; }) || labLive(state.labour) > 0); };
     window.__debtsClaim = function () { setDebtOwner(cloud.cfg().uid); syncAll(true); };
     function syncDebts() {
       if (window.__debtsForeign()) return Promise.resolve(false);
       state.repeats.forEach(function (r) { var b = r.x ? null : bookById(r.bk); if (b && b.sync) { r.bk = b.sync.id; stampDebt(r); } });   // the book got an online id meanwhile
-      if (debtOwner() !== cloud.cfg().uid) { if (debtOwner()) { state.debts = []; state.repeats = []; } setDebtOwner(cloud.cfg().uid); }   // only deletions of the other account were left
+      if (debtOwner() !== cloud.cfg().uid) { if (debtOwner()) { state.debts = []; state.repeats = []; state.labour = window.CBLab.empty(); } setDebtOwner(cloud.cfg().uid); }   // only deletions of the other account were left
       var any = false;
       function one(kind, clean) {
         return cloud.ownGet(kind).then(function (online) {
@@ -2725,7 +2749,29 @@
           return cloud.ownPush(kind, m.push);
         });
       }
-      return one('debts', L.sanitizeDebt).then(function () { return one('repeats', L.sanitizeRepeat); }).then(function () { return any; });
+      return one('debts', L.sanitizeDebt).then(function () { return one('repeats', L.sanitizeRepeat); }).then(syncLabour).then(function (c) { return any || c; });
+    }
+    function syncLabour() {
+      var B = window.CBLab, any = false, lab = state.labour;
+      Object.keys(lab.r).forEach(function (id) { var r = lab.r[id], b = r.k === 's' && !r.x ? bookById(r.b) : null; if (b && b.sync && r.b !== b.sync.id) { var c = clone(r); c.b = b.sync.id; B.put(lab, id, c); } });   // as with repeating entries
+      return cloud.labVersions().then(function (V) {
+        V = V && typeof V === 'object' ? V : {}; var all = {}, chain = Promise.resolve();
+        Object.keys(V).concat(B.buckets(state.labour)).forEach(function (b) { if (B.bucketOk(b)) all[b] = 1; });
+        Object.keys(all).forEach(function (b) {
+          chain = chain.then(function () {
+            lab = state.labour;
+            if (V[b] && V[b] === lab.v[b] && !Object.keys(lab.q).some(function (id) { return lab.r[id] && B.bucketOf(lab.r[id]) === b; })) return null;
+            return cloud.labGet(b).then(function (online) {
+              lab = state.labour; var m = B.merge(lab, b, online);                // no waiting between reading and storing
+              if (V[b]) lab.v[b] = V[b];
+              if (m.changed) any = true;
+              saveRaw();
+              return cloud.labPush(b, m.push).then(function () { Object.keys(m.push).forEach(function (id) { if (state.labour.r[id] && state.labour.r[id].u === m.push[id].u) delete state.labour.q[id]; }); saveRaw(); });
+            });
+          });
+        });
+        return chain;
+      }).then(function () { return any; });
     }
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
@@ -2819,6 +2865,8 @@
       var copy = JSON.parse(JSON.stringify(state));
       delete copy.settings.pinHash; delete copy.settings.pinSalt;
       copy.repeats.forEach(function (r) { copy.books.forEach(function (b) { if (b.sync && b.sync.id === r.bk) r.bk = b.id; }); });   // the copy has no online ids
+      Object.keys(copy.labour.r).forEach(function (id) { var r = copy.labour.r[id]; if (r.k === 's') copy.books.forEach(function (b) { if (b.sync && b.sync.id === r.b) r.b = b.id; }); });
+      copy.labour.v = {}; copy.labour.q = {};
       copy.books.forEach(function (b) { delete b.sync; delete b.nolink; });
       return JSON.stringify(copy);
     }
