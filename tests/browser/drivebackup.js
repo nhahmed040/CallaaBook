@@ -31,6 +31,8 @@ const WEB = path.join(__dirname, '../../web'), T = { '.js': 'text/javascript', '
     await p.nextDay(); await p.put('status', 0); await p.reload(); await p.waitForTimeout(4700); await p.click('.tabs [data-view=settings]'); assert.match(await p.state(), /no connection/); await p.click('.tabs [data-view=entries]'); assert.equal(await p.locator('#backupBanner').isVisible(), false);
     await p.put('status', 403); await p.put('why', 'storageQuotaExceeded'); await p.reload(); await p.locator('#backupBanner').getByText(/Drive is full/).waitFor(); if (SHOTS) await p.screenshot({ path: SHOTS + '/gd2.png' });
     await p.put('status', 200); await p.locator('#backupBanner').getByRole('button', { name: 'Try again' }).click(); await p.has(3); await p.locator('#backupBanner').waitFor({ state: 'hidden' });
+    /* allowed, but Drive still refuses: asked once, then a message */
+    await p.put('status', 401); await p.put('asked', 0); p.said.length = 0; await p.menu(); await p.getByRole('button', { name: 'Back up now to Drive' }).click(); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => localStorage.getItem('test.asked')), '1'); assert.match(p.said.join(), /permission again/); assert.equal(p.said.length, 1); await p.put('status', 200);
     await p.menu(); if (SHOTS) await p.screenshot({ path: SHOTS + '/gd3.png' }); await p.getByRole('button', { name: 'Switch off' }).click(); assert.match(await p.state(), /Off/); console.log('ok Drive backup');
   };
   /* a new phone: nothing switched on, allow, choose, everything is back */

@@ -2526,17 +2526,17 @@
   function driveError(r) { return t({ auth: 'gd_err_auth', net: 'gd_err_net', full: 'gd_err_full', setup: 'gd_err_setup' }[r] || 'gd_err_write'); }
   function driveWaits() { return driveBk.get().wifi !== false && window.AndroidBridge.metered(); }
   function driveAuto() { if (driveBk && !driveWaits()) return driveBk.auto(); }
-  function driveNow() {
+  function driveNow(asked) {      // asked === true: the user has just allowed it, so do not ask again and again
     toast(t('gd_sending')); renderBackupState();
     driveBk.run(true).then(function (r) {
-      if (r === 'saved') toast(t('gd_saved', { f: driveBk.get().mail || 'Google Drive' })); else if (r === 'empty') toast(t('ab_empty')); else if (r === 'auth') driveConnect(driveNow); else if (r !== 'busy') window.alert(driveError(r));
+      if (r === 'saved') toast(t('gd_saved', { f: driveBk.get().mail || 'Google Drive' })); else if (r === 'empty') toast(t('ab_empty')); else if (r === 'auth' && asked !== true) driveConnect(function () { driveNow(true); }); else if (r !== 'busy') window.alert(driveError(r));
     });
   }
   function driveMenu() {
     var a = driveBk.get(), on = driveBk.on();
     function every(k) { return { label: (on && a.every === k ? '✓ ' : '') + t(k === 'day' ? 'ab_day' : 'ab_week'), run: function () {
       if (on) { driveBk.set({ every: k }); renderBackupState(); driveAuto(); return; }
-      if (window.confirm(t('gd_how'))) driveConnect(function () { driveBk.set({ every: k, last: 0, h: '', n: 0, err: '' }); driveNow(); });
+      if (window.confirm(t('gd_how'))) driveConnect(function () { driveBk.set({ every: k, last: 0, h: '', n: 0, err: '' }); driveNow(true); });
     } }; }
     actionSheet(t('gd_title'), (on ? [{ label: t('gd_now'), run: driveNow }] : []).concat([every('day'), every('week')],
       on ? [{ label: (a.wifi !== false ? '✓ ' : '') + t('gd_wifi'), run: function () { driveBk.set({ wifi: a.wifi === false }); renderBackupState(); driveAuto(); } }] : [],
@@ -2585,7 +2585,7 @@
       if (de && !quiet) {
         ban.textContent = ''; ban.appendChild(el('span', 'bktext', t('gd_title') + ': ' + driveError(de)));
         var dr = el('span', 'bkbtns');
-        dr.appendChild(btn(t(de === 'auth' ? 'gd_again' : 'save_retry'), 'primary', de === 'auth' ? function () { driveConnect(driveNow); } : driveNow));
+        dr.appendChild(btn(t(de === 'auth' ? 'gd_again' : 'save_retry'), 'primary', de === 'auth' ? function () { driveConnect(function () { driveNow(true); }); } : driveNow));
         dr.appendChild(btn(t('bk_later'), '', function () { var i = backupInfo(); i.snooze = Date.now() + 86400000; setBackupInfo(i); renderBackupState(); }));
         ban.appendChild(dr);
       } else if (ae && !quiet) {                       // the user counts on it, so it must not fail in silence

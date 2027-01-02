@@ -28,11 +28,16 @@ final class DriveAuth {
         return AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).build();
     }
 
+    /** In Google's window the user can leave the Drive box empty: then there is a token, but not for Drive. */
+    private static boolean allowed(AuthorizationResult r) {
+        return r.getAccessToken() != null && r.getGrantedScopes() != null && r.getGrantedScopes().contains(SCOPE);
+    }
+
     /** Asks the user when needed. done: "ok", "net", "setup" or "auth"; nothing when Google's window opened (then finish()). */
     static void connect(Activity a, int code, Consumer<String> done) {
         Identity.getAuthorizationClient(a).authorize(request())
                 .addOnSuccessListener(r -> {
-                    if (!r.hasResolution() || r.getPendingIntent() == null) { done.accept(r.getAccessToken() == null ? "auth" : "ok"); return; }
+                    if (!r.hasResolution() || r.getPendingIntent() == null) { done.accept(allowed(r) ? "ok" : "auth"); return; }
                     try {
                         a.startIntentSenderForResult(r.getPendingIntent().getIntentSender(), code, null, 0, 0, 0);
                     } catch (Exception e) {
@@ -44,7 +49,7 @@ final class DriveAuth {
 
     static String finish(Activity a, int result, Intent data) {
         try {
-            return Identity.getAuthorizationClient(a).getAuthorizationResultFromIntent(data).getAccessToken() == null ? "auth" : "ok";
+            return allowed(Identity.getAuthorizationClient(a).getAuthorizationResultFromIntent(data)) ? "ok" : "auth";
         } catch (Exception e) {
             return result == Activity.RESULT_OK ? why(e) : "setup".equals(why(e)) ? "setup" : "cancel";
         }
@@ -61,7 +66,7 @@ final class DriveAuth {
     static String token(Context c) throws DriveException {
         try {
             AuthorizationResult r = Tasks.await(Identity.getAuthorizationClient(c).authorize(request()), 40, TimeUnit.SECONDS);
-            if (r.hasResolution() || r.getAccessToken() == null) throw new DriveException("auth");
+            if (r.hasResolution() || !allowed(r)) throw new DriveException("auth");
             return r.getAccessToken();
         } catch (DriveException e) {
             throw e;
