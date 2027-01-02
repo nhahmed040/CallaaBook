@@ -8,6 +8,14 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.26.0: home screen widget
+
+- `CashWidget.java` shows the balance of one book with the buttons Cash in and Cash out. The page writes what is shown (`web/widget.js`); the widget knows nothing about the books.
+- Settings → Look and language → Home screen widget: which book (or the one opened last) and "Add to home screen".
+- With a PIN the balance is hidden, and not stored for the widget either. Showing it needs the current PIN. The buttons open the app, which asks for the PIN first.
+- A tap never throws away something half typed. `MainActivity` is `singleTop`, so the app is never open twice.
+- The balance changes when the app is open: a shared book changed by others shows "Balance when last opened".
+
 ## 3.25.1: the PIN protects itself
 
 - Changing or removing the PIN, and switching the fingerprint on or off, asks for the current PIN (`checkPin`), not for the finger: others may have theirs on the phone. Wrong tries count together with the lock screen, and opening with a finger no longer resets them.

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       part:
-        description: all or finger
+        description: all, finger or widget
         default: all
 
 
@@ -42,7 +42,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash tests/phone.sh ${{ inputs.part == 'finger' && 'finger' || 'all' }}
+          script: bash tests/phone.sh ${{ inputs.part == 'finger' && 'finger' || inputs.part == 'widget' && 'widget' || 'all' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

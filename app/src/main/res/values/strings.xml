@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CallaaBook</string>
+    <!-- Widget, only until the app was opened once: then the page gives the words in the chosen language -->
+    <string name="widget_first">Open the app once</string>
+    <string name="widget_label">Balance</string>
+    <string name="widget_in">Cash in</string>
+    <string name="widget_out">Cash out</string>
+    <string name="widget_about">Balance of a book, with buttons for cash in and cash out</string>
 </resources>

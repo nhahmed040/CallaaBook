@@ -52,11 +52,13 @@
   }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* ignore */ } }
   var rev = 0;                       // bumps on every local change (sync checks it)
+  var WIDGET = !!window.AndroidBridge && typeof window.AndroidBridge.widgetData === 'function', WKEY = 'cashbook.widget.v1', widgetWas = '', widgetTap = '';
   function saveRaw() {
     if (paused) return;
     var was = saveFailed;
     try { Store.setItem(STORAGE_KEY, JSON.stringify(state)); saveFailed = false; } catch (e) { saveFailed = true; }
     if (was !== saveFailed) alertBar();
+    widgetPush();
   }
   /* the red bar: the last change is only on the screen, or older data could not be read */
   function alertBar() {
@@ -894,6 +896,7 @@
     $('setPinBtn').textContent = hasPin ? t('change_pin') : t('set_pin');
     $('removePinBtn').hidden = !hasPin;
     if (FINGER) { var fs = fingerState(); $('fingerBtn').hidden = fs === 'no'; $('fingerState').textContent = t(fingerOn() ? 'fp_on' : 'fp_off'); $('fingerBtn').setAttribute('aria-checked', fingerOn() ? 'true' : 'false'); }
+    $('widgetBtn').hidden = !WIDGET; if (WIDGET) $('widgetState').textContent = window.CBWidget.bookOf(state, widgetGet()).name + (window.CBWidget.hidden(state, widgetGet()) ? ' · ' + t('wg_hidden') : '');
     $('aboutVer').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')';
     $('densitySel').value = uiPrefs().density === 'compact' ? 'compact' : 'comfortable'; $('textSel').value = uiPrefs().text || 'm';
     ['themeSel', 'textSel', 'densitySel', 'langSel', 'calSel', 'clockSel'].forEach(pickButtons);
@@ -979,6 +982,7 @@
 
   /* ---------- render all / views ---------- */
   function renderAll() {
+    widgetPush();
     applyTheme();
     applyStaticText();
     enhanceStaticDates();
@@ -2227,7 +2231,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.25.1', APP_BUILD = 89;
+  var APP_VERSION = '3.26.0', APP_BUILD = 90;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2339,7 +2343,7 @@
     var f = fingerOn(); $('fingerUnlock').hidden = !f;
     if (!f) setTimeout(function () { $('pinInput').focus(); }, 50);      // with a fingerprint the keyboard would only be in the way
   }
-  function unlock() { $('lock').classList.remove('open'); $('pinInput').value = ''; $('pinInput').blur(); }
+  function unlock() { $('lock').classList.remove('open'); $('pinInput').value = ''; $('pinInput').blur(); widgetGo(); }
 
   /* ---------- fingerprint in place of the PIN (FingerLock.java) ----------
      Kept on this phone only, never in a backup. The PIN stays: it always works, and fingerprint is off without one. */
@@ -2412,7 +2416,7 @@
     if (!L.validPin(a)) { $('pinErr').textContent = t('pin_invalid'); return; }
     if (a !== b) { $('pinErr').textContent = t('pin_mismatch'); return; }
     if (state.settings.pinHash && !pinRight($('pin0').value)) { $('pinErr').textContent = pinWait() ? pinWaitText() : t('wrong_now'); $('pin0').value = ''; $('pin0').focus(); return; }
-    if (!state.settings.pinHash) fingerOff();      // a first PIN starts without fingerprint
+    if (!state.settings.pinHash) { fingerOff(); widgetSet({ show: 0 }); }      // a first PIN starts without fingerprint, and hides the balance on the widget
     var salt = L.newSalt();
     state.settings.pinSalt = salt;
     state.settings.pinHash = L.hashPin(a, salt);
@@ -2426,9 +2430,51 @@
     state.settings.pinHash = '';
     state.settings.pinSalt = '';
     fingerOff();
+    widgetSet({ show: 0 });
     save();
     renderSettings();
   });
+
+  /* ---------- home screen widget of the Android app (widget.js, CashWidget.java) ---------- */
+  function widgetGet() { return window.CBWidget.clean(Store.getItem(WKEY)); }
+  function widgetSet(x) { if (!WIDGET) return; try { Store.setItem(WKEY, JSON.stringify(Object.assign(widgetGet(), x))); } catch (e) { toast(t('save_failed')); } widgetPush(); }
+  function widgetPush() {
+    if (!WIDGET || paused) return;
+    try { var d = window.CBWidget.data(state, widgetGet(), { t: t, money: money, balance: L.bookBalance }); if (d !== widgetWas) { widgetWas = d; window.AndroidBridge.widgetData(d); } } catch (e) { /* the widget is optional */ }
+  }
+  /* A tap on the widget: after the PIN the book opens, with an empty entry for its buttons. Something half typed is never thrown away. */
+  function widgetGo() {
+    if (!widgetTap || $('lock').classList.contains('open') || document.querySelector('.guidewin')) return;
+    var what = widgetTap, ov; widgetTap = '';
+    for (var i = 0; i < 8 && (ov = topWindow()); i++) { if (ov._dirty || photosPending()) { toast(t('wg_busy')); return; } dismiss(ov); }
+    if (topWindow()) return;
+    var b = window.CBWidget.bookOf(state, widgetGet());
+    if (!visibleBooks().some(function (x) { return x.id === b.id; })) state.business = '';
+    state.current = b.id; ui.bookOpen = true; save(); showView('entries'); renderAll();
+    if (what !== 'open') openEntry(null, what === 'out' ? 'out' : 'in');
+  }
+  function topWindow() { var l = document.querySelectorAll('.overlay.open:not(.lock)'); return l[l.length - 1]; }
+  window.__widgetOpened = function () { if (!WIDGET) return; try { widgetTap = window.AndroidBridge.takeWidgetGo() || widgetTap; } catch (e) { /* ignore */ } widgetGo(); };
+  function widgetSheet() {
+    var ov = el('div', 'overlay open sheetov widgetwin'), m = el('div', 'modal'), sel = el('select'), f = el('label', 'field'), row = null, s = widgetGet();
+    function close() { ov.remove(); renderSettings(); }
+    ov.setAttribute('data-noguard', '1'); ov._close = close; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', t('wg_title'));
+    sel.appendChild(option('', t('wg_lastbook'))); state.books.forEach(function (b) { sel.appendChild(option(b.id, b.name)); }); sel.value = bookById(s.b) ? s.b : '';
+    sel.addEventListener('change', function () { widgetSet({ b: sel.value }); });
+    f.appendChild(el('span', null, t('wg_book'))); f.appendChild(sel);
+    m.appendChild(el('h2', null, t('wg_title'))); m.appendChild(el('p', 'dnote', t('wg_what'))); m.appendChild(f);
+    if (state.settings.pinHash) {
+      row = btn('', 'setrow go', async function () { if (widgetGet().show) widgetSet({ show: 0 }); else if (await checkPin(t('go_on'))) widgetSet({ show: 1 }); draw(); });
+      row.setAttribute('role', 'switch'); var x = el('span', 'stx'); x.appendChild(el('b', null, t('wg_show'))); x.appendChild(el('small', null, t('wg_show_sub'))); row.appendChild(x); row.appendChild(el('span', 'sw')); m.appendChild(row);
+    }
+    function draw() { if (row) row.setAttribute('aria-checked', widgetGet().show ? 'true' : 'false'); }
+    var can = false; try { can = window.AndroidBridge.widgetCan(); } catch (e) { /* ignore */ }
+    if (can) m.appendChild(btn(t('wg_add'), 'primary block', function () { var ok = false; try { ok = window.AndroidBridge.widgetAdd(); } catch (e) { /* ignore */ } if (!ok) window.CBAsk.tell(t('wg_hand')); }));
+    m.appendChild(el('p', 'dnote', t('wg_hand'))); m.appendChild(btn(t('close'), 'block', close));
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    draw(); ov.appendChild(m); document.body.appendChild(ov);
+  }
+  if (WIDGET) $('widgetBtn').addEventListener('click', widgetSheet);
 
   /* ---------- files: export, backup, restore ---------- */
   function saveFile(name, mime, content) {
@@ -3781,6 +3827,7 @@
   renderAll();
   alertBar();
   showLock(); if (FINGER) setTimeout(fingerOpen, 300);
+  window.__widgetOpened();
   if (WEB) {
     /* two tabs would overwrite each other's data: the newest one works, the others wait */
     if (window.BroadcastChannel) {

@@ -261,6 +261,7 @@
             <div class="setrow"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg></span><span class="stx"><b data-i18n="calendar">Calendar</b><small data-i18n="st_cal_sub">Only how dates are shown. Files keep Gregorian dates</small></span><span class="sct"><select id="calSel"><option value="gregorian" data-i18n="cal_gregorian">Gregorian</option><option value="ethiopian" data-i18n="cal_ethiopian">Ethiopian (E.C.)</option></select></span></div>
             <div class="setrow"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 7v5l3 2"></path></svg></span><span class="stx"><b data-i18n="clock">Clock</b><small data-i18n="clock_sub">Only how the time of an entry is shown</small></span><span class="sct"><select id="clockSel"><option value="phone" data-i18n="clock_phone">Like the phone</option><option value="eth" data-i18n="clock_eth">Ethiopian time</option></select></span></div>
             <div class="setrow"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M9 9h6M9 13h6M12 9v7"></path></svg></span><span class="stx"><b data-i18n="currency">Currency</b></span><span class="sct"><select id="curSel"></select></span></div>
+            <button type="button" id="widgetBtn" class="setrow go" hidden><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"></rect><path d="M7 9.500h6M7 15h4M14 15h3"></path></svg></span><span class="stx"><b data-i18n="wg_title">Home screen widget</b><small id="widgetState"></small></span><span class="chev" aria-hidden="true">›</span></button>
             </div>
           </section>
           <section class="setgrp" id="sgBiz">
@@ -387,6 +388,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_33">New: a widget for the home screen with the balance of a book and buttons for cash in and cash out (Settings → Look and language)</li>
           <li data-i18n="about_new_32">Changing or removing the PIN, and switching fingerprint unlock on or off, now asks for your current PIN</li>
           <li data-i18n="about_new_31">Clearer questions with buttons that say what they do, and a tidier Debts screen: its list and reminders are under ⋮</li>
           <li data-i18n="about_new_30">Fingerprint unlock: open the app with your finger in place of the PIN</li>
@@ -495,6 +497,7 @@
 
   <script src="store.js"></script>
   <script src="ask.js"></script>
+  <script src="widget.js"></script>
   <script src="cats.js"></script>
   <script src="banks.js"></script>
   <script src="lablogic.js"></script>

@@ -93,18 +93,23 @@ public class MainActivity extends Activity {
     private volatile boolean peopleOpen;
     /** An invite link that was tapped; the page asks for it with takeJoinLink(). */
     private volatile String joinLink = "";
+    /** A part of the home screen widget that was tapped ("open", "in", "out"); the page asks for it with takeWidgetGo(). */
+    private volatile String widgetGo = "";
 
     private void noteIntent(Intent i) {
         if (i != null && i.getBooleanExtra(PeopleJob.EXTRA, false)) peopleOpen = true;
         String j = i == null ? null : i.getStringExtra(JoinActivity.EXTRA);
         if (j != null) { joinLink = j; i.removeExtra(JoinActivity.EXTRA); }
+        String w = i == null ? null : i.getStringExtra(CashWidget.EXTRA);
+        // from the list of recent apps Android gives the old intent again: that is no tap on the widget
+        if (w != null && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) widgetGo = w;
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         noteIntent(i);
-        if (web != null) web.evaluateJavascript("window.__peopleOpened && window.__peopleOpened(); window.__joinOpened && window.__joinOpened()", null);
+        if (web != null) web.evaluateJavascript("window.__peopleOpened && window.__peopleOpened(); window.__joinOpened && window.__joinOpened(); window.__widgetOpened && window.__widgetOpened()", null);
     }
 
     @Override
@@ -399,6 +404,26 @@ public class MainActivity extends Activity {
 
     /** Exposed to the page as window.AndroidBridge. */
     private class Bridge {
+        /* ----- home screen widget (CashWidget.java) ----- */
+        @android.webkit.JavascriptInterface
+        public void widgetData(String json) {
+            try { CashWidget.set(MainActivity.this, json); } catch (Exception ignored) { /* the widget is optional */ }
+        }
+
+        @android.webkit.JavascriptInterface
+        public boolean widgetCan() { return CashWidget.canAdd(MainActivity.this); }
+
+        /** Android asks the user where to put it. */
+        @android.webkit.JavascriptInterface
+        public boolean widgetAdd() { return CashWidget.add(MainActivity.this); }
+
+        @android.webkit.JavascriptInterface
+        public String takeWidgetGo() {
+            String s = widgetGo;
+            widgetGo = "";
+            return s;
+        }
+
         /* ----- fingerprint in place of the app's PIN (FingerLock.java) ----- */
         @android.webkit.JavascriptInterface
         public String fingerState() { return FingerLock.state(MainActivity.this); }

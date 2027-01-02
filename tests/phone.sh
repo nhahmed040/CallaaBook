@@ -87,6 +87,21 @@ adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb
 adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
 fi
+start() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
+home() { adb shell input keyevent HOME; sleep 2; adb shell input keyevent HOME; sleep 2; }
+# ----- home screen widget: really put on the home screen, tapped, and the balance read from there -----
+WID=
+if [ "$PART" != finger ]; then
+  start; look w0; grep -q 'text="Start"' shots/w0.xml && { tap w0 'text="Start"'; sleep 2; }; press w1-tab 'text="Settings"'; sleep 1
+  sed 's/Automatic backup/Home screen widget/; s/^open_auto/open_widget/' <(declare -f open_auto) > shots/ow.sh; . shots/ow.sh
+  if open_widget w2-row; then
+    photo w3-sheet; press w4-add 'text="Add to home screen"'; sleep 2; shot w5-ask; press w5-ask 'text="(Add automatically|ADD AUTOMATICALLY|Add to home screen|Add|ADD)"'; sleep 3; home; has w6-home 'Cash out' && WID=1; photo w6-home
+    press w7-in 'text="\+ Cash in"'; sleep 3; has w8-entry 'Add entry'; adb shell input keyevent BACK; sleep 1; look w8b; grep -q 'text="Save"' shots/w8b.xml || press w8c 'text="\+ Cash in"'
+    home; press w9-in 'text="\+ Cash in"'; sleep 3; look w10; tap w10 'resource-id="amount"|hint="Amount"'; sleep 1; adb shell input text 250; sleep 1; press w11-save 'text="Save"'; sleep 2; home; has w12-home '[27]50\.00'; photo w12-home
+    # the icon brings back the same app, not a second one
+    adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; n=$(adb shell dumpsys activity activities | grep -oE "Hist +#[0-9]+: ActivityRecord\{[^}]*$P/[^ }]*MainActivity" | sort -u | wc -l); [ "$n" = 1 ] && echo "ok   the app is open once" || { echo "FAIL the app is open $n times"; bad=1; }
+  fi
+fi
 # ----- fingerprint: a finger is saved in the phone's own settings, then used in place of the PIN -----
 B='text="(MORE|More|I AGREE|I agree|AGREE|Agree|NEXT|Next|START|Start|CONTINUE|Continue|DONE|Done|OK|GOT IT|Got it)"'
 enrol() { # $1 = which finger
@@ -98,13 +113,12 @@ enrol() { # $1 = which finger
     for m in 1 2 3; do adb emu finger touch $1 >/dev/null; sleep .4; adb emu finger remove >/dev/null 2>&1; sleep .3; done
   done; echo "FAIL finger $1 could not be saved on the phone"; bad=1; screen e-$1; shot e-$1; return 1; }
 touchit() { adb emu finger touch $1 >/dev/null; sleep .5; adb emu finger remove >/dev/null 2>&1; sleep 2; }
-start() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
 gone() { look "$1"; grep -qE "$2" "shots/$1.xml" && { echo "FAIL $3"; bad=1; screen "$1"; shot "$1"; } || echo "ok   $3"; }
 awake() { look lk; grep -qE 'Device locked|lock_icon|keyguard' shots/lk.xml || return 0; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; adb shell input text 1111; adb shell input keyevent ENTER; sleep 2; }
 adb shell svc power stayon true; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 1
 adb shell locksettings set-pin 1111
 sleep 2; awake
-if enrol 1; then
+if [ "$PART" != widget ] && enrol 1; then
   start; [ "$PART" = finger ] && { press f0 'text="Start"'; sleep 1; }; press f1-tab 'text="Settings"'; sleep 1
   sed 's/Automatic backup/Fingerprint unlock/; s/^open_auto/open_finger/' <(declare -f open_auto) > shots/of.sh; . shots/of.sh
   open_finger f2-row || { photo f2-row; exit 1; }; press f3-need 'text="Set a PIN"'; sleep 1; look f4-pin
@@ -113,6 +127,7 @@ if enrol 1; then
   start; has f9-lock 'Use PIN'; shot f9-lock; touchit 7; has f10-wrong 'Use PIN'; touchit 1; gone f11-open 'text="(Use PIN|Enter PIN)"' "the right finger opens the app, a wrong one does not"
   start; press f12-pin 'text="Use PIN"'; has f13-pin "Enter PIN"; tap f13-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent ENTER; sleep 2; gone f14-open 'text="Enter PIN"' "the PIN still works"
   adb shell input keyevent HOME; sleep 2; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2; has f15-back 'Use PIN'; touchit 1; gone f16-open 'text="(Use PIN|Enter PIN)"' "asks again when the app comes back"
+  if [ -n "$WID" ]; then home; has f19-home 'Balance hidden'; photo f19-home; press f19-out 'text="− Cash out"'; sleep 2; has f19-lock 'Use PIN'; touchit 1; has f19-entry 'Add entry'; start; touchit 1; fi
   # somebody holds the open app: switching off needs the PIN, and the keyboard must not cover the field (f17 below shows that it is still on)
   press f20-tab 'text="Settings"'; sleep 1; open_finger f21-row; press f22-off 'text="Switch off"'; sleep 2; has f23-pin "Enter your current PIN"; photo f23-pin; adb shell input text 1111; sleep 1; adb shell input keyevent ENTER; sleep 2; has f24-wrong "Wrong PIN"; photo f24-wrong
   if enrol 2; then start; has f17-changed "fingerprints on this phone were changed"; photo f17-changed; touchit 2; has f18-still "Enter PIN"; shot f18-still; fi
