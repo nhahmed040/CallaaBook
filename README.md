@@ -8,6 +8,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.24.0: fingerprint unlock
+
+Settings → Privacy → Fingerprint unlock. Android app on Android 9 or newer, off until switched on, needs a PIN, and the PIN always works. `FingerLock.java` asks Android and uses a key that Android destroys when a fingerprint is added to the phone: then the app asks for the PIN and fingerprint is off. The choice is kept on the phone (`cashbook.finger.v1`), not in backups. Like the PIN it is a lock on the screen; the data itself is not encrypted by it.
+
 ## 3.23.0: Google Drive backup
 
 Settings → Backup and safety → Google Drive backup. Android app only, off until switched on. The same rules as the backup on the phone (`autobackup.js`), and restoring from Drive, also on a new phone. `drivebackup.js` asks, `DriveHttp.java` sends (to googleapis.com only), `DriveAuth.java` gets the permission `drive.file`: the app sees only files it made. On Wi-Fi only, unless switched off.

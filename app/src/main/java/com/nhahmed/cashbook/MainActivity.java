@@ -243,6 +243,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 9103;
     private static final int REQ_BACKUP_FOLDER = 9104;
     private static final int REQ_DRIVE = 9105;
+    private final FingerLock finger = new FingerLock();
     private final java.util.concurrent.ExecutorService driveThread = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final java.util.concurrent.ConcurrentHashMap<Integer, String> driveAnswers = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -398,6 +399,28 @@ public class MainActivity extends Activity {
 
     /** Exposed to the page as window.AndroidBridge. */
     private class Bridge {
+        /* ----- fingerprint in place of the app's PIN (FingerLock.java) ----- */
+        @android.webkit.JavascriptInterface
+        public String fingerState() { return FingerLock.state(MainActivity.this); }
+
+        /** The answer: window.__onFinger('ok' | 'pin' | 'locked' | 'changed' | 'none' | 'err'). first = it is being switched on. */
+        @android.webkit.JavascriptInterface
+        public void fingerAsk(boolean first, String title, String usePin) {
+            runOnUiThread(() -> {
+                java.util.function.Consumer<String> done = r -> {
+                    if (web != null) web.evaluateJavascript("window.__onFinger && window.__onFinger('" + r + "')", null);
+                };
+                try {
+                    finger.ask(MainActivity.this, first, title, usePin, done);
+                } catch (Throwable e) {
+                    done.accept("err");
+                }
+            });
+        }
+
+        @android.webkit.JavascriptInterface
+        public void fingerForget() { FingerLock.forget(); }
+
         /* ----- backup files in the user's Google Drive (drivebackup.js, DriveAuth.java, DriveHttp.java) ----- */
         /** The answer comes through window.__onDriveConnect('ok' | 'cancel' | 'auth' | 'net' | 'setup'). */
         @android.webkit.JavascriptInterface

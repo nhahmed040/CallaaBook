@@ -21,6 +21,7 @@
       <input type="password" id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="PIN">
       <p id="lockMsg" class="err" role="alert"></p>
       <button type="submit" class="primary" data-i18n="unlock">Unlock</button>
+      <button type="button" id="fingerUnlock" class="block" hidden><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0112 0v3M9 20c1-2.500 1-5 1-9a2 2 0 014 0c0 4 0 6-1 9M6 14c0 1.500-.2 2.500-.7 3.500M17.800 16c-.1 1.500-.4 2.700-.8 4"/></svg> <span data-i18n="fp_use">Use fingerprint</span></button>
     </form>
   </div>
 
@@ -287,6 +288,7 @@
             <h3 data-i18n="st_privacy">Privacy</h3>
             <div class="setcard">
             <div class="setrow"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg></span><span class="stx"><b data-i18n="pin_lock">PIN lock</b><small><strong id="pinStatus"></strong> · <span data-i18n="st_pin_sub">asks for a PIN when the app opens</span></small></span><span class="sct"><button type="button" id="setPinBtn"></button><button type="button" id="removePinBtn" class="danger quiet" data-i18n="remove_pin">Remove PIN</button></span></div>
+            <button type="button" id="fingerBtn" class="setrow go" hidden><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 10a6 6 0 0112 0v3M9 20c1-2.500 1-5 1-9a2 2 0 014 0c0 4 0 6-1 9M6 14c0 1.500-.2 2.500-.7 3.500M17.800 16c-.1 1.500-.4 2.700-.8 4"></path></svg></span><span class="stx"><b data-i18n="fp_title">Fingerprint unlock</b><small id="fingerState"></small></span><span class="chev" aria-hidden="true">›</span></button>
             <a class="setrow go" id="privacyLink" href="https://nhahmed040.github.io/CallaaBook/privacy.html" target="_blank" rel="noopener"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"></path></svg></span><span class="stx"><b data-i18n="privacy_policy">Privacy policy</b><small data-i18n="privacy_sub">What is stored, and who can see it</small></span><span class="chev" aria-hidden="true">›</span></a>
             </div>
           </section>
@@ -386,6 +388,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_30">Fingerprint unlock: open the app with your finger in place of the PIN</li>
           <li data-i18n="about_new_29">Google Drive backup: backup files go to your own Google Drive, so they are safe if you lose the phone</li>
           <li data-i18n="about_new_28">Automatic backup: the phone saves a backup file by itself every day or every week, in a folder you choose</li>
           <li data-i18n="about_new_27">Clearer screens: one style of icons, larger buttons, readable dark mode, and the amount first when you add an entry</li>

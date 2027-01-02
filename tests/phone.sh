@@ -82,6 +82,31 @@ adb shell input text typed123; sleep 1; adb shell cmd uimode night yes; sleep 4;
 adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb shell settings put system font_scale 1.0; adb shell cmd uimode night no; sleep 3
 adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
+# ----- fingerprint: a finger is saved in the phone's own settings, then used in place of the PIN -----
+B='text="(MORE|More|I AGREE|I agree|AGREE|Agree|NEXT|Next|START|Start|CONTINUE|Continue|DONE|Done|OK|GOT IT|Got it)"'
+enrol() { # $1 = which finger
+  adb shell am start -W -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1; sleep 3
+  for k in $(seq 1 30); do look e-$1; adb shell input keyevent 0 2>/dev/null
+    if grep -qE 'password="true"|lockPassword|password_entry' shots/e-$1.xml; then adb shell input text 1111; adb shell input keyevent ENTER; sleep 2; continue; fi
+    grep -qE 'text="[^"]*([Ff]ingerprint added|ingerprint is set)' shots/e-$1.xml && { tap e-$1 'text="(DONE|Done)"'; sleep 2; echo "ok   finger $1 saved on the phone"; return 0; }
+    if grep -qE "$B" shots/e-$1.xml && ! grep -qiE 'text="[^"]*(touch the sensor|lift, then touch|keep lifting)' shots/e-$1.xml; then tap e-$1 "$B"; sleep 1; fi
+    for m in 1 2 3; do adb emu finger touch $1 >/dev/null; sleep .4; adb emu finger remove >/dev/null 2>&1; sleep .3; done
+  done; echo "FAIL finger $1 could not be saved on the phone"; bad=1; screen e-$1; shot e-$1; return 1; }
+touchit() { adb emu finger touch $1 >/dev/null; sleep .5; adb emu finger remove >/dev/null 2>&1; sleep 2; }
+start() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
+gone() { look "$1"; grep -qE "$2" "shots/$1.xml" && { echo "FAIL $3"; bad=1; screen "$1"; shot "$1"; } || echo "ok   $3"; }
+adb shell locksettings set-pin 1111
+if enrol 1; then
+  start; press f1-tab 'text="Settings"'; sleep 1
+  sed 's/Automatic backup/Fingerprint unlock/; s/^open_auto/open_finger/' <(declare -f open_auto) > shots/of.sh; . shots/of.sh
+  open_finger f2-row; press f3-need 'text="(OK|Ok)"'; sleep 1; look f4-pin
+  tap f4-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent TAB; sleep 1; adb shell input text 2468; sleep 1; adb shell input keyevent ENTER; sleep 2
+  open_finger f5-row; press f6-how 'text="(OK|Ok)"'; sleep 2; shot f7-ask; touchit 1; has f8-on "On. Tap to switch off"
+  start; has f9-lock 'Use PIN'; shot f9-lock; touchit 7; has f10-wrong 'Use PIN'; touchit 1; gone f11-open 'text="(Use PIN|Enter PIN)"' "the right finger opens the app, a wrong one does not"
+  start; press f12-pin 'text="Use PIN"'; has f13-pin "Enter PIN"; tap f13-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent ENTER; sleep 2; gone f14-open 'text="Enter PIN"' "the PIN still works"
+  adb shell input keyevent HOME; sleep 2; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2; has f15-back 'Use PIN'; touchit 1; gone f16-open 'text="(Use PIN|Enter PIN)"' "asks again when the app comes back"
+  if enrol 2; then start; has f17-changed "fingerprints on this phone were changed"; touchit 2; has f18-still "Enter PIN"; shot f18-still; fi
+fi
 adb logcat -d | grep -B1 -A11 "AndroidRuntime: Process: $P" | tee shots/crash.txt | head -30;      # of the app, not of the tool that reads the screen
  [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }
 exit $bad

@@ -892,6 +892,7 @@
     $('pinStatus').textContent = hasPin ? t('pin_on') : t('pin_off');
     $('setPinBtn').textContent = hasPin ? t('change_pin') : t('set_pin');
     $('removePinBtn').hidden = !hasPin;
+    if (FINGER) { var fs = fingerState(); $('fingerBtn').hidden = fs === 'no'; $('fingerState').textContent = t(fingerOn() ? 'fp_on' : 'fp_off'); }
     $('aboutVer').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')';
     $('densitySel').value = uiPrefs().density === 'compact' ? 'compact' : 'comfortable'; $('textSel').value = uiPrefs().text || 'm';
     ['themeSel', 'textSel', 'densitySel', 'langSel', 'calSel', 'clockSel'].forEach(pickButtons);
@@ -2221,7 +2222,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.23.0', APP_BUILD = 86;
+  var APP_VERSION = '3.24.0', APP_BUILD = 87;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2311,15 +2312,54 @@
     $('pinInput').value = '';
     $('lockMsg').textContent = ''; showWait();
     $('lock').classList.add('open');
-    setTimeout(function () { $('pinInput').focus(); }, 50);
+    var f = fingerOn(); $('fingerUnlock').hidden = !f;
+    if (!f) setTimeout(function () { $('pinInput').focus(); }, 50);      // with a fingerprint the keyboard would only be in the way
+  }
+  function unlock() { $('lock').classList.remove('open'); $('pinInput').value = ''; $('pinInput').blur(); }
+
+  /* ---------- fingerprint in place of the PIN (FingerLock.java) ----------
+     Kept on this phone only, never in a backup. The PIN stays: it always works, and fingerprint is off without one. */
+  var FINGER = !!window.AndroidBridge && typeof window.AndroidBridge.fingerAsk === 'function', FKEY = 'cashbook.finger.v1';
+  var fAsking = '', fQuiet = false, fHidden = 0;      // 'on' = being switched on, 'open' = unlocking; quiet = the user chose the PIN
+  function fingerState() { try { return window.AndroidBridge.fingerState(); } catch (e) { return 'no'; } }
+  function fingerOn() { return FINGER && !!state.settings.pinHash && Store.getItem(FKEY) === '1' && fingerState() === 'ok'; }
+  function fingerOff() { if (!FINGER) return; try { Store.removeItem(FKEY); } catch (e) { /* ignore */ } window.AndroidBridge.fingerForget(); }
+  function fingerAsk(what) { fAsking = what; window.AndroidBridge.fingerAsk(what === 'on', t(what === 'on' ? 'fp_title' : 'fp_open'), t(what === 'on' ? 'cancel' : 'fp_pin')); }
+  function fingerOpen() { if (!fAsking && $('lock').classList.contains('open') && fingerOn()) fingerAsk('open'); }
+  window.__onFinger = function (r) {
+    var what = fAsking; fAsking = '';
+    if (what === 'on') {
+      if (r === 'ok') { try { Store.setItem(FKEY, '1'); toast(t('fp_done')); } catch (e) { toast(t('save_failed')); } unlock(); }
+      else if (r !== 'pin') window.alert(t(r === 'locked' ? 'fp_locked' : r === 'none' ? 'fp_none' : 'fp_err'));
+      renderSettings(); return;
+    }
+    if (what !== 'open') return;
+    if (r === 'ok') { try { Store.removeItem(PINTRY); } catch (e) { /* ignore */ } unlock(); return; }
+    fQuiet = r !== 'err';
+    if (r === 'changed') { fingerOff(); $('fingerUnlock').hidden = true; renderSettings(); }
+    if (!pinWait() && (r === 'changed' || r === 'locked')) { $('lockMsg').textContent = t(r === 'changed' ? 'fp_changed' : 'fp_locked'); }
+    if (r !== 'err') $('pinInput').focus();
+  };
+  if (FINGER) {
+    $('fingerUnlock').addEventListener('click', fingerOpen);
+    $('fingerBtn').addEventListener('click', function () {
+      if (Store.getItem(FKEY) === '1' && state.settings.pinHash) { fingerOff(); renderSettings(); toast(t('fp_gone')); return; }
+      if (fingerState() === 'none') { window.alert(t('fp_none')); return; }
+      if (!state.settings.pinHash) { window.alert(t('fp_need_pin')); $('setPinBtn').click(); return; }
+      if (window.confirm(t('fp_how'))) fingerAsk('on');
+    });
+    /* asks by itself when the app comes back. On some phones Android's own window hides the page for a moment: that must not ask again and again. */
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { fHidden = Date.now(); if (!fAsking) fQuiet = false; return; }
+      if (!fQuiet && Date.now() - fHidden > 700) setTimeout(fingerOpen, 250);
+    });
   }
 
   $('lockForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var pin = $('pinInput').value;
     if (pinRight(pin)) {
-      $('lock').classList.remove('open');
-      $('pinInput').value = '';
+      unlock();
     } else {
       $('lockMsg').textContent = t('wrong_pin');
       $('pinInput').value = ''; showWait();
@@ -2339,6 +2379,7 @@
     var a = $('pin1').value, b = $('pin2').value;
     if (!L.validPin(a)) { $('pinErr').textContent = t('pin_invalid'); return; }
     if (a !== b) { $('pinErr').textContent = t('pin_mismatch'); return; }
+    if (!state.settings.pinHash) fingerOff();      // a first PIN starts without fingerprint
     var salt = L.newSalt();
     state.settings.pinSalt = salt;
     state.settings.pinHash = L.hashPin(a, salt);
@@ -2350,6 +2391,7 @@
     if (!window.confirm(t('cf_remove_pin'))) return;
     state.settings.pinHash = '';
     state.settings.pinSalt = '';
+    fingerOff();
     save();
     renderSettings();
   });
@@ -3704,7 +3746,7 @@
   purgeExpiredTrashPhotos();
   renderAll();
   alertBar();
-  showLock();
+  showLock(); if (FINGER) setTimeout(fingerOpen, 300);
   if (WEB) {
     /* two tabs would overwrite each other's data: the newest one works, the others wait */
     if (window.BroadcastChannel) {
