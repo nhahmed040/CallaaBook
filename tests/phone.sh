@@ -92,7 +92,7 @@ home() { adb shell input keyevent HOME; sleep 2; adb shell input keyevent HOME; 
 # ----- home screen widget: really put on the home screen, tapped, and the balance read from there -----
 WID=
 if [ "$PART" != finger ]; then
-  start; look w0; grep -q 'text="Start"' shots/w0.xml && { tap w0 'text="Start"'; sleep 2; }; press w1-tab 'text="Settings"'; sleep 1
+  start; [ "$PART" = widget ] && { press w0 'text="Start"'; sleep 1; }; press w1-tab 'text="Settings"'; sleep 1
   sed 's/Automatic backup/Home screen widget/; s/^open_auto/open_widget/' <(declare -f open_auto) > shots/ow.sh; . shots/ow.sh
   if open_widget w2-row; then
     photo w3-sheet; press w4-add 'text="Add to home screen"'; sleep 2; shot w5-ask; press w5-ask 'text="(Add automatically|ADD AUTOMATICALLY|Add to home screen|Add|ADD)"'; sleep 3; home; has w6-home 'Cash out' && WID=1; photo w6-home
