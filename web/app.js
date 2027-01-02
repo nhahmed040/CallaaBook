@@ -2312,6 +2312,7 @@
     $('pinInput').value = '';
     $('lockMsg').textContent = ''; showWait();
     $('lock').classList.add('open');
+    if (!pinWait() && fingerChanged()) $('lockMsg').textContent = t('fp_changed');      // stays until the PIN was entered, also when the app was closed
     var f = fingerOn(); $('fingerUnlock').hidden = !f;
     if (!f) setTimeout(function () { $('pinInput').focus(); }, 50);      // with a fingerprint the keyboard would only be in the way
   }
@@ -2323,6 +2324,7 @@
   var fAsking = '', fQuiet = false, fHidden = 0;      // 'on' = being switched on, 'open' = unlocking; quiet = the user chose the PIN
   function fingerState() { try { return window.AndroidBridge.fingerState(); } catch (e) { return 'no'; } }
   function fingerOn() { return FINGER && !!state.settings.pinHash && Store.getItem(FKEY) === '1' && fingerState() === 'ok'; }
+  function fingerChanged() { return FINGER && Store.getItem(FKEY) === 'changed'; }
   function fingerOff() { if (!FINGER) return; try { Store.removeItem(FKEY); } catch (e) { /* ignore */ } window.AndroidBridge.fingerForget(); }
   function fingerAsk(what) { fAsking = what; window.AndroidBridge.fingerAsk(what === 'on', t(what === 'on' ? 'fp_title' : 'fp_open'), t(what === 'on' ? 'cancel' : 'fp_pin')); }
   function fingerOpen() { if (!fAsking && $('lock').classList.contains('open') && fingerOn()) fingerAsk('open'); }
@@ -2336,7 +2338,7 @@
     if (what !== 'open') return;
     if (r === 'ok') { try { Store.removeItem(PINTRY); } catch (e) { /* ignore */ } unlock(); return; }
     fQuiet = r !== 'err';
-    if (r === 'changed') { fingerOff(); $('fingerUnlock').hidden = true; renderSettings(); }
+    if (r === 'changed') { fingerOff(); try { Store.setItem(FKEY, 'changed'); } catch (e) { /* then only the message is lost */ } $('fingerUnlock').hidden = true; renderSettings(); }
     if (!pinWait() && (r === 'changed' || r === 'locked')) { $('lockMsg').textContent = t(r === 'changed' ? 'fp_changed' : 'fp_locked'); }
     if (r !== 'err') $('pinInput').focus();
   };
@@ -2359,6 +2361,7 @@
     ev.preventDefault();
     var pin = $('pinInput').value;
     if (pinRight(pin)) {
+      if (fingerChanged()) fingerOff();
       unlock();
     } else {
       $('lockMsg').textContent = t('wrong_pin');
