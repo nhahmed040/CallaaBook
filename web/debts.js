@@ -165,7 +165,7 @@
     var pb = el('div'); h.photos(pb, ph); m.appendChild(pb);
     var E = el('p', 'err'); E.setAttribute('role', 'alert'); m.appendChild(E);
     function err(x) { E.textContent = x || ''; if (x) E.scrollIntoView({ block: 'nearest' }); }
-    if (rec) m.appendChild(h.btn(t('delete'), 'danger block', function () { if (h.remove(rec) !== false) { h.rollback(ph); close(); } }));
+    if (rec) m.appendChild(h.btn(t('delete'), 'danger block', function () { window.CBAsk.after(h.remove(rec), function (r) { if (r !== false) { h.rollback(ph); close(); } }); }));
     var ft = el('div', 'row entryfoot'), sv = el('button', 'primary', t('save')); sv.type = 'submit'; ft.appendChild(h.btn(t('cancel'), '', cancel)); ft.appendChild(sv); m.appendChild(ft);
 
     function draw() {

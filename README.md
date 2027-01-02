@@ -8,6 +8,12 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.25.0: own pop-ups, tidier Debts
+
+- `web/ask.js` replaces every `window.confirm` / `window.alert`: a title, a short text and buttons that say what they do. Use `await window.CBAsk.ask(text, { yes, no, danger })` and `window.CBAsk.tell(text)`. A function that now answers later is read with `CBAsk.after`.
+- Debts: "List of debts (PDF)" and "Remind me on due dates" moved to the ⋮ menu at the top of the Debts screen.
+- Setting a PIN for the fingerprint goes straight on to switching it on.
+
 ## 3.24.0: fingerprint unlock
 
 Settings → Privacy → Fingerprint unlock. Android app on Android 9 or newer, off until switched on, needs a PIN, and the PIN always works. `FingerLock.java` asks Android and uses a key that Android destroys when a fingerprint is added to the phone: then the app asks for the PIN and fingerprint is off. The choice is kept on the phone (`cashbook.finger.v1`), not in backups. Like the PIN it is a lock on the screen; the data itself is not encrypted by it.

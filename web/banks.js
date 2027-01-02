@@ -55,7 +55,7 @@
     }
     function copy(a) {
       function ok() { h.toast(t('bk_copied')); }
-      function old() { var i = el('textarea'); i.value = a.no; i.style.position = 'fixed'; i.style.opacity = '0'; document.body.appendChild(i); i.select(); var k = false; try { k = document.execCommand('copy'); } catch (e) { /* shown below */ } document.body.removeChild(i); if (k) ok(); else window.prompt(t('bk_no'), a.no); }
+      function old() { var i = el('textarea'); i.value = a.no; i.style.position = 'fixed'; i.style.opacity = '0'; document.body.appendChild(i); i.select(); var k = false; try { k = document.execCommand('copy'); } catch (e) { /* shown below */ } document.body.removeChild(i); if (k) ok(); else window.CBAsk.tell(t('bk_no') + ': ' + a.no, { good: true }); }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.no).then(ok, old); else old();
     }
     function state(a) { var s = el('span', 'bkst ' + (a.v ? 'ok' : 'no'), (a.v ? '✓ ' : '⚠ ') + t(a.v ? 'bk_ok' : 'bk_not')); return s; }
@@ -84,15 +84,15 @@
       var W = p ? null : box('text', '', 60, t('bk_person')), B = btn('', 'catbtn', function () { pickBank(bank, function (b) { bank = b; ov._dirty = true; look(); N.focus(); }); }); f.appendChild(B);
       var N = box('text', a && a.no, 40, ''), O = box('text', a && a.own, 60, t('bk_holder') + ' (' + t('optional') + ')'); N.inputMode = 'numeric'; N.className = 'bkno';
       function look() { B.textContent = bank || t('bk_choose_bank'); B.classList.toggle('noval', !bank); N.placeholder = t(isMobile(bank) ? 'bk_phone_no' : 'bk_no'); N.setAttribute('aria-label', N.placeholder); } look();
-      f.appendChild(E); if (a) f.appendChild(btn(t('delete'), 'danger block', function () { if (!window.confirm(t('bk_del_q'))) return; h.drop(a); ov._shut(); done(null); }));
+      f.appendChild(E); if (a) f.appendChild(btn(t('delete'), 'danger block', async function () { if (!await window.CBAsk.ask(t('bk_del_q'), { yes: 'del', danger: true })) return; h.drop(a); ov._shut(); done(null); }));
       var ft = el('div', 'row entryfoot'), sv = el('button', 'primary', t('save')); sv.type = 'submit'; ft.appendChild(btn(t('cancel'), '', function () { ov._shut(); })); ft.appendChild(sv); f.appendChild(ft); m.appendChild(f);
-      f.addEventListener('submit', function (ev) {
+      f.addEventListener('submit', async function (ev) {
         ev.preventDefault(); var name = p ? (p.me ? '' : p.name) : str(W.value, 60), no = cleanNo(N.value);
         function bad(k, i) { E.textContent = t(k); if (i) i.focus(); }
         if (!p && !name) { bad('bk_need_who', W); return; } if (!bank) { bad('bk_need_bank'); return; } if (!no) { bad('bk_need_no', N); return; }
         var r = sanitize({ id: a ? a.id : h.newId(), u: a ? a.u : 1, who: p && p.me ? '*me' : '', w: a ? a.w : p && p.w || '', name: a ? a.name : name, bank: bank, no: no, own: O.value, v: a && a.v }); if (!r) { bad('bk_need_no', N); return; }
-        if (a && a.v && (a.no !== r.no || a.bank !== r.bank)) { if (!window.confirm(t('bk_change_q'))) return; delete r.v; }
-        var tw = twins(h.list(), r)[0]; if (tw && (!a || a.no !== r.no || a.bank !== r.bank) && !window.confirm(t('bk_dup', { n: tw.who === '*me' ? t('bk_mine') : tw.name, p: p && p.me ? t('bk_mine') : r.name }))) return;
+        if (a && a.v && (a.no !== r.no || a.bank !== r.bank)) { if (!await window.CBAsk.ask(t('bk_change_q'), { yes: 'change' })) return; delete r.v; }
+        var tw = twins(h.list(), r)[0]; if (tw && (!a || a.no !== r.no || a.bank !== r.bank) && !await window.CBAsk.ask(t('bk_dup', { n: tw.who === '*me' ? t('bk_mine') : tw.name, p: p && p.me ? t('bk_mine') : r.name }), { yes: 'save' })) return;
         h.put(r); ov._shut(); done(r);
       });
       setTimeout(function () { if (W) W.focus(); else if (!a && !bank) B.focus(); }, 50);

@@ -125,14 +125,14 @@
       if (busy) return;
       busy = true; draw();
       var started = false;
-      prove().then(function () {
+      prove().then(async function () {
         busy = false;
-        if (!window.confirm(t(mode === 'all' ? 'sure_all' : 'sure_app'))) { draw(); return; }
+        if (!await window.CBAsk.ask(t(mode === 'all' ? 'sure_all' : 'sure_app'), { yes: 'del', danger: true })) { draw(); return; }
         busy = true; started = true; h.hold(true);
         var n = 0, bar = box.querySelector('.delstep'), step = function () { n++; if (bar) bar.textContent = '· ' + n; };
         return h.ready().then(function () { return A.look(h.ids()); }).then(function (f) { return mode === 'all' ? A.eraseAll(f, step) : A.eraseApp(f.callaa, step); })
-          .then(function () { window.alert(t(mode === 'all' ? 'done_all' : 'done_app')); busy = false; close(); h.done(mode, local); });
-      }).then(null, function (e) { busy = false; if (started) { h.hold(false); window.alert(t('fail')); } err(e); draw(); });
+          .then(function () { return window.CBAsk.tell(t(mode === 'all' ? 'done_all' : 'done_app'), { good: true }); }).then(function () { busy = false; close(); h.done(mode, local); });
+      }).then(null, function (e) { busy = false; if (started) { h.hold(false); window.CBAsk.tell(t('fail')); } err(e); draw(); });
     }
     function pick(v, k) {
       var l = el('label', 'delpick' + (mode === v ? ' on' : '')), i = el('input'), x = el('span'); i.type = 'radio'; i.name = 'delmode'; i.value = v; i.checked = mode === v; i.addEventListener('change', function () { mode = v; draw(); });

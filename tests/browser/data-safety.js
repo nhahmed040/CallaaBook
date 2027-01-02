@@ -10,7 +10,7 @@ const state = (o) => JSON.stringify({ v: 3, current: 'main', settings: { lang: '
   await new Promise((ok) => srv.listen(0, ok));
   const b = await chromium.launch();
   async function page(data, extra) {
-    const c = await b.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(5000); p.on('dialog', (d) => d.accept());
+    const c = await b.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block' }), p = await c.newPage(); p.setDefaultTimeout(5000); await require('./asks.js')(p, () => {});
     p.on('pageerror', (e) => { console.log('page error', e.message); process.exitCode = 1; });
     await p.route((u) => u.hostname !== 'localhost', (r) => (extra && extra.route ? extra.route(r) : r.abort()));
     await p.addInitScript(([k, d, more]) => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem(k, d); localStorage.setItem('callaabook/cashbook.guide.v1', '1'); Object.keys(more).forEach((m) => localStorage.setItem(m, more[m])); } }, [KEY, data, (extra && extra.more) || {}]);
@@ -50,8 +50,9 @@ const state = (o) => JSON.stringify({ v: 3, current: 'main', settings: { lang: '
     const p = await page(state({ entries: es.slice(0, 2), sync }), { route, more: { 'callaabook/cashbook.cloud.v1': cfg } });
     const ids = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).books.map((x) => [!!x.sync, x.entries.map((e) => e.id).sort().join()]), KEY);
     await p.evaluate(() => window.__syncNow()); assert.deepEqual(await ids(), [[true, '1,2,3']]); assert.deepEqual(sent, []);
-    await p.locator('#bookList').getByText(/Main/).first().click(); await p.locator('#list').first().getByText('C1').click(); await p.locator('#deleteEntry').first().click();
-    await p.evaluate(() => window.__syncNow()); assert.equal(sent.length, 1); assert.equal(sent[0]['entries/1'].del, true); assert.deepEqual(Object.keys(sent[0]), ['entries/1']); assert.deepEqual(await ids(), [[true, '2,3']]);
+    await p.locator('#bookList').getByText(/Main/).first().click(); await p.locator('#list').first().getByText('C1').click(); await p.locator('#deleteEntry').first().click(); await p.locator('#deleteEntry').waitFor({ state: 'hidden' });
+    await p.evaluate(() => window.__syncNow()); for (let i = 0; i < 50 && !sent.length; i++) await p.waitForTimeout(100);      // while another sync runs it is queued, and sent afterwards
+    assert.equal(sent.length, 1); assert.equal(sent[0]['entries/1'].del, true); assert.deepEqual(Object.keys(sent[0]), ['entries/1']); assert.deepEqual(await ids(), [[true, '2,3']]);
     old = true; await p.evaluate(() => window.__syncNow()); assert.deepEqual(await ids(), [[true, '2,3']]); console.log('ok deleting, missing entries, old token');
   }
   async function pin() {

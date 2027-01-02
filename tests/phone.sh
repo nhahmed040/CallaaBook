@@ -59,7 +59,7 @@ press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc=
 press b4-tab 'text="Settings"'; sleep 2; :
 files() { adb shell ls $D | tr -d '\r' | grep -c '^callaabook-auto-20[2-9][1-9].*json$'; }
 if open_auto b5-row; then
-  press b6-often 'text="Every day"'; press b7-how 'text="OK"'; sleep 2; shot b8-folder
+  press b6-often 'text="Every day"'; press b7-how 'text="Choose folder"'; sleep 2; shot b8-folder
   press b8-folder 'text="(USE THIS FOLDER|Use this folder)"'; press b9-allow 'text="(ALLOW|Allow)"'; sleep 5; shot b10-done
   n=$(files); [ "$n" = 1 ] && echo "ok   first backup file written" || { echo "FAIL backup files: $n"; bad=1; adb shell ls -l $D; }
   adb pull $D shots/backup >/dev/null 2>&1; python3 - <<'PY' && echo "ok   the file can be read and holds the entry" || { echo "FAIL backup content"; bad=1; }
@@ -107,9 +107,9 @@ sleep 2; awake
 if enrol 1; then
   start; [ "$PART" = finger ] && { press f0 'text="Start"'; sleep 1; }; press f1-tab 'text="Settings"'; sleep 1
   sed 's/Automatic backup/Fingerprint unlock/; s/^open_auto/open_finger/' <(declare -f open_auto) > shots/of.sh; . shots/of.sh
-  open_finger f2-row || { photo f2-row; exit 1; }; press f3-need 'text="(OK|Ok)"'; sleep 1; look f4-pin
+  open_finger f2-row || { photo f2-row; exit 1; }; press f3-need 'text="Set a PIN"'; sleep 1; look f4-pin
   tap f4-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent TAB; sleep 1; adb shell input text 2468; sleep 1; adb shell input keyevent ENTER; sleep 2
-  open_finger f5-row; press f6-how 'text="(OK|Ok)"'; sleep 2; shot f7-ask; touchit 1; has f8-on "On. Tap to switch off\|Fingerprint unlock is on"; photo f8-on
+  press f6-how 'text="Switch on"'; sleep 2; shot f7-ask; touchit 1; has f8-on "On. Tap to switch off\|Fingerprint unlock is on"; photo f8-on
   start; has f9-lock 'Use PIN'; shot f9-lock; touchit 7; has f10-wrong 'Use PIN'; touchit 1; gone f11-open 'text="(Use PIN|Enter PIN)"' "the right finger opens the app, a wrong one does not"
   start; press f12-pin 'text="Use PIN"'; has f13-pin "Enter PIN"; tap f13-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent ENTER; sleep 2; gone f14-open 'text="Enter PIN"' "the PIN still works"
   adb shell input keyevent HOME; sleep 2; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2; has f15-back 'Use PIN'; touchit 1; gone f16-open 'text="(Use PIN|Enter PIN)"' "asks again when the app comes back"

@@ -36,7 +36,7 @@
           var f = el('label', 'field'), i = el('input'); i.className = 'rstkey'; i.type = o.pinOk ? 'password' : 'text'; if (o.pinOk) i.inputMode = 'numeric'; i.autocomplete = 'off';
           f.appendChild(el('span', null, t(o.pinOk ? 'pin' : 'word'))); f.appendChild(i); m.appendChild(f);
           m.appendChild(o.btn(t('adv_btn'), 'block danger', function () {
-            if (o.pinOk ? !o.pinOk(i.value) : i.value.trim().toUpperCase() !== 'RESTORE') { window.alert(t(o.pinOk ? 'wrong_pin' : 'wrong_word')); return; }
+            if (o.pinOk ? !o.pinOk(i.value) : i.value.trim().toUpperCase() !== 'RESTORE') { window.CBAsk.tell(t(o.pinOk ? 'wrong_pin' : 'wrong_word')); return; }
             close(); o.all();
           }));
         }

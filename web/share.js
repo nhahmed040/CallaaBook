@@ -172,14 +172,14 @@
       U.forEach(function (u) {
         var p = M[u], n = p.name || p.email || u, s = roleSelect(p.role, function (v, sel) { sel.disabled = true; h.change(u, v).then(draw, oops); });
         s.setAttribute('aria-label', t('may'));
-        var rm = h.btn(t('remove'), 'danger', function () { if (h.confirmRemove(n)) h.remove(u).then(draw, oops); });
+        var rm = h.btn(t('remove'), 'danger', function () { window.CBAsk.after(h.confirmRemove(n), function (yes) { if (yes) h.remove(u).then(draw, oops); }); });
         box.appendChild(row(n, p.name ? p.email : '', [s, rm])); if (h.memberExtra) { var x = h.memberExtra(u, p, draw); if (x) box.appendChild(x); }
       });
       /* the rest */
       var mo = h.btn((ui.more ? '▾ ' : '▸ ') + t('more'), 'block', function () { ui.more = !ui.more; draw(); }); mo.setAttribute('aria-expanded', ui.more ? 'true' : 'false'); box.appendChild(mo);
       if (ui.more) {
         if (h.more) h.more(box, function () { ui.msg = ''; draw(); });
-        box.appendChild(h.btn(t('cancel_links'), 'block', function () { if (window.confirm(t('cancel_ask', { n: h.name() }))) h.revoke().then(function () { ui.msg = ''; h.toast(t('cancelled')); draw(); }, oops); }));
+        box.appendChild(h.btn(t('cancel_links'), 'block', async function () { if (await window.CBAsk.ask(t('cancel_ask', { n: h.name() }), { yes: 'links', danger: true })) h.revoke().then(function () { ui.msg = ''; h.toast(t('cancelled')); draw(); }, oops); }));
       }
       m.scrollTop = top;
     }
@@ -207,13 +207,14 @@
       var p = parse(text); if (!p || (p.app && p.app !== o.app)) { o.toast(tr(o.lang(), 'bad')); return; }
       o.cloud.patchCfg({ join: { c: p.code, n: p.name, at: Date.now() } }); go(true);
     }
-    function go(fresh) {
+    async function go(fresh) {
       var j = o.cloud.cfg().join; if (!j || asking) return;
       if (!j.c || Date.now() - j.at > DAY) { o.cloud.patchCfg({ join: null }); return; }
       if (o.locked()) { asking = true; setTimeout(function () { asking = false; go(fresh); }, 1000); return; }     // after the PIN
       if (!o.ready()) { if (fresh) { o.toast(tr(o.lang(), 'join_signin', { n: j.n || '…' })); o.signIn(); } return; }
       o.cloud.patchCfg({ join: null });
-      if (window.confirm(j.n ? tr(o.lang(), 'join_ask', { n: j.n }) : tr(o.lang(), 'join_what'))) o.join(j.c);
+      asking = true; var yes = await window.CBAsk.ask(j.n ? tr(o.lang(), 'join_ask', { n: j.n }) : tr(o.lang(), 'join_what'), { yes: 'join' }); asking = false;
+      if (yes) o.join(j.c);
     }
     function look() {
       var b = window.AndroidBridge, s = ''; if (b && b.takeJoinLink) try { s = b.takeJoinLink(); } catch (e) { /* older app */ }
