@@ -102,9 +102,9 @@ start() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity 
 gone() { look "$1"; grep -qE "$2" "shots/$1.xml" && { echo "FAIL $3"; bad=1; screen "$1"; shot "$1"; } || echo "ok   $3"; }
 adb shell locksettings set-pin 1111
 if enrol 1; then
-  start; look f0; grep -q 'text="Start"' shots/f0.xml && press f0 'text="Start"'; press f1-tab 'text="Settings"'; sleep 1
+  start; [ "$PART" = finger ] && { press f0 'text="Start"'; sleep 1; }; press f1-tab 'text="Settings"'; sleep 1
   sed 's/Automatic backup/Fingerprint unlock/; s/^open_auto/open_finger/' <(declare -f open_auto) > shots/of.sh; . shots/of.sh
-  open_finger f2-row; press f3-need 'text="(OK|Ok)"'; sleep 1; look f4-pin
+  open_finger f2-row || { photo f2-row; exit 1; }; press f3-need 'text="(OK|Ok)"'; sleep 1; look f4-pin
   tap f4-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent TAB; sleep 1; adb shell input text 2468; sleep 1; adb shell input keyevent ENTER; sleep 2
   open_finger f5-row; press f6-how 'text="(OK|Ok)"'; sleep 2; shot f7-ask; touchit 1; has f8-on "On. Tap to switch off"; photo f8-on
   start; has f9-lock 'Use PIN'; shot f9-lock; touchit 7; has f10-wrong 'Use PIN'; touchit 1; gone f11-open 'text="(Use PIN|Enter PIN)"' "the right finger opens the app, a wrong one does not"
