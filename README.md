@@ -8,6 +8,17 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.20.0: conflicts, invites, PIN
+
+**Publish `firebase-rules.json` again** (only `books/<id>/members` changed: 7 days, `code`). The same file must go to Construction PM and TruckBook. Until then everything works, but links do not expire.
+
+- One entry changed on two phones: the newest change wins (`sync.E` and `sync.D` keep when it was changed or deleted; `u` online is now the time of the change, not of the sync). A change made after a deletion brings the entry back. It relies on the clocks of the phones.
+- Invite links of a book work for 7 days (`invites/<book>/at/<code>`). Links from older versions have no end: cancel them once under Share → More.
+- The code no longer stays in the list of members, where everybody in the book could read it. Removing a person or changing their rights cancels all open links.
+- After 5 wrong PINs there is a wait, from 30 seconds up to 15 minutes.
+- Switching light/dark, text size or a keyboard no longer restarts the Android screen, so a half-typed form stays.
+- Fixed: amounts below half a cent were saved as 0; choosing "Team" again in shared work by piece; the total in an empty filtered Excel report; the day of the last backup after midnight.
+
 ## 3.19.2: data safety
 
 **Update every phone that shares a large book.** An older version still cuts a book at 5,000 entries and then deletes the rest online.

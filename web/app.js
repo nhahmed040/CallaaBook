@@ -72,14 +72,18 @@
   }
   /* each book remembers the day it last changed: a cheap fingerprint of its name and entries is compared on every save */
   var bookFp = {};
-  /* Which entries each book had at the last save. One that is gone at the next save was deleted by the user; only those are deleted online (sync.js, D). */
-  var bookIds = {}, idsState = null;
-  function seeEntries(b) { var o = {}; b.entries.forEach(function (e) { o[e.id] = 1; }); bookIds[b.id] = o; return o; }
+  /* The entries of each shared book as they were at the last save, with their signature. What is gone at the next save was deleted by the user
+     (only those are deleted online), what looks different was changed: sync.D and sync.E keep when (sync.js). */
+  var bookIds = {}, idsFp = {}, idsState = null;
+  function seeEntries(b) { var o = {}; b.entries.forEach(function (e) { o[e.id] = b.sync ? window.CBSync.sig(e) : 1; }); bookIds[b.id] = o; idsFp[b.id] = fingerprint(b); return o; }
   function noteDeleted() {
-    if (idsState !== state) { bookIds = {}; idsState = state; }      // another set of data (restore): nothing was deleted
+    if (idsState !== state) { bookIds = {}; idsFp = {}; idsState = state; }      // another set of data (restore): nothing was deleted
     state.books.forEach(function (b) {
-      var old = bookIds[b.id], now = seeEntries(b);
-      if (old && b.sync) Object.keys(old).forEach(function (id) { if (!now[id]) (b.sync.D = b.sync.D || {})[id] = 1; });
+      var old = bookIds[b.id]; if (old && idsFp[b.id] === fingerprint(b)) return;
+      var now = seeEntries(b), sy = b.sync, t0 = Date.now(); if (!old || !sy) return;
+      if (!sy.D) sy.D = {}; if (!sy.E) sy.E = {};
+      Object.keys(old).forEach(function (id) { if (!now[id]) { sy.D[id] = t0; delete sy.E[id]; } });
+      Object.keys(now).forEach(function (id) { if (old[id] !== 1 && now[id] !== old[id]) { sy.E[id] = t0; delete sy.D[id]; } });
     });
   }
   function fingerprint(b) {
@@ -2215,7 +2219,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.19.2', APP_BUILD = 82;
+  var APP_VERSION = '3.20.0', APP_BUILD = 83;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2285,10 +2289,25 @@
   });
 
   /* ---------- PIN ---------- */
+  /* After 5 wrong PINs in a row every next one makes the wait longer: 30 seconds, 1, 2, 4, 8 and at most 15 minutes. Closing the app does not end it. */
+  var PINTRY = 'cashbook.pintry.v1', waitTimer = 0;
+  function pinTry() { try { return JSON.parse(Store.getItem(PINTRY)) || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } }
+  function pinWait() { var p = pinTry(), left = p.until - Date.now(); return left > 0 ? Math.ceil(Math.min(left, 900000) / 1000) : 0; }
+  function pinRight(pin) {
+    if (pinWait()) return false;
+    if (L.hashPin(pin, state.settings.pinSalt) === state.settings.pinHash) { try { Store.removeItem(PINTRY); } catch (e) { /* ignore */ } return true; }
+    var n = pinTry().n + 1; try { Store.setItem(PINTRY, JSON.stringify({ n: n, until: n < 5 ? 0 : Date.now() + Math.min(900000, 30000 * Math.pow(2, n - 5)) })); } catch (e) { /* ignore */ }
+    return false;
+  }
+  function pinWaitText() { var s = pinWait(); return t('pin_wait', { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }); }
+  function showWait() {
+    clearTimeout(waitTimer); var on = pinWait() > 0; $('pinInput').disabled = on; if (!on) { if ($('lockMsg')._wait) { $('lockMsg').textContent = ''; $('lockMsg')._wait = false; } return; }
+    $('lockMsg').textContent = pinWaitText(); $('lockMsg')._wait = true; waitTimer = setTimeout(showWait, 500);
+  }
   function showLock() {
     if (!state.settings.pinHash) return;
     $('pinInput').value = '';
-    $('lockMsg').textContent = '';
+    $('lockMsg').textContent = ''; showWait();
     $('lock').classList.add('open');
     setTimeout(function () { $('pinInput').focus(); }, 50);
   }
@@ -2296,12 +2315,12 @@
   $('lockForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var pin = $('pinInput').value;
-    if (L.hashPin(pin, state.settings.pinSalt) === state.settings.pinHash) {
+    if (pinRight(pin)) {
       $('lock').classList.remove('open');
       $('pinInput').value = '';
     } else {
       $('lockMsg').textContent = t('wrong_pin');
-      $('pinInput').value = '';
+      $('pinInput').value = ''; showWait();
     }
   });
 
@@ -2398,6 +2417,7 @@
   /* ---------- backup: one file with all data and photos ---------- */
   var BACKUP_KEY = 'cashbook.backup.v1';   // when the last backup file was saved; never part of a backup
   var PREREST_KEY = 'cashbook.prerestore.v1'; // the data that was on the phone before the last restore
+  function localDay(ms) { var d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function backupInfo() { try { return JSON.parse(Store.getItem(BACKUP_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function setBackupInfo(o) { try { Store.setItem(BACKUP_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
   function dataCount() {
@@ -2441,7 +2461,7 @@
     if (box) {
       box.hidden = WEB && !info.last;
       if (info.last) {
-        box.textContent = t('last_backup', { d: fmtDate(new Date(info.last).toISOString().slice(0, 10)), e: info.entries || 0 });
+        box.textContent = t('last_backup', { d: fmtDate(localDay(info.last)), e: info.entries || 0 });
         box.className = 'muted small';
       } else {
         box.textContent = t('no_backup_yet');
@@ -2573,7 +2593,7 @@
     if (nl.length) items.push({ name: '👷 ' + t('labour'), info: t('rst_missing', { n: nl.length }), pick: function () { nl.forEach(function (id) { window.CBLab.put(state.labour, id, next.labour.r[id]); }); } });
     window.CBRestore.open({
       lang: state.settings.lang, el: el, btn: btn, date: dd && !isNaN(dd) ? dd.toLocaleString() : '', empty: empty, items: items,
-      pinOk: state.settings.pinHash ? function (pin) { return L.hashPin(pin, state.settings.pinSalt) === state.settings.pinHash; } : null,
+      pinOk: state.settings.pinHash ? function (pin) { var ok = pinRight(pin); if (!ok && pinWait()) toast(pinWaitText()); return ok; } : null,
       done: function (n) { save(); renderAll(); photos(); toast(t('rst_done', { n: n })); },
       all: function () {
         if (!empty) try { Store.setItem(PREREST_KEY, JSON.stringify(state)); } catch (e2) { if (!window.confirm(t('rst_no_safety'))) return; }
@@ -2700,7 +2720,7 @@
       var id = CS.newBookId();
       return cloud.createBook(id, b.name).then(function () {
         delete b.nolink;
-        b.sync = { id: id, uid: cloud.cfg().uid, role: 'owner', S: {}, U: {}, D: {}, last: 0, ix: false };
+        b.sync = { id: id, uid: cloud.cfg().uid, role: 'owner', S: {}, U: {}, D: {}, E: {}, last: 0, ix: false };
         saveRaw();
       });
     }
@@ -2759,7 +2779,8 @@
         var role = roleOf(data);
         if (!role) return { gone: true };
         info[sy.id] = { meta: data.meta, members: data.members || {} };
-        var r = CS.merge({ local: b.entries, S: sy.S, U: sy.U, D: sy.D, remote: data.entries || null, role: role, now: Date.now(), sanitize: L.sanitizeEntry });
+        if (role === 'owner') Object.keys(info[sy.id].members).forEach(function (u) { if (info[sy.id].members[u].code) cloud.dropCode(sy.id, u); });      // left there by an older version
+        var r = CS.merge({ local: b.entries, S: sy.S, U: sy.U, D: sy.D, E: sy.E, remote: data.entries || null, role: role, now: Date.now(), sanitize: L.sanitizeEntry });
         var chain = cloud.pushEntries(sy.id, r.push);
         var nameOnline = data.meta.name, renamed = false, adopt = '';
         if (role === 'owner') {
@@ -2777,7 +2798,7 @@
         return chain.then(function () {
           if (rev !== startRev) { again = true; return { changed: false }; }   // edited meanwhile: merge again next round
           var changed = r.changed || sy.role !== role;
-          b.entries = r.entries; seeEntries(b); sy.S = r.S; sy.U = r.U; sy.D = {}; sy.role = role; sy.uid = cloud.cfg().uid; sy.last = Date.now(); sy.ix = true;
+          b.entries = r.entries; seeEntries(b); sy.E = {}; sy.S = r.S; sy.U = r.U; sy.D = {}; sy.role = role; sy.uid = cloud.cfg().uid; sy.last = Date.now(); sy.ix = true;
           if (adopt) { b.name = adopt; changed = true; }
           if (openTake !== null) { b.opening = openTake; changed = true; }
           if (bgTake) { b.budgets = bgTake; changed = true; }
@@ -2988,8 +3009,8 @@
           roles: [['mark', t('fm_mark')]], role: function () { return 'mark'; }, setRole: function () { /* only one */ }, rights: function () { return { role: 'mark' }; },
           load: function () { return X.link(cloud, state.labour, local).then(function () { return cloud.db('GET', 'sites/' + s().o + '/members'); }).then(function (m) { c().members = m || {}; keepSites(); }); }, members: function () { return s().o ? c().members : {}; },
           give: function (who) { return giveSite(s().o, who).then(function (m) { c().members[who.uid] = m; touch(); }); },
-          change: function () { return Promise.resolve(); }, remove: function (u) { return cloud.db('DELETE', at(u)).then(function () { delete c().members[u]; touch(); }); },
-          confirmRemove: function (n) { return window.confirm(t('fm_remove_q', { n: n, s: s().n })); },
+          change: function () { return Promise.resolve(); }, remove: function (u) { return cloud.db('DELETE', 'sinvites/' + s().o).then(function () { return cloud.db('DELETE', at(u)); }).then(function () { delete c().members[u]; touch(); }); },
+          confirmRemove: function (n) { return window.confirm(t('fm_remove_q', { n: n, s: s().n }) + '\n\n' + t('links_too')); },
           invite: function () { return cloud.createSiteInvite(s().o).then(function (k) { return s().o + '.' + k; }); }, revoke: function () { return cloud.db('DELETE', 'sinvites/' + s().o); }, inviteNote: function () { return t('fm_invite'); },
           memberExtra: function (u, m, redraw) {
             var l = el('label', 'check shwage'), i = document.createElement('input'); i.type = 'checkbox'; i.checked = m.w === true; l.appendChild(i); l.appendChild(el('span', null, t('fm_wage_sw')));
@@ -3012,8 +3033,9 @@
         roles: [['view', t('role_view')], ['add', t('role_add')], ['edit', t('role_edit')]], role: function () { return inviteRole; }, setRole: function (v) { inviteRole = v; }, rights: function () { return { role: inviteRole }; },
         load: function () { return cloud.getBook(b.sync.id).then(function (d) { if (d && d.meta) info[b.sync.id] = { meta: d.meta, members: d.members || {} }; }); }, members: function () { return inf().members; },
         give: function (who, r) { return cloud.addMember(b.sync.id, who, r.role).then(function (m) { if (inf().members) inf().members[who.uid] = m; }); },
-        change: function (u, r) { return cloud.setRole(b.sync.id, u, r).then(function () { inf().members[u].role = r; }); }, remove: function (u) { return cloud.removeMember(b.sync.id, u).then(function () { delete inf().members[u]; }); },
-        confirmRemove: function (n) { return window.confirm(t('cf_remove_member', { name: n, book: b.name })); },
+        change: function (u, r) { return cloud.revokeInvites(b.sync.id).then(function () { return cloud.setRole(b.sync.id, u, r); }).then(function () { inf().members[u].role = r; toast(t('links_off')); }); }, inviteNote: function () { return t('invite_days'); },      /* open links go first: an old one would give the old rights back */
+        remove: function (u) { return cloud.revokeInvites(b.sync.id).then(function () { return cloud.removeMember(b.sync.id, u); }).then(function () { delete inf().members[u]; }); },
+        confirmRemove: function (n) { return window.confirm(t('cf_remove_member', { name: n, book: b.name }) + '\n\n' + t('links_too')); },
         invite: function (r) { return cloud.createInvite(b.sync.id, r.role).then(function (c) { return b.sync.id + '.' + c; }); }, revoke: function () { return cloud.revokeInvites(b.sync.id); },
         changed: function () { renderBooks(); renderCloud(); if (typeof renderBookList === 'function') renderBookList(); }
       }));

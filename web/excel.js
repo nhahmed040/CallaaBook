@@ -86,6 +86,7 @@
       days.push([{ v: d.date, s: cell }, { v: d.cashIn, s: num }, { v: d.cashOut, s: num }, part ? { f: 'B' + rr + '-C' + rr, v: d.net, s: num } : { f: 'D' + (rr - 1) + '+B' + rr + '-C' + rr, v: d.balance, s: num }]);
     });
     var bs = st({ b: true }, num), nd = days.length;
+    if (nd === 1) { days.push([{ s: cell }, { s: num }, { s: num }, { s: num }]); nd = 2; }      // nothing found: a sum must not count itself
     days.push([{ v: 'TOTAL', s: { b: true, border: 'thin' } }, { f: 'SUM(B2:B' + nd + ')', v: tot.cashIn, s: bs }, { f: 'SUM(C2:C' + nd + ')', v: tot.cashOut, s: bs },
       part ? { f: 'SUM(D2:D' + nd + ')', v: tot.balance, s: bs } : { f: 'D2+B' + (nd + 1) + '-C' + (nd + 1), v: r2(open + tot.balance), s: bs }]);
     return { sheets: [summary, { name: 'Day by day', cols: [18, 16, 16, 16], rows: days }, { name: 'Entries', cols: [12, 8, 16, 10, 18, 22, 10, 16, 26, 14, 14, 14], rows: er, landscape: true }] };

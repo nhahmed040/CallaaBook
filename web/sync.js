@@ -33,12 +33,12 @@
     return o;
   }
 
-  /* D = entries the user deleted here since the last sync. Only those are deleted online: an entry that is missing for any other
+  /* E = { id: time of the last change here that was not sent }, D = { id: time } = entries the user deleted here since the last sync. Only those are deleted online: an entry that is missing for any other
      reason is taken from the online copy again.
-     args: { local:[entries], S:{id:sig}, U:{id:u}, D:{id:1}, remote:{id:obj}|null, role:'owner'|'edit'|'add'|'view', now, sanitize(raw)->entry|null }
+     args: { local:[entries], S:{id:sig}, U:{id:u}, D:{id:time}, E:{id:time}, remote:{id:obj}|null, role:'owner'|'edit'|'add'|'view', now, sanitize(raw)->entry|null }
      returns { entries, S, U, push:{id:obj}, changed } */
   function merge(a) {
-    var R = a.remote || {}, D = a.D || {}, S = {}, U = {}, push = {}, changed = false;
+    var R = a.remote || {}, D = a.D || {}, E = a.E || {}, S = {}, U = {}, push = {}, changed = false;
     Object.keys(a.S || {}).forEach(function (k) { S[k] = a.S[k]; });
     Object.keys(a.U || {}).forEach(function (k) { U[k] = a.U[k]; });
     var byId = {}, order = [];
@@ -103,6 +103,9 @@
       var remoteNew = U[key] === undefined || r.u > U[key];
       var localChanged = le ? (S[key] === undefined || sig(le) !== S[key]) : (!!D[key] && !r.del);
       var missing = !le && !r.del;
+      /* changed on both sides: the newest change wins. `u` is the time of the change; no time known here = this phone wins, as before */
+      var at = le ? E[key] : D[key];
+      if (localChanged && remoteNew && at > 1 && Math.min(r.u, a.now) > at) localChanged = false;
       if ((remoteNew || missing) && !localChanged) {
         if (r.del) { if (le) { drop(key); changed = true; } delete S[key]; }
         else {
@@ -111,7 +114,7 @@
         }
         U[key] = r.u;
       } else if (localChanged) {
-        var u = Math.max(a.now, r.u + 1);
+        var u = Math.max(at > 1 ? Math.min(at, a.now) : a.now, r.u + 1);
         if (le) { push[key] = pack(le, u); S[key] = sig(le); }
         else { push[key] = { del: true, u: u }; delete S[key]; }
         U[key] = u;
@@ -119,9 +122,9 @@
     });
     Object.keys(byId).forEach(function (id) {
       if (R[id]) return;
-      var le = byId[id];
-      push[id] = pack(le, a.now);
-      S[id] = sig(le); U[id] = a.now;
+      var le = byId[id], u = E[id] > 1 ? Math.min(E[id], a.now) : a.now;
+      push[id] = pack(le, u);
+      S[id] = sig(le); U[id] = u;
     });
     return finish();
 
@@ -315,15 +318,19 @@
     }
     function createInvite(id, role) {
       var code = newInviteCode(role);
-      return db('PUT', 'invites/' + id + '/' + code, cleanRole(role)).then(function () { return code; });
+      var m = {}; m[code] = cleanRole(role); m['at/' + code] = { '.sv': 'timestamp' };      // the rules let it work for 7 days from `at`; links of older versions have none
+      return db('PATCH', 'invites/' + id, m).then(function () { return code; });
     }
     function createSiteInvite(id) { var code = 'M' + newInviteCode('view').slice(1); return db('PUT', 'sinvites/' + id + '/' + code, 'mark').then(function () { return code; }); }
     function revokeInvites(id) { return db('DELETE', 'invites/' + id); }
     function join(id, code, role) {
       var me = cfg();
       // the invite is validated by the database rules
-      return db('PUT', 'books/' + id + '/members/' + me.uid, { role: role, code: code, email: me.email || '', name: (me.profile && me.profile.name) || '' });
+      return db('PUT', 'books/' + id + '/members/' + me.uid, { role: role, code: code, email: me.email || '', name: (me.profile && me.profile.name) || '' })
+        .then(function (m) { return dropCode(id, me.uid).then(function () { return m; }); });
     }
+    /* every member can read the members: a code must not stay there, or somebody who may only look could join again with it */
+    function dropCode(id, uid) { return db('DELETE', 'books/' + id + '/members/' + uid + '/code').catch(function () { /* older rules: the owner's phone does it */ }); }
     function setRole(id, uid, role) { return db('PUT', 'books/' + id + '/members/' + uid + '/role', cleanRole(role)); }
     function removeMember(id, uid) { return db('DELETE', 'books/' + id + '/members/' + uid); }
     /* the owner puts a person from his People list straight into the book */
@@ -339,7 +346,7 @@
       createBook: createBook, setBookName: setBookName, setBookOpening: setBookOpening, setBookBudgets: setBookBudgets, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
       createInvite: createInvite, createSiteInvite: createSiteInvite, revokeInvites: revokeInvites, join: join,
-      setRole: setRole, removeMember: removeMember, addMember: addMember, db: db, authCall: authCall, token: token, deleteBook: deleteBook
+      dropCode: dropCode, setRole: setRole, removeMember: removeMember, addMember: addMember, db: db, authCall: authCall, token: token, deleteBook: deleteBook
     };
   }
 

@@ -75,8 +75,11 @@
         },
         "members": {
           "$u": {
-            ".write": "auth != null && (root.child('books/'+$b+'/meta/owner').val() === auth.uid || ($u === auth.uid && !newData.exists()) || ($u === auth.uid && !data.exists() && root.child('invites/'+$b+'/'+newData.child('code').val()).val() === newData.child('role').val()))",
-            ".validate": "newData.hasChildren(['role']) && (newData.child('role').val() === 'edit' || newData.child('role').val() === 'view' || newData.child('role').val() === 'add')"
+            ".write": "auth != null && (root.child('books/'+$b+'/meta/owner').val() === auth.uid || ($u === auth.uid && !newData.exists()) || ($u === auth.uid && !data.exists() && root.child('invites/'+$b+'/'+newData.child('code').val()).val() === newData.child('role').val() && (!root.child('invites/'+$b+'/at/'+newData.child('code').val()).exists() || root.child('invites/'+$b+'/at/'+newData.child('code').val()).val() > now - 604800000)))",
+            ".validate": "newData.hasChildren(['role']) && (newData.child('role').val() === 'edit' || newData.child('role').val() === 'view' || newData.child('role').val() === 'add')",
+            "code": {
+              ".write": "auth != null && $u === auth.uid && !newData.exists()"
+            }
           }
         },
         "entries": {
