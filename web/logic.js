@@ -70,12 +70,12 @@
   /* ---------- entries ---------- */
   function sanitizeEntry(e) {
     if (!e || typeof e !== 'object') return null;
-    var amt = Number(e.amount);
+    var amt = round2(Number(e.amount));
     if (!isFinite(amt) || amt <= 0) return null;
     return {
       id: validId(e.id) ? e.id : newId(),
       type: e.type === 'out' ? 'out' : 'in',
-      amount: round2(amt),
+      amount: amt,
       date: isDate(e.date) ? e.date : todayStr(),
       time: isTime(e.time) ? e.time : '',      // '' for entries from before 3.12
       category: str(e.category, 40),
@@ -358,7 +358,7 @@
       id: x.id, uid: str(x.uid, 60),
       role: x.role === 'owner' || x.role === 'edit' || x.role === 'add' ? x.role : 'view',
       S: map(x.S, false), U: map(x.U, true),
-      D: map(x.D, true),          // deleted here, not sent yet
+      D: map(x.D, true), E: map(x.E, true),          // deleted or changed here and not sent yet: { id: time }
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
       ix: x.ix === true,
       nm: typeof x.nm === 'string' ? x.nm.slice(0, 40) : '',

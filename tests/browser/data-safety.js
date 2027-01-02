@@ -54,6 +54,25 @@ const state = (o) => JSON.stringify({ v: 3, current: 'main', settings: { lang: '
     await p.evaluate(() => window.__syncNow()); assert.equal(sent.length, 1); assert.equal(sent[0]['entries/1'].del, true); assert.deepEqual(Object.keys(sent[0]), ['entries/1']); assert.deepEqual(await ids(), [[true, '2,3']]);
     old = true; await p.evaluate(() => window.__syncNow()); assert.deepEqual(await ids(), [[true, '2,3']]); console.log('ok deleting, missing entries, old token');
   }
-  const r = await Promise.allSettled([full(), damaged(), deleting()]); r.forEach((x) => { if (x.reason) { console.log('FAIL', x.reason); process.exitCode = 1; } });
+  async function pin() {
+    const L = require('../../web/logic.js'), d = JSON.parse(state()); d.settings.pinSalt = 'abc'; d.settings.pinHash = L.hashPin('1234', 'abc');
+    const p = await page(JSON.stringify(d)), tryIt = async (x) => { await p.fill('#pinInput', x); await p.evaluate(() => document.getElementById('lockForm').requestSubmit()); };
+    for (let i = 0; i < 4; i++) { await tryIt('0000'); assert.match(await p.locator('#lockMsg').innerText(), /Wrong/); }
+    await tryIt('0000'); assert.match(await p.locator('#lockMsg').innerText(), /Wait 0:(30|29)/); assert.equal(await p.locator('#pinInput').isDisabled(), true); if (SHOTS) await p.screenshot({ path: SHOTS + '/pin.png' });
+    await p.reload(); assert.equal(await p.locator('#pinInput').isDisabled(), true);      // closing the app does not help
+    await p.evaluate(() => { const k = 'callaabook/cashbook.pintry.v1', o = JSON.parse(localStorage.getItem(k)); o.until = Date.now() - 1; localStorage.setItem(k, JSON.stringify(o)); });
+    await p.waitForFunction(() => !document.getElementById('pinInput').disabled); await tryIt('1234'); assert.equal(await p.locator('#lock').isVisible(), false); console.log('ok PIN');
+  }
+  /* the page notes when an entry was changed, also over a restart */
+  async function changing() {
+    const S = require('../../web/sync.js'), L = require('../../web/logic.js'), sync = { id: 'sbabcdefgh12', uid: 'me', role: 'owner', S: {}, U: {}, last: 1, ix: true, nm: 'Main' };
+    es.map(L.sanitizeEntry).forEach((e) => { sync.S[e.id] = S.sig(e); sync.U[e.id] = 1000; });
+    const p = await page(state({ sync })), got = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).books[0].sync, KEY), t0 = Date.now();
+    await p.locator('#bookList').getByText(/Main/).first().click(); await p.locator('#list').getByText('C2').click(); await p.fill('#amount', '555'); await p.evaluate(() => document.getElementById('entryForm').requestSubmit());
+    await p.locator('#list').getByText('C3').click(); await p.locator('#deleteEntry').click(); await p.waitForTimeout(200);
+    let y = await got(); assert.deepEqual(Object.keys(y.E), ['2']); assert.ok(y.E[2] >= t0); assert.deepEqual(Object.keys(y.D), ['3']); assert.ok(y.D[3] >= t0);
+    const was = JSON.stringify([y.E, y.D]); await p.reload(); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('[data-view="settings"]').click()); y = await got(); assert.equal(JSON.stringify([y.E, y.D]), was); console.log('ok times of changes');
+  }
+  const r = await Promise.allSettled([full(), damaged(), deleting(), pin(), changing()]); r.forEach((x) => { if (x.reason) { console.log('FAIL', x.reason); process.exitCode = 1; } });
   await b.close(); srv.close();
 })();
