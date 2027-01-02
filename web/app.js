@@ -893,7 +893,7 @@
     $('pinStatus').textContent = hasPin ? t('pin_on') : t('pin_off');
     $('setPinBtn').textContent = hasPin ? t('change_pin') : t('set_pin');
     $('removePinBtn').hidden = !hasPin;
-    if (FINGER) { var fs = fingerState(); $('fingerBtn').hidden = fs === 'no'; $('fingerState').textContent = t(fingerOn() ? 'fp_on' : 'fp_off'); }
+    if (FINGER) { var fs = fingerState(); $('fingerBtn').hidden = fs === 'no'; $('fingerState').textContent = t(fingerOn() ? 'fp_on' : 'fp_off'); $('fingerBtn').setAttribute('aria-checked', fingerOn() ? 'true' : 'false'); }
     $('aboutVer').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')';
     $('densitySel').value = uiPrefs().density === 'compact' ? 'compact' : 'comfortable'; $('textSel').value = uiPrefs().text || 'm';
     ['themeSel', 'textSel', 'densitySel', 'langSel', 'calSel', 'clockSel'].forEach(pickButtons);
@@ -2227,7 +2227,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.25.0', APP_BUILD = 88;
+  var APP_VERSION = '3.25.1', APP_BUILD = 89;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2312,6 +2312,24 @@
     clearTimeout(waitTimer); var on = pinWait() > 0; $('pinInput').disabled = on; if (!on) { if ($('lockMsg')._wait) { $('lockMsg').textContent = ''; $('lockMsg')._wait = false; } return; }
     $('lockMsg').textContent = pinWaitText(); $('lockMsg')._wait = true; waitTimer = setTimeout(showWait, 500);
   }
+  /* The present PIN before the PIN or the fingerprint is changed: somebody holding the open app must not do it. Not the finger: others may have theirs on this phone.
+     -> Promise of true / false; true at once without a PIN. Counts wrong tries together with the lock screen. */
+  function checkPin(yes, danger) {
+    if (!state.settings.pinHash) return Promise.resolve(true);
+    return new Promise(function (done) {
+      var ov = el('div', 'overlay open sheetov pincheck'), f = el('form', 'modal'), ic = el('span', 'askic'), i = el('input'), E = el('p', 'err'), row = el('div', 'askrow'), timer = 0, over = false;
+      function end(v) { if (over) return; over = true; clearTimeout(timer); i.blur(); ov.remove(); done(v); }
+      function wait() { clearTimeout(timer); var on = pinWait() > 0; i.disabled = ok.disabled = on; if (on) { E.textContent = pinWaitText(); timer = setTimeout(wait, 500); } else if (E._wait) E.textContent = ''; E._wait = on; }
+      ov.setAttribute('data-noguard', '1'); ov._close = function () { end(false); }; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', t('pin_now')); f.autocomplete = 'off';
+      ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = '<svg class="lic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+      i.type = 'password'; i.inputMode = 'numeric'; i.pattern = '[0-9]*'; i.maxLength = 8; i.autocomplete = 'off'; i.setAttribute('aria-label', t('pin_now')); E.setAttribute('role', 'alert');
+      var ok = el('button', danger ? 'risk' : 'primary', yes); ok.type = 'submit'; row.appendChild(btn(t('cancel'), '', function () { end(false); })); row.appendChild(ok);
+      [ic, el('h2', null, t('pin_now')), i, E, row].forEach(function (x) { f.appendChild(x); });
+      f.addEventListener('submit', function (ev) { ev.preventDefault(); if (!i.value || pinWait()) return; if (pinRight(i.value)) { end(true); return; } i.value = ''; E.textContent = t('wrong_pin'); wait(); if (!i.disabled) i.focus(); });
+      ov.addEventListener('click', function (e) { if (e.target === ov) end(false); });
+      ov.appendChild(f); document.body.appendChild(ov); wait(); setTimeout(function () { if (!over) i.focus(); }, 50);
+    });
+  }
   function showLock() {
     if (!state.settings.pinHash) return;
     $('pinInput').value = '';
@@ -2343,7 +2361,7 @@
       renderSettings(); return;
     }
     if (what !== 'open') return;
-    if (r === 'ok') { try { Store.removeItem(PINTRY); } catch (e) { /* ignore */ } unlock(); return; }
+    if (r === 'ok') { unlock(); return; }             // wrong PINs stay counted: a finger must not give new tries at the PIN
     fQuiet = r !== 'err';
     if (r === 'changed') { fingerOff(); try { Store.setItem(FKEY, 'changed'); } catch (e) { /* then only the message is lost */ } $('fingerUnlock').hidden = true; renderSettings(); }
     if (!pinWait() && (r === 'changed' || r === 'locked')) { $('lockMsg').textContent = t(r === 'changed' ? 'fp_changed' : 'fp_locked'); }
@@ -2352,10 +2370,13 @@
   if (FINGER) {
     $('fingerUnlock').addEventListener('click', fingerOpen);
     $('fingerBtn').addEventListener('click', async function () {
-      if (Store.getItem(FKEY) === '1' && state.settings.pinHash) { fingerOff(); renderSettings(); toast(t('fp_gone')); return; }
+      if (fingerOn()) {
+        if (await window.CBAsk.ask(t('fp_off_q'), { yes: 'off' }) && await checkPin(t('fp_off_b'))) { fingerOff(); renderSettings(); toast(t('fp_gone')); }
+        return;
+      }
       if (fingerState() === 'none') { window.CBAsk.tell(t('fp_none')); return; }
       if (!state.settings.pinHash) { if (await window.CBAsk.ask(t('fp_need_pin'), { yes: 'pin' })) { $('setPinBtn').click(); fWant = true; } return; }
-      fingerSwitchOn();
+      if (await checkPin(t('go_on'))) fingerSwitchOn();
     });
     /* asks by itself when the app comes back. On some phones Android's own window hides the page for a moment: that must not ask again and again. */
     document.addEventListener('visibilitychange', function () {
@@ -2379,9 +2400,10 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) showLock(); });
 
   $('setPinBtn').addEventListener('click', function () {
-    fWant = false; $('pin1').value = ''; $('pin2').value = ''; $('pinErr').textContent = '';
+    fWant = false; $('pin0').value = ''; $('pin0').hidden = !state.settings.pinHash; $('pin1').value = ''; $('pin2').value = ''; $('pinErr').textContent = '';
     openModal('pinModal');
-    setTimeout(function () { $('pin1').focus(); }, 50);
+    if (pinWait()) $('pinErr').textContent = pinWaitText();
+    setTimeout(function () { $(state.settings.pinHash ? 'pin0' : 'pin1').focus(); }, 50);
   });
   $('cancelPin').addEventListener('click', function () { closeModal('pinModal'); });
   $('pinForm').addEventListener('submit', function (ev) {
@@ -2389,6 +2411,7 @@
     var a = $('pin1').value, b = $('pin2').value;
     if (!L.validPin(a)) { $('pinErr').textContent = t('pin_invalid'); return; }
     if (a !== b) { $('pinErr').textContent = t('pin_mismatch'); return; }
+    if (state.settings.pinHash && !pinRight($('pin0').value)) { $('pinErr').textContent = pinWait() ? pinWaitText() : t('wrong_now'); $('pin0').value = ''; $('pin0').focus(); return; }
     if (!state.settings.pinHash) fingerOff();      // a first PIN starts without fingerprint
     var salt = L.newSalt();
     state.settings.pinSalt = salt;
@@ -2399,7 +2422,7 @@
     if (fWant) { fWant = false; fingerSwitchOn(); }
   });
   $('removePinBtn').addEventListener('click', async function () {
-    if (!await window.CBAsk.ask(t('cf_remove_pin'), { yes: 'rem', danger: true })) return;
+    if (!await window.CBAsk.ask(t('cf_remove_pin'), { yes: 'rem', danger: true }) || !await checkPin(t('remove_pin'), true)) return;
     state.settings.pinHash = '';
     state.settings.pinSalt = '';
     fingerOff();

@@ -113,6 +113,8 @@ if enrol 1; then
   start; has f9-lock 'Use PIN'; shot f9-lock; touchit 7; has f10-wrong 'Use PIN'; touchit 1; gone f11-open 'text="(Use PIN|Enter PIN)"' "the right finger opens the app, a wrong one does not"
   start; press f12-pin 'text="Use PIN"'; has f13-pin "Enter PIN"; tap f13-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent ENTER; sleep 2; gone f14-open 'text="Enter PIN"' "the PIN still works"
   adb shell input keyevent HOME; sleep 2; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2; has f15-back 'Use PIN'; touchit 1; gone f16-open 'text="(Use PIN|Enter PIN)"' "asks again when the app comes back"
+  # somebody holds the open app: switching off needs the PIN, and the keyboard must not cover the field (f17 below shows that it is still on)
+  press f20-tab 'text="Settings"'; sleep 1; open_finger f21-row; press f22-off 'text="Switch off"'; sleep 2; has f23-pin "Enter your current PIN"; photo f23-pin; adb shell input text 1111; sleep 1; adb shell input keyevent ENTER; sleep 2; has f24-wrong "Wrong PIN"; photo f24-wrong
   if enrol 2; then start; has f17-changed "fingerprints on this phone were changed"; photo f17-changed; touchit 2; has f18-still "Enter PIN"; shot f18-still; fi
 fi
 adb logcat -d | grep -B1 -A11 "AndroidRuntime: Process: $P" | tee shots/crash.txt | head -30;      # of the app, not of the tool that reads the screen
