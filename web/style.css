@@ -144,7 +144,8 @@ button.icon { padding: 6px 12px; font-size: 1.2rem; line-height: 1; }
 body.view-settings .fab, body.view-reports .fab { display: none; }
 
 /* modals */
-.overlay { position: fixed; inset: 0; z-index: 20; background: var(--overlay); display: none; align-items: flex-end; justify-content: center; }
+/* not "inset": Android's browser part knows it only from version 87, and without it every window lies outside the screen */
+.overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; background: var(--overlay); display: none; align-items: flex-end; justify-content: center; }
 .overlay.open { display: flex; }
 .modal { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--surface); border-radius: 16px 16px 0 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .modal { overscroll-behavior: contain; }
@@ -154,7 +155,7 @@ body.view-settings .fab, body.view-reports .fab { display: none; }
 
 .toggle { display: flex; gap: 8px; }
 .toggle label { flex: 1; position: relative; }
-.toggle input { position: absolute; opacity: 0; inset: 0; }
+.toggle input { position: absolute; opacity: 0; top: 0; right: 0; bottom: 0; left: 0; }
 .toggle span { display: block; text-align: center; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-weight: 600; }
 .toggle input[value="in"]:checked + span { background: var(--in); border-color: var(--in); color: #fff; }
 .toggle input[value="out"]:checked + span { background: var(--out); border-color: var(--out); color: #fff; }
@@ -499,6 +500,7 @@ body.view-entries.books-home #bookBtn, body.view-entries.books-home .fab { displ
 .booktitle .btext { display: flex; flex-direction: column; min-width: 0; }
 .booktitle .btext b { font-size: 1.15rem; overflow-wrap: anywhere; } .booktitle .btext small { opacity: .65; }
 .sheetov .modal button { margin-top: 8px; }
+.guidewin .modal > * { flex-shrink: 0; } .guidewin .modal > button { position: sticky; bottom: 0; }      /* Start is always in sight */
 
 /* BoQ row menu + summary rows */
 .boqrow.heading { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }

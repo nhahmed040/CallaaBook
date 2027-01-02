@@ -3666,7 +3666,7 @@
 
   /* ---------- first-time guide ---------- */
   function showGuide() {
-    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal');
+    var ov = el('div', 'overlay open sheetov guidewin'), m = el('div', 'modal');
     function close() {
       try { Store.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
       if (ov.parentNode) ov.parentNode.removeChild(ov);
