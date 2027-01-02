@@ -5,7 +5,8 @@ P=com.nhahmed.cashbook; mkdir -p shots; bad=0
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 front() { adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:" | head -1; }
 is() { if front | grep -q "$P"; then r=in; else r=out; fi; if [ "$r" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: $(front)"; bad=1; fi; }
-has() { for k in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; grep -q "$2" "shots/$1.xml" && { echo "ok   $1: $2"; return; }; sleep 3; done; echo "FAIL $1: no '$2'"; bad=1; }
+has() { for k in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; grep -q "$2" "shots/$1.xml" && { echo "ok   $1: $2"; return; }; sleep 3; done; echo "FAIL $1: no '$2'"; screen "$1"; bad=1; }
+screen() { echo "--- on the screen ($1):"; grep -oE ' (text|content-desc)="[^"]+"' "shots/$1.xml" | sort -u | head -40 | cut -c1-90; front; echo "---"; }
 tap() { python3 - "shots/$1.xml" "$2" <<'PY' | xargs -r adb shell input tap
 import re,sys
 for n in re.findall(r'<node [^>]*>',open(sys.argv[1]).read()):
@@ -35,16 +36,10 @@ adb shell input keyevent BACK; sleep 2                                          
 adb shell am start -W -n $P/.MainActivity; sleep 2; is "one Back stays in the app" in; shot 2-back; has 2-back Main
 tap 2-back 'text="[^"]*Main'; sleep 2; shot 3-book; has 3-book "Net balance"
 adb shell input keyevent BACK; sleep 2; is "Back from a book stays in the app" in; shot 4-books; has 4-books Main
-adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "callaabook://join/sbabcdefgh1234.EABCDEFG/Shop"; sleep 5; is "invite link opens the app" in; shot 5-invite; has 5-invite "Email"
-n=$(adb shell dumpsys activity activities | grep -cE "Hist +#[0-9]+: .*$P/.*MainActivity"); echo "main screens open: $n"; [ "$n" -le 1 ] || { echo "FAIL two main screens"; bad=1; }
-tap 5-invite 'class="android.widget.EditText"'; sleep 4; shot 6-keyboard; has 6-keyboard "Email"; edges 6-keyboard kb
-adb shell input text typed123; sleep 1; adb shell cmd uimode night yes; sleep 4; shot 6b-dark; has 6b-dark typed123      # dark mode must not restart the screen
-adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb shell settings put system font_scale 1.0; adb shell cmd uimode night no; sleep 3
-adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
 # ----- automatic backup: a real folder, 7 files written one after the other, 5 stay, a strange file is not touched -----
 D=/sdcard/Documents; adb shell "mkdir -p $D; echo old > $D/callaabook-auto-2020-01-01-000000.json"
 look() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; }
-press() { for k in 1 2 3 4 5 6; do look "$1"; grep -qE "$2" "shots/$1.xml" && { tap "$1" "$2"; sleep 2; return 0; }; sleep 2; done; echo "FAIL $1: no button '$2'"; bad=1; shot "$1"; return 1; }
+press() { for k in 1 2 3 4 5 6; do look "$1"; grep -qE "$2" "shots/$1.xml" && { tap "$1" "$2"; sleep 2; return 0; }; sleep 2; done; echo "FAIL $1: no button '$2'"; bad=1; screen "$1"; shot "$1"; return 1; }
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
 press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc="Add entry"' && adb shell input text 500 && sleep 1 && press b3-entry 'text="Save"'
 press b4-tab 'text="Settings"'; sleep 2; size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=${size#*x}
@@ -56,7 +51,7 @@ for n in re.findall(r'<node [^>]*>',open(sys.argv[1]).read()):
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
         if a[3]-a[1]>20 and a[1]>H*.15 and a[3]<H*.8: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
-  if [ -s shots/at.txt ]; then adb shell input tap $(cat shots/at.txt); sleep 2; return 0; fi; adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*40/100)) 500; sleep 1; done; echo "FAIL $1: row not found"; bad=1; shot "$1"; return 1; }
+  if [ -s shots/at.txt ]; then adb shell input tap $(cat shots/at.txt); sleep 2; return 0; fi; adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*40/100)) 500; sleep 1; done; echo "FAIL $1: row not found"; bad=1; screen "$1"; shot "$1"; return 1; }
 files() { adb shell ls $D | tr -d '\r' | grep -c '^callaabook-auto-20[2-9][1-9].*json$'; }
 if open_auto b5-row; then
   press b6-often 'text="Every day"'; press b7-how 'text="OK"'; sleep 2; shot b8-folder
@@ -78,7 +73,13 @@ sed 's/Automatic backup/Google Drive backup/' <(declare -f open_auto) > shots/od
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8; press d1-tab 'text="Settings"'; sleep 2
 if open_drive d2-row; then press d3-list 'text="Restore from Google Drive"'; sleep 8; shot d3-after; echo "after asking Google: $(front)"; adb shell input keyevent BACK; sleep 3
   adb shell am start -W -n $P/.MainActivity; sleep 2; is "the app is there after asking Google" in; adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "FAIL crash at Google Drive"; bad=1; } || echo "ok   no crash at Google Drive"; fi
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
+adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "callaabook://join/sbabcdefgh1234.EABCDEFG/Shop"; sleep 5; is "invite link opens the app" in; shot 5-invite; has 5-invite "Email"
+n=$(adb shell dumpsys activity activities | grep -cE "Hist +#[0-9]+: .*$P/.*MainActivity"); echo "main screens open: $n"; [ "$n" -le 1 ] || { echo "FAIL two main screens"; bad=1; }
+tap 5-invite 'class="android.widget.EditText"'; sleep 4; shot 6-keyboard; has 6-keyboard "Email"; edges 6-keyboard kb
+adb shell input text typed123; sleep 1; adb shell cmd uimode night yes; sleep 4; shot 6b-dark; has 6b-dark typed123      # dark mode must not restart the screen
+adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb shell settings put system font_scale 1.0; adb shell cmd uimode night no; sleep 3
+adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
 adb logcat -d | grep -A12 "FATAL EXCEPTION" | tee shots/crash.txt | head -30; [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }
 exit $bad
