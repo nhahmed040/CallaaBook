@@ -6,7 +6,7 @@ const WEB = path.join(__dirname, '../../web'), T = { '.js': 'text/javascript', '
   const srv = http.createServer((q, r) => { let f = path.join(WEB, q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }); await new Promise((k) => srv.listen(0, k));
   const b = await chromium.launch();
   const one = async (lang) => {
-    const c = await b.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block', reducedMotion: 'reduce' }), p = await c.newPage(), said = []; p.setDefaultTimeout(8000); p.on('dialog', (d) => { said.push(d.message()); d.accept(); });
+    const c = await b.newContext({ viewport: { width: 360, height: 740 }, serviceWorkers: 'block', reducedMotion: 'reduce' }), p = await c.newPage(), said = []; p.setDefaultTimeout(8000); await require('./asks.js')(p, (m) => { said.push(m); });
     p.on('pageerror', (e) => { console.log('page error', e.message); process.exitCode = 1; }); await p.route((u) => u.hostname !== 'localhost', (r) => r.abort());
     await p.addInitScript((lang) => {
       const S = 'test.', get = (k, d) => JSON.parse(localStorage.getItem(S + k) || d), set = (k, v) => localStorage.setItem(S + k, JSON.stringify(v));

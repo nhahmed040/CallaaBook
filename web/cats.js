@@ -73,10 +73,10 @@
     }
     function known(n) { var L = lists(h.cats, h.type, h.lang, h.used, h.others), f = L.used.concat(L.mine, L.start).filter(function (x) { return low(x.n) === low(n); })[0]; return f; }
     function addName(n) { var k = known(n); if (!k) { add(h.cats, h.type, n); h.save(); } choose(k ? k.n : n); }
-    function rename(item, n) {
+    async function rename(item, n) {
       if (n === item.n) { ren = null; draw(); return; }
       var k = known(n); if (k && low(n) !== low(item.n)) { h.toast(t('exists')); return; }
-      var c = h.count(item.n), all = c > 0 && window.confirm(t('also', { n: c }));
+      var c = h.count(item.n), all = c > 0 && await window.CBAsk.ask(t('also', { n: c }), { yes: 'all', no: 'only' });
       if (all) h.rename(item.n, n);
       remove(h.cats, h.type, item);
       if (low(n) === low(item.n)) h.cats.hide = h.cats.hide.filter(function (x) { return x !== h.type + '|' + low(n); });

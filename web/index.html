@@ -35,6 +35,7 @@
       <select id="bizSelect" aria-label="Business" hidden></select>
       <select id="bookSelect" aria-label="Book"></select>
       <button type="button" id="bookBtn" class="icon" data-i18n-aria="books" aria-label="Books"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.500" r=".7"/><circle cx="12" cy="12" r=".7"/><circle cx="12" cy="18.500" r=".7"/></svg></button>
+      <button type="button" id="debtMoreBtn" class="icon" data-i18n-aria="more" aria-label="More"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.500" r=".7"/><circle cx="12" cy="12" r=".7"/><circle cx="12" cy="18.500" r=".7"/></svg></button>
     </div>
   </header>
 
@@ -138,8 +139,6 @@
           <button type="button" id="debtSort">⇅ <span></span></button></div>
         <ul id="debtList" class="list"></ul>
         <p id="debtEmpty" class="empty"></p>
-        <button type="button" id="debtSharePdf" class="block"><span aria-hidden="true">📤</span> <span data-i18n="d_list_pdf">List of debts (PDF)</span></button>
-        <div id="debtNotif" class="panel"><label class="check"><input type="checkbox" id="debtNotifOn"> <span data-i18n="d_nt_on">Remind me on due dates</span></label><p id="debtNotifNote" class="muted small"></p></div>
       </div>
       <div id="debtPerson" hidden>
         <div class="booktitle">
@@ -388,6 +387,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_31">Clearer questions with buttons that say what they do, and a tidier Debts screen: its list and reminders are under ⋮</li>
           <li data-i18n="about_new_30">Fingerprint unlock: open the app with your finger in place of the PIN</li>
           <li data-i18n="about_new_29">Google Drive backup: backup files go to your own Google Drive, so they are safe if you lose the phone</li>
           <li data-i18n="about_new_28">Automatic backup: the phone saves a backup file by itself every day or every week, in a folder you choose</li>
@@ -439,6 +439,16 @@
   </div>
 
   <!-- PIN setup -->
+  <!-- Debts: what is not needed every day -->
+  <div id="debtMore" class="overlay">
+    <div class="modal" role="dialog" aria-labelledby="debtMoreT">
+      <h2 id="debtMoreT" data-i18n="debts">Debts</h2>
+      <button type="button" id="debtSharePdf" class="setrow go"><span class="sic" aria-hidden="true"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h8l4 4v13H6zM14 3.500v4h4M9 12h6M9 15.500h6"/></svg></span><span class="stx"><b data-i18n="d_list_pdf">List of debts (PDF)</b></span><span class="chev" aria-hidden="true">›</span></button>
+      <div id="debtNotif"><label class="setrow"><span class="sic" aria-hidden="true"><svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20.500h4"/></svg></span><span class="stx"><b data-i18n="d_nt_on">Remind me on due dates</b><small id="debtNotifNote"></small></span><input type="checkbox" id="debtNotifOn"></label></div>
+      <button type="button" id="debtMoreClose" class="block" data-i18n="close">Close</button>
+    </div>
+  </div>
+
   <div id="pinModal" class="overlay">
     <form id="pinForm" class="modal" autocomplete="off">
       <h2 data-i18n="pin_lock">PIN lock</h2>
@@ -481,6 +491,7 @@
   <div id="toast" class="toast" role="status"></div>
 
   <script src="store.js"></script>
+  <script src="ask.js"></script>
   <script src="cats.js"></script>
   <script src="banks.js"></script>
   <script src="lablogic.js"></script>

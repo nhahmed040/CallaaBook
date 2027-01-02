@@ -61,7 +61,7 @@
         var n = c.text(g && g.n, 40, t('pc_team_name')), box = el('div', 'pcmem'), lw = el('div'), leader = g ? g.l : ''; c.field(m, t('pc_team_name'), n); c.field(m, t('pc_members'), box); m.appendChild(lw);
         all.forEach(function (w) { var l = el('label', 'check'), i = el('input'); i.type = 'checkbox'; i.checked = !!on[w.id]; i.addEventListener('change', function () { if (i.checked) on[w.id] = 1; else delete on[w.id]; look(); }); l.appendChild(i); l.appendChild(el('span', null, w.r.n + (w.r.j ? ' · ' + w.r.j : ''))); box.appendChild(l); });
         function look() { lw.textContent = ''; var ms = all.filter(function (w) { return on[w.id]; }); if (!ms.length) return; if (!on[leader]) leader = ms[0].id; var s = c.select(ms.map(function (w) { return [w.id, w.r.n]; }), leader); s.addEventListener('change', function () { leader = s.value; }); c.field(lw, t('pc_leader'), s); } look(); if (!all.length) box.appendChild(el('p', 'muted', t('lb_no_crew'))); if (!id) setTimeout(function () { n.focus(); }, 60);
-        if (id) m.appendChild(btn(t('delete'), 'danger block', function () { if (!window.confirm(t('pc_del_team', { n: g.n }))) return; B.drop(lab(), id); var ov = m.parentNode; if (ov && ov.parentNode) ov.parentNode.removeChild(ov); c.done(); if (done) done(''); }));
+        if (id) m.appendChild(btn(t('delete'), 'danger block', async function () { if (!await window.CBAsk.ask(t('pc_del_team', { n: g.n }), { yes: 'del', danger: true })) return; B.drop(lab(), id); var ov = m.parentNode; if (ov && ov.parentNode) ov.parentNode.removeChild(ov); c.done(); if (done) done(''); }));
         return function () { var ids = all.filter(function (w) { return on[w.id]; }).map(function (w) { return w.id; }); if (!n.value.trim()) { n.focus(); return t('required'); } if (!ids.length) return t('pc_need_m'); var k = id || B.newId('g'); B.put(lab(), k, B.clean({ k: 'g', n: n.value, m: ids, l: leader, h: g ? g.h : 'eq', s: site })); c.done(); if (done) done(k); return null; };
       });
     }
@@ -104,7 +104,7 @@
           info.textContent = !x || !n ? '' : mode === 'eq' ? t('pc_each', { a: money(B.r2(Math.floor(x / n * 100) / 100)) }) : left ? t(left > 0 ? 'pc_left' : 'pc_over', { a: money(Math.abs(left)) }) : '✓ ' + t('d_parts_ok', { a: money(x) });
         }
         whoBox(); look(); var N = null;
-        if (r) m.appendChild(btn(t('delete'), 'danger block', function () { if (!window.confirm(t('pc_del_q'))) return; o.remove(o.job.id); var ov = m.parentNode; if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }));
+        if (r) m.appendChild(btn(t('delete'), 'danger block', async function () { if (!await window.CBAsk.ask(t('pc_del_q'), { yes: 'del', danger: true })) return; o.remove(o.job.id); var ov = m.parentNode; if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }));
         return function () {
           var l = ids(), q = Math.round((parseFloat(Q.value) || 0) * 1000) / 1000, p = B.r2(parseFloat(P.value) || 0), x = { k: 'j', s: o.site, d: o.date, n: kind && kind.n, un: kind && kind.un, q: q, p: p, h: l.length > 1 ? mode : 'eq', w: {} };
           if (!who || !l.length) return t(who ? 'pc_need_m' : 'pc_need_who'); if (!kind) return t('pc_need_kind'); if (!(q > 0)) { Q.focus(); return t('pc_need_qty'); } if (o.priced && !(p > 0)) { P.focus(); return t('d_need_amt'); }

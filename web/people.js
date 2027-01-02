@@ -210,7 +210,7 @@
     var L = X.list(); if (!L.length) P.appendChild(el('p', 'muted small', t('none')));
     L.forEach(function (p) {
       var row = el('div', 'member'); row.appendChild(el('span', 'mname', p.name ? p.name + ' (' + p.email + ')' : p.email));
-      var a = el('div', 'acts'); a.appendChild(h.btn(t('remove'), 'danger', function () { if (window.confirm(t('remove_ask', { n: p.name || p.email }))) X.remove(p.uid).then(h.redraw, oops); })); row.appendChild(a); P.appendChild(row);
+      var a = el('div', 'acts'); a.appendChild(h.btn(t('remove'), 'danger', async function () { if (await window.CBAsk.ask(t('remove_ask', { n: p.name || p.email }), { yes: 'rem', danger: true })) X.remove(p.uid).then(h.redraw, oops); })); row.appendChild(a); P.appendChild(row);
     });
     Object.keys(S.asked).forEach(function (k) {
       var row = el('div', 'member'); row.appendChild(el('span', 'mname muted', S.asked[k].email + ' · ' + t('waiting')));
