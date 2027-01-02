@@ -18,7 +18,11 @@
     om: ['Fuulbana', 'Onkololeessa', 'Sadaasa', 'Muddee', 'Amajjii', 'Guraandhala', 'Bitootessa', 'Ebla', 'Caamsaa', 'Waxabajjii', 'Adoolessa', 'Hagayya', 'Qaammee'],
     am: ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን']
   };
-  var GREG_MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+  var GREG_MONTHS = {
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    om: ['Amajjii', 'Guraandhala', 'Bitootessa', 'Ebla', 'Caamsaa', 'Waxabajjii', 'Adoolessa', 'Hagayya', 'Fuulbana', 'Onkololeessa', 'Sadaasa', 'Muddee'],
+    am: ['ጃንዩወሪ', 'ፌብሩወሪ', 'ማርች', 'ኤፕሪል', 'ሜይ', 'ጁን', 'ጁላይ', 'ኦገስት', 'ሴፕቴምበር', 'ኦክቶበር', 'ኖቬምበር', 'ዲሴምበር']
+  };
 
   function pad(n, w) { return String(n).padStart(w || 2, '0'); }
 
@@ -70,7 +74,7 @@
       var iso = pad(y, 4) + '-' + pad(m) + '-' + pad(d);
       return isoToDays(iso) === null ? '' : iso;
     },
-    monthName: function (m) { return GREG_MONTHS[m - 1] || ''; },
+    monthName: function (m, lang) { return (GREG_MONTHS[lang] || GREG_MONTHS.en)[m - 1] || ''; },
     formatDate: function (iso) { return iso || ''; },
     monthKey: function (iso) { return String(iso || '').slice(0, 7); },
     shiftMonth: function (key, delta) {
@@ -79,8 +83,8 @@
       m = ((m % 12) + 12) % 12;
       return pad(y, 4) + '-' + pad(m + 1);
     },
-    monthLabel: function (key) { return key; },
-    shortLabel: function (key) { return key.slice(2); }
+    monthLabel: function (key, lang) { return gregorian.monthName(+key.slice(5, 7), lang) + ' ' + key.slice(0, 4); },
+    shortLabel: function (key, lang) { return gregorian.monthName(+key.slice(5, 7), lang).slice(0, 3); }      // under a narrow bar
   };
 
   var ethiopian = {
@@ -114,7 +118,7 @@
     monthLabel: function (key, lang) {
       return ethiopian.monthName(parseInt(key.slice(5, 7), 10), lang) + ' ' + parseInt(key.slice(0, 4), 10);
     },
-    shortLabel: function (key) { return key.slice(2); }
+    shortLabel: function (key, lang) { return ethiopian.monthName(+key.slice(5, 7), lang).slice(0, 3); }
   };
 
   function get(id) { return id === 'ethiopian' ? ethiopian : gregorian; }

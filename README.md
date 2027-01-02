@@ -8,6 +8,14 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.21.0: design
+
+- Dark mode: the "Add New Book" card, the business icon and the dividers follow the theme (`--line` and `--card` never existed).
+- The + stands beside the bottom bar and no longer lies on amounts.
+- Buttons can be touched on at least 44 px. Chips and the icons in the top bar look smaller than the area that reacts.
+- Line icons (`.lic`) in the bars and the list of books. Month names in the Gregorian calendar too.
+- Entry form: amount first, date and time right under it. Nothing was removed.
+
 ## 3.20.0: conflicts, invites, PIN
 
 **Publish `firebase-rules.json` again** (only `books/<id>/members` changed: 7 days, `code`). The same file must go to Construction PM and TruckBook. Until then everything works, but links do not expire.
