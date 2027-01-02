@@ -11,6 +11,7 @@
     getItem: function (k) { return localStorage.getItem(P + k); },
     setItem: function (k, v) { localStorage.setItem(P + k, v); },
     removeItem: function (k) { localStorage.removeItem(P + k); },
+    keys: function () { return Object.keys(localStorage).filter(function (k) { return k.indexOf(P) === 0; }).map(function (k) { return k.slice(P.length); }); },
     /* web only: everything of this app, nothing of another one */
     wipe: function () {
       if (!P) return;

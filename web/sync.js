@@ -33,10 +33,12 @@
     return o;
   }
 
-  /* args: { local:[entries], S:{id:sig}, U:{id:u}, remote:{id:obj}|null, role:'owner'|'edit'|'add'|'view', now, sanitize(raw)->entry|null }
+  /* D = entries the user deleted here since the last sync. Only those are deleted online: an entry that is missing for any other
+     reason is taken from the online copy again.
+     args: { local:[entries], S:{id:sig}, U:{id:u}, D:{id:1}, remote:{id:obj}|null, role:'owner'|'edit'|'add'|'view', now, sanitize(raw)->entry|null }
      returns { entries, S, U, push:{id:obj}, changed } */
   function merge(a) {
-    var R = a.remote || {}, S = {}, U = {}, push = {}, changed = false;
+    var R = a.remote || {}, D = a.D || {}, S = {}, U = {}, push = {}, changed = false;
     Object.keys(a.S || {}).forEach(function (k) { S[k] = a.S[k]; });
     Object.keys(a.U || {}).forEach(function (k) { U[k] = a.U[k]; });
     var byId = {}, order = [];
@@ -99,8 +101,9 @@
         return;
       }
       var remoteNew = U[key] === undefined || r.u > U[key];
-      var localChanged = le ? (S[key] === undefined || sig(le) !== S[key]) : (S[key] !== undefined && !r.del);
-      if (remoteNew && !localChanged) {
+      var localChanged = le ? (S[key] === undefined || sig(le) !== S[key]) : (!!D[key] && !r.del);
+      var missing = !le && !r.del;
+      if ((remoteNew || missing) && !localChanged) {
         if (r.del) { if (le) { drop(key); changed = true; } delete S[key]; }
         else {
           var e = upsert(key, r);
@@ -178,7 +181,7 @@
     function json(res) {
       return res.text().then(function (txt) {
         var body = null;
-        try { body = txt ? JSON.parse(txt) : null; } catch (e) { body = null; }
+        try { body = txt ? JSON.parse(txt) : null; } catch (e) { if (res.ok) throw netFail(); }      // e.g. the login page of a Wi-Fi: never the same as "nothing there"
         return { status: res.status, ok: res.ok, body: body };
       });
     }
@@ -226,13 +229,18 @@
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(c.refresh)
       }).then(json, function () { throw netFail(); }).then(function (r) {
-        if (!r.ok) { signOut(); throw CloudError('not-signed-in'); }
+        if (!r.ok) {
+          var why = String((r.body && r.body.error && r.body.error.message) || '');
+          if (/^(TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN|MISSING_REFRESH_TOKEN)/.test(why)) { signOut(); throw CloudError('not-signed-in'); }
+          throw CloudError('server-' + r.status);      // busy or out of order: still signed in, the next sync tries again
+        }
+        if (!r.body || !r.body.id_token) throw netFail();
         patchCfg({ idToken: r.body.id_token, refresh: r.body.refresh_token || c.refresh, exp: now() + (Number(r.body.expires_in) || 3600) * 1000 - 60000 });
         return cfg().idToken;
       });
     }
 
-    function db(method, path, body, query) {
+    function db(method, path, body, query, second) {
       var base = cleanDbUrl(cfg().dbUrl);
       if (!base) return Promise.reject(CloudError('not-configured'));
       return token().then(function (tk) {
@@ -240,7 +248,13 @@
         if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
         return env.fetch(base + '/' + path + '.json?auth=' + encodeURIComponent(tk) + (query ? '&' + query : ''), opts);
       }).then(json, function (e) { throw e && e.code ? e : netFail(); }).then(function (r) {
-        if (r.status === 401 || r.status === 403) throw CloudError('permission');
+        if (r.status === 401 || r.status === 403) {
+          /* 401 is also the answer to an old token (wrong clock on the phone). Only a real refusal may count as "removed from the book". */
+          var msg = String((r.body && r.body.error) || '');
+          if (/permission denied/i.test(msg)) throw CloudError('permission');
+          if (!second) { patchCfg({ exp: 0 }); return db(method, path, body, query, true); }
+          throw CloudError('server-' + r.status);
+        }
         if (!r.ok) throw CloudError('server-' + r.status);
         return r.body;
       });

@@ -53,10 +53,11 @@
     return out;
   }
 
-  /* Keep the first item for each id; give duplicates a fresh id. */
-  function mapList(list, fn, max) {
+  /* Keep the first item for each id; give duplicates a fresh id.  Never cuts the list: what is left out here is lost at the next save,
+     and with sync it looked like deleted (up to 3.19.1 a book kept only 5,000 entries). */
+  function mapList(list, fn) {
     var seen = {}, out = [];
-    (Array.isArray(list) ? list : []).slice(0, max || 5000).forEach(function (raw) {
+    (Array.isArray(list) ? list : []).forEach(function (raw) {
       var x = fn(raw);
       if (!x) return;
       while (seen[x.id]) x.id = newId();
@@ -115,7 +116,7 @@
     if (!b || typeof b !== 'object') return null;
     var name = str(b.name, 40);
     if (!name) return null;
-    return { id: str(b.id, 40) || ('biz' + newId()), name: name, staff: mapList(b.staff, sanitizeStaff, 200) };
+    return { id: str(b.id, 40) || ('biz' + newId()), name: name, staff: mapList(b.staff, sanitizeStaff) };
   }
 
   /* ---------- debts ----------
@@ -347,9 +348,9 @@
   function sanitizeSync(x) {
     if (!x || typeof x !== 'object' || !/^[a-z0-9]{6,20}$/.test(String(x.id || ''))) return null;
     function map(m, isNum) {
-      var out = {}, n = 0;
+      var out = {};
       if (m && typeof m === 'object') Object.keys(m).forEach(function (k) {
-        if (n < 20000 && /^\d{1,20}$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) { out[k] = m[k]; n++; }
+        if (/^\d{1,20}$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) out[k] = m[k];
       });
       return out;
     }
@@ -357,6 +358,7 @@
       id: x.id, uid: str(x.uid, 60),
       role: x.role === 'owner' || x.role === 'edit' || x.role === 'add' ? x.role : 'view',
       S: map(x.S, false), U: map(x.U, true),
+      D: map(x.D, true),          // deleted here, not sent yet
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
       ix: x.ix === true,
       nm: typeof x.nm === 'string' ? x.nm.slice(0, 40) : '',
@@ -381,9 +383,9 @@
       s.settings.pinSalt = rs.pinSalt.slice(0, 64);
     }
 
-    s.contacts = mapList(raw.contacts, sanitizeContact, 2000);
+    s.contacts = mapList(raw.contacts, sanitizeContact);
     var biz = [], bSeen = {};
-    (Array.isArray(raw.businesses) ? raw.businesses : []).slice(0, 20).forEach(function (rb) {
+    (Array.isArray(raw.businesses) ? raw.businesses : []).forEach(function (rb) {
       var b = sanitizeBusiness(rb);
       if (!b) return;
       while (bSeen[b.id]) b.id = b.id + '_';
@@ -396,7 +398,7 @@
 
     if (Array.isArray(raw.books)) {
       var books = [], seenIds = {};
-      raw.books.slice(0, 50).forEach(function (b, i) {
+      raw.books.forEach(function (b, i) {
         if (!b || typeof b !== 'object') return;
         var id = str(b.id, 40) || ('b' + (i + 1));
         while (seenIds[id]) id = id + '_';
@@ -420,10 +422,10 @@
         s.current = typeof raw.current === 'string' && seenIds[raw.current] ? raw.current : books[0].id;
       }
     }
-    s.debts = mapList(raw.debts, sanitizeDebt, 20000);
+    s.debts = mapList(raw.debts, sanitizeDebt);
     s.cats = CATS ? CATS.sanitize(raw.cats) : { add: [], hide: [] };
-    s.repeats = mapList(raw.repeats, sanitizeRepeat, 500);
-    s.accts = mapList(raw.accts, BANKS.sanitize, 5000);
+    s.repeats = mapList(raw.repeats, sanitizeRepeat);
+    s.accts = mapList(raw.accts, BANKS.sanitize);
     if (LAB) s.labour = LAB.sanitize(raw.labour);
     s.trash = sanitizeTrash(raw.trash);
     return s;
