@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown in the list of widgets before Android 12; newer ones draw the layout itself -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="120dp"
+    android:viewportWidth="240"
+    android:viewportHeight="120">
+    <path android:fillColor="#FFFFFF" android:pathData="M20,0h200a20,20 0 0 1 20,20v80a20,20 0 0 1 -20,20h-200a20,20 0 0 1 -20,-20v-80a20,20 0 0 1 20,-20z" />
+    <path android:fillColor="#5B6675" android:pathData="M16,16h56v8h-56zM184,16h40v8h-40z" />
+    <path android:fillColor="#1C2430" android:pathData="M16,36h120v16h-120z" />
+    <path android:fillColor="#0F7A55" android:pathData="M26,66h80a10,10 0 0 1 10,10v20a10,10 0 0 1 -10,10h-80a10,10 0 0 1 -10,-10v-20a10,10 0 0 1 10,-10z" />
+    <path android:fillColor="#C2362B" android:pathData="M134,66h80a10,10 0 0 1 10,10v20a10,10 0 0 1 -10,10h-80a10,10 0 0 1 -10,-10v-20a10,10 0 0 1 10,-10z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M61,85h10v-5h3v5h10v3h-10v5h-3v-5h-10zM164,84.500h20v3h-20z" />
+</vector>
