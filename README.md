@@ -12,6 +12,7 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - `web/ask.js` replaces every `window.confirm` / `window.alert`: a title, a short text and buttons that say what they do. Use `await window.CBAsk.ask(text, { yes, no, danger })` and `window.CBAsk.tell(text)`. A function that now answers later is read with `CBAsk.after`.
 - Debts: "List of debts (PDF)" and "Remind me on due dates" moved to the ⋮ menu at the top of the Debts screen.
+- Changing or removing the PIN, and switching the fingerprint on or off, asks for the current PIN (`checkPin`), not for the finger: others may have theirs on the phone. Wrong tries count together with the lock screen, and opening with a finger no longer resets them.
 - Setting a PIN for the fingerprint goes straight on to switching it on.
 
 ## 3.24.0: fingerprint unlock

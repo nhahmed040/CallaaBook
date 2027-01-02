@@ -16,7 +16,7 @@ const WEB = path.join(__dirname, '../../web'), T = { '.js': 'text/javascript', '
     await p.goto('http://localhost:' + srv.address().port + '/');
     p.asks = () => p.evaluate(() => window.asks.length); p.answer = (r) => p.evaluate((r) => window.__onFinger(r), r); p.locked = () => p.evaluate(() => document.getElementById('lock').classList.contains('open')); p.hide = (v) => p.evaluate((v) => window.hide(v), v);
     p.away = async (ms) => { await p.hide(true); await p.waitForTimeout(ms); await p.hide(false); await p.waitForTimeout(450); }; p.settings = async () => { await p.click('.tabs [data-view=settings]'); await p.locator('#fingerBtn').scrollIntoViewIfNeeded(); };
-    p.tapOn = async () => { const n = await p.asks(); await p.click('#fingerBtn'); await p.waitForFunction((n) => window.asks.length > n, n); }; p.pin = async (x) => { await p.fill('#pinInput', x); await p.click('#lockForm button[type=submit]'); }; return p;
+    p.chk = p.locator('.pincheck'); p.now = async (x) => { await p.chk.locator('input').fill(x); await p.chk.locator('button[type=submit]').click(); }; p.tapOn = async () => { const n = await p.asks(); await p.click('#fingerBtn'); await p.now('2468'); await p.waitForFunction((n) => window.asks.length > n, n); }; p.pin = async (x) => { await p.fill('#pinInput', x); await p.click('#lockForm button[type=submit]'); }; return p;
   };
   const on = async (p) => { await p.settings(); await p.click('#fingerBtn'); await p.fill('#pin1', '2468'); await p.fill('#pin2', '2468'); await p.click('#pinForm button[type=submit]'); await p.waitForFunction(() => window.asks.length); assert.deepEqual(await p.evaluate(() => window.asks), [true]); };
   const main = async () => {
@@ -31,14 +31,30 @@ const WEB = path.join(__dirname, '../../web'), T = { '.js': 'text/javascript', '
     await p.away(800); await p.answer('changed'); assert.equal(await p.locked(), true); assert.match(await p.locator('#lockMsg').innerText(), /were changed/); assert.equal(await p.locator('#fingerUnlock').isVisible(), false); await p.away(800); assert.equal(await p.asks(), 4);
     await p.reload(); await p.waitForTimeout(500); assert.equal(await p.asks(), 0); assert.match(await p.locator('#lockMsg').innerText(), /were changed/); await p.pin('2468'); assert.equal(await p.locked(), false); await p.away(800); assert.equal(await p.locator('#lockMsg').innerText(), ''); await p.pin('2468'); await p.settings(); assert.match(await p.locator('#fingerState').innerText(), /^Off/);
     /* the PIN is removed: no lock, and a new PIN starts without fingerprint */
-    await p.tapOn(); await p.answer('ok'); await p.click('#removePinBtn'); await p.locator('#removePinBtn').waitFor({ state: 'hidden' }); await p.reload(); await p.waitForTimeout(500); assert.equal(await p.locked(), false); assert.equal(await p.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('cashbook.finger.v1'))), false); console.log('ok fingerprint');
+    await p.tapOn(); await p.answer('ok'); await p.click('#removePinBtn'); await p.now('1111'); assert.match(await p.chk.innerText(), /Wrong PIN/); await p.now('2468'); await p.locator('#removePinBtn').waitFor({ state: 'hidden' }); await p.reload(); await p.waitForTimeout(500); assert.equal(await p.locked(), false); assert.equal(await p.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('cashbook.finger.v1'))), false); console.log('ok fingerprint');
   };
   const none = async () => {
     const p = await open('en', true); await on(p); await p.answer('ok'); await p.evaluate(() => localStorage.setItem('test.state', 'none')); await p.reload(); await p.waitForTimeout(500); assert.equal(await p.asks(), 0); await p.pin('2468'); assert.equal(await p.locked(), false);
     await p.evaluate(() => localStorage.setItem('test.state', 'no')); await p.reload(); await p.pin('2468'); await p.click('.tabs [data-view=settings]'); assert.equal(await p.locator('#fingerBtn').isVisible(), false);
     const q = await open('en', false); await q.click('.tabs [data-view=settings]'); assert.equal(await q.locator('#fingerBtn').isVisible(), false); console.log('ok phones without fingerprint, and the browser');
   };
-  const words = async (l) => { const p = await open(l, true); await on(p); await p.answer('ok'); await p.waitForTimeout(200); if (SHOTS) await p.screenshot({ path: SHOTS + '/fp1-' + l + '.png' }); await p.away(800); await p.answer('changed'); if (SHOTS) await p.screenshot({ path: SHOTS + '/fp2-' + l + '.png' }); console.log('ok', l); };
-  const r = await Promise.allSettled([main(), none(), words('om'), words('am')]); r.filter((x) => x.status === 'rejected').forEach((x) => { console.log('FAIL', x.reason.stack.slice(0, 600)); process.exitCode = 1; });
+  /* somebody holds the open app and does not know the PIN */
+  const thief = async () => {
+    const p = await open('en', true); await on(p); await p.answer('ok'); const sw = () => p.getAttribute('#fingerBtn', 'aria-checked'), hash = () => p.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith('cashbook.data.v2')); return JSON.parse(localStorage.getItem(k)).settings.pinHash; }), h = await hash();
+    await p.click('#fingerBtn'); await p.chk.waitFor(); assert.match(p.said[p.said.length - 1], /Switch off the fingerprint/); assert.equal(await sw(), 'true'); if (SHOTS) await p.screenshot({ path: SHOTS + '/pin1-en.png' });
+    await p.evaluate(() => window.cbBack()); await p.chk.waitFor({ state: 'detached' }); assert.equal(await sw(), 'true');                        // Back = no
+    await p.click('#removePinBtn'); await p.now('1111'); await p.chk.locator('button[type=button]').click(); assert.equal(await hash(), h);                 // 1st wrong PIN
+    const change = async (now, a, b) => { await p.fill('#pin0', now); await p.fill('#pin1', a); await p.fill('#pin2', b); await p.click('#pinForm button[type=submit]'); return p.locator('#pinErr').innerText(); };
+    await p.click('#setPinBtn'); if (SHOTS) await p.screenshot({ path: SHOTS + '/pin2-en.png' }); assert.match(await change('', '9999', '9999'), /current PIN is wrong/); assert.match(await change('1234', '9999', '9999'), /current PIN is wrong/); assert.match(await change('2468', '9999', '8888'), /\w/); assert.equal(await hash(), h);      // 2nd, 3rd
+    await p.click('#cancelPin'); await p.away(800); await p.answer('ok'); assert.equal(await p.locked(), false);                                             // opening with a finger gives no new tries
+    await p.click('#removePinBtn'); await p.now('1'); await p.now('2'); assert.match(await p.chk.innerText(), /Too many wrong PINs/); assert.equal(await p.chk.locator('input').isDisabled(), true); if (SHOTS) await p.screenshot({ path: SHOTS + '/pin3-en.png' });
+    await p.chk.locator('button[type=button]').click(); await p.click('#setPinBtn'); assert.match(await change('2468', '9999', '9999'), /Too many wrong PINs/); assert.equal(await hash(), h); await p.click('#cancelPin');      // waits everywhere, even with the right one
+    /* the owner, after the wait */
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith('cashbook.pintry.v1')).forEach((k) => localStorage.removeItem(k)));
+    await p.click('#setPinBtn'); assert.equal(await change('2468', '9999', '9999'), ''); assert.notEqual(await hash(), h); assert.equal(await sw(), 'true'); assert.equal(await p.locator('#pinModal').isVisible(), false);
+    await p.click('#fingerBtn'); await p.now('9999'); await p.chk.waitFor({ state: 'detached' }); assert.equal(await sw(), 'false'); console.log('ok nothing changes without the PIN');
+  };
+  const words = async (l) => { const p = await open(l, true); await on(p); await p.answer('ok'); await p.waitForTimeout(200); if (SHOTS) await p.screenshot({ path: SHOTS + '/fp1-' + l + '.png' }); await p.click('#removePinBtn'); await p.chk.waitFor(); if (SHOTS) await p.screenshot({ path: SHOTS + '/pin1-' + l + '.png' }); await p.evaluate(() => window.cbBack()); await p.click('#setPinBtn'); if (SHOTS) await p.screenshot({ path: SHOTS + '/pin2-' + l + '.png' }); await p.click('#cancelPin'); await p.away(800); await p.answer('changed'); if (SHOTS) await p.screenshot({ path: SHOTS + '/fp2-' + l + '.png' }); console.log('ok', l); };
+  const r = await Promise.allSettled([main(), none(), words('om'), words('am'), thief()]); r.filter((x) => x.status === 'rejected').forEach((x) => { console.log('FAIL', x.reason.stack.slice(0, 600)); process.exitCode = 1; });
   await b.close(); srv.close();
 })().catch((e) => { console.log(e); process.exit(1); });
