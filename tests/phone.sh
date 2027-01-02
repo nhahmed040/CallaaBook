@@ -41,6 +41,7 @@ D=/sdcard/Documents; adb shell "mkdir -p $D; echo old > $D/callaabook-auto-2020-
 look() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; }
 press() { for k in 1 2 3 4 5 6; do look "$1"; grep -qE "$2" "shots/$1.xml" && { tap "$1" "$2"; sleep 2; return 0; }; sleep 2; done; echo "FAIL $1: no button '$2'"; bad=1; screen "$1"; shot "$1"; return 1; }
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
+sleep 2; look b0; grep -q 'text="Start"' shots/b0.xml && press b0 'text="Start"'      # the first-time guide lies over everything
 press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc="Add entry"' && adb shell input text 500 && sleep 1 && press b3-entry 'text="Save"'
 press b4-tab 'text="Settings"'; sleep 2; size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=${size#*x}
 open_auto() { for k in 1 2 3 4 5 6 7 8 9 10; do look "$1"; python3 - "shots/$1.xml" "$H" > shots/at.txt <<'PY'
