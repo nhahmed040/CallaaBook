@@ -23,7 +23,7 @@ const WEB = path.join(__dirname, '../../web'), T = { '.js': 'text/javascript', '
     if (lang === 'en') {
       /* next day, something changed: by itself after opening; a manual backup file must not switch it off */
       await p.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith('cashbook.autobackup.v1')).forEach((k) => { const a = JSON.parse(localStorage.getItem(k)); a.last -= 864e5; a.h = 'old'; localStorage.setItem(k, JSON.stringify(a)); }));
-      await p.reload(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('test.files')).length === 2);
+      await p.reload(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('test.files')).length === 2); await p.waitForTimeout(300);      // the page still has to note it
       await p.reload(); await p.waitForTimeout(5000); assert.equal((await files()).length, 2);
       await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('test.st')); s.ok = false; localStorage.setItem('test.st', JSON.stringify(s)); }); await open(); await p.getByRole('button', { name: 'Back up now into the folder' }).click();
       await p.waitForFunction(() => /cannot be used/.test(document.getElementById('autoState').textContent)); await p.click('.tabs [data-view=entries]'); await p.locator('#backupBanner').getByText(/cannot be used/).waitFor(); if (SHOTS) await p.screenshot({ path: SHOTS + '/auto3.png' });
