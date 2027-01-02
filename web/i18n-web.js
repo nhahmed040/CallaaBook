@@ -3,6 +3,8 @@
   'use strict';
   var add = {
     en: {
+      save_full: 'NOT SAVED: the storage of the app is full. Your last changes are only on this screen. Save a backup file now, before you close the app.', save_retry: 'Try again',
+      data_damaged: 'Your saved data could not be read. It was kept and nothing was deleted. Save it as a file, or restore a backup in Settings.', damaged_save: 'Save as a file', damaged_drop: 'Is the file saved? Then the unreadable copy can be removed from the app.',
       w_welcome: 'Sign in with the same email and password as on your phone, and your books appear here.',
       forgot_pw: 'Forgot the password, or signed in with Google?', forgot_need: 'Type your email first',
       forgot_ask: 'Send an email to {m} with a link to choose a password? Google accounts can use it too: afterwards both ways work.', forgot_sent: 'Email sent. Open its link, choose a password, then sign in here. Look in Spam too.',
@@ -15,6 +17,8 @@
       about_new_16: 'Computer version: the same books in a browser, with the same login'
     },
     om: {
+      save_full: 'HIN KUUFAMNE: iddoon kuusaa appii guuteera. Jijjiiramni kee dhumaa fuula kana irra qofa jira. Osoo appii hin cufin faayila kuusaa amma olkaa\'i.', save_retry: 'Irra deebi\'i yaali',
+      data_damaged: 'Ragaan kee kuufame dubbifamuu hin dandeenye. Ni eegame, homtuu hin haqamne. Akka faayilaatti olkaa\'i, yookaan Qindaa\'ina keessatti kuusaa deebisi.', damaged_save: 'Akka faayilaatti olkaa\'i', damaged_drop: 'Faayilli kuufameeraa? Erga kuufamee booda koppiin hin dubbifamne appii keessaa haqamuu danda\'a.',
       w_welcome: 'Imeelii fi jecha iccitii bilbila kee irratti fayyadamtuun seeni, kitaabonni kee asitti mul\'atu.',
       forgot_pw: 'Jecha iccitii dagattee, ykn Google\'n seentee?', forgot_need: 'Dura imeelii kee barreessi',
       forgot_ask: 'Gara {m} liinkii jecha iccitii filachuu imeeliin erguu? Kan Google\'n seenanis itti fayyadamuu danda\'u: sana booda karaan lamaanuu ni hojjeta.', forgot_sent: 'Imeeliin ergameera. Liinkii isaa bani, jecha iccitii filadhu, achiin booda asitti seeni. Spam keessas ilaali.',
@@ -27,6 +31,8 @@
       about_new_16: 'Gosa kompiitaraa: kitaabota wal fakkaatan biraawzara keessatti, seensa tokkoon'
     },
     am: {
+      save_full: 'አልተቀመጠም፦ የመተግበሪያው ማከማቻ ሞልቷል። የመጨረሻ ለውጦችዎ በዚህ ማያ ገጽ ላይ ብቻ ናቸው። መተግበሪያውን ከመዝጋትዎ በፊት አሁን የምትኬ ፋይል ያስቀምጡ።', save_retry: 'እንደገና ሞክር',
+      data_damaged: 'የተቀመጠው መረጃዎ ሊነበብ አልቻለም። ተጠብቋል፣ ምንም አልተሰረዘም። እንደ ፋይል ያስቀምጡት ወይም በቅንብሮች ውስጥ ምትኬ ይመልሱ።', damaged_save: 'እንደ ፋይል አስቀምጥ', damaged_drop: 'ፋይሉ ተቀምጧል? ከሆነ የማይነበበው ቅጂ ከመተግበሪያው ሊወገድ ይችላል።',
       w_welcome: 'በስልክዎ በሚጠቀሙበት ኢሜይልና የይለፍ ቃል ይግቡ፤ ደብተሮችዎ እዚህ ይታያሉ።',
       forgot_pw: 'የይለፍ ቃል ረሱ ወይስ በGoogle ነው የገቡት?', forgot_need: 'መጀመሪያ ኢሜይልዎን ይጻፉ',
       forgot_ask: 'የይለፍ ቃል ለመምረጥ የሚያስችል ሊንክ ወደ {m} ይላክ? በGoogle የገቡም መጠቀም ይችላሉ፤ ከዚያ በኋላ ሁለቱም መንገዶች ይሠራሉ።', forgot_sent: 'ኢሜይል ተልኳል። ሊንኩን ከፍተው የይለፍ ቃል ይምረጡ፣ ከዚያ እዚህ ይግቡ። Spam ውስጥም ይመልከቱ።',

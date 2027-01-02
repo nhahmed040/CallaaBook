@@ -14,6 +14,7 @@
 
   /* ---------- state ---------- */
   var legacyProjects = false;        // the saved data still held projects (removed in v3)
+  var DAMAGED = 'cashbook.damaged.', saveFailed = false;      // see putAside(), alertBar()
   var state = loadState();
   var ui = {
     view: 'entries', bookOpen: false, bookQ: '', bookSort: 'updated',
@@ -23,13 +24,20 @@
     labourDate: L.todayStr()
   };
 
+  /* Saved data that cannot be read is put aside under its own name, never overwritten; damagedBar() offers it as a file. */
+  function putAside(raw) {
+    var k = DAMAGED + Date.now();
+    try { Store.setItem(k, raw); return; } catch (e) { /* no room for two copies: move it */ }
+    try { Store.removeItem(STORAGE_KEY); Store.setItem(k, raw); } catch (e) { try { Store.setItem(STORAGE_KEY, raw); } catch (e2) { /* ignore */ } paused = true; saveFailed = true; }      // then nothing is written at all
+  }
   function loadState() {
+    var raw = null;
     try {
-      var raw = Store.getItem(STORAGE_KEY);
-      if (raw) { var parsedRaw = JSON.parse(raw); legacyProjects = !!(parsedRaw && typeof parsedRaw === 'object' && 'projects' in parsedRaw); return L.sanitizeState(parsedRaw, { keepPin: true }); }
+      raw = Store.getItem(STORAGE_KEY);
+      if (raw) { var parsedRaw = JSON.parse(raw); if (!parsedRaw || !Array.isArray(parsedRaw.books)) throw new Error('not our data'); legacyProjects = !!(parsedRaw && typeof parsedRaw === 'object' && 'projects' in parsedRaw); return L.sanitizeState(parsedRaw, { keepPin: true }); }
       var old = Store.getItem(OLD_KEY);
       if (old) return L.migrateOld(JSON.parse(old));
-    } catch (e) { /* fall through to a fresh state */ }
+    } catch (e) { if (raw) putAside(raw); }
     return L.sanitizeState(null, { keepPin: true });
   }
 
@@ -45,16 +53,42 @@
   var rev = 0;                       // bumps on every local change (sync checks it)
   function saveRaw() {
     if (paused) return;
-    try { Store.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+    var was = saveFailed;
+    try { Store.setItem(STORAGE_KEY, JSON.stringify(state)); saveFailed = false; } catch (e) { saveFailed = true; }
+    if (was !== saveFailed) alertBar();
+  }
+  /* the red bar: the last change is only on the screen, or older data could not be read */
+  function alertBar() {
+    var bar = $('alertBar'), bad = [];
+    try { bad = Store.keys().filter(function (k) { return k.indexOf(DAMAGED) === 0; }); } catch (e) { /* ignore */ }
+    bar.textContent = ''; bar.hidden = !saveFailed && !bad.length;
+    if (bar.hidden) return;
+    bar.appendChild(el('span', null, t(saveFailed ? 'save_full' : 'data_damaged')));
+    if (saveFailed) { bar.appendChild(btn(t('backup_now'), '', function () { doBackup(); })); bar.appendChild(btn(t('save_retry'), '', function () { saveRaw(); if (!saveFailed) toast(t('saved')); })); return; }
+    bar.appendChild(btn(t('damaged_save'), '', function () {
+      var k = bad[0]; if (!saveFile('callaabook-unreadable-' + k.slice(DAMAGED.length) + '.json', 'application/json', Store.getItem(k))) return;
+      if (window.confirm(t('damaged_drop'))) { Store.removeItem(k); alertBar(); }
+    }));
   }
   /* each book remembers the day it last changed: a cheap fingerprint of its name and entries is compared on every save */
   var bookFp = {};
+  /* Which entries each book had at the last save. One that is gone at the next save was deleted by the user; only those are deleted online (sync.js, D). */
+  var bookIds = {}, idsState = null;
+  function seeEntries(b) { var o = {}; b.entries.forEach(function (e) { o[e.id] = 1; }); bookIds[b.id] = o; return o; }
+  function noteDeleted() {
+    if (idsState !== state) { bookIds = {}; idsState = state; }      // another set of data (restore): nothing was deleted
+    state.books.forEach(function (b) {
+      var old = bookIds[b.id], now = seeEntries(b);
+      if (old && b.sync) Object.keys(old).forEach(function (id) { if (!now[id]) (b.sync.D = b.sync.D || {})[id] = 1; });
+    });
+  }
   function fingerprint(b) {
     var s = JSON.stringify([b.name, b.entries, b.opening || 0, L.budgetsText(b)]), h = 5381;
     for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return h + ':' + s.length;
   }
   function touchBooks() {
+    noteDeleted();
     state.books.forEach(function (b) {
       var f = fingerprint(b);
       if (bookFp[b.id] !== undefined && bookFp[b.id] !== f) b.updated = L.todayStr();
@@ -2181,7 +2215,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.19.1', APP_BUILD = 81;
+  var APP_VERSION = '3.19.2', APP_BUILD = 82;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2666,7 +2700,7 @@
       var id = CS.newBookId();
       return cloud.createBook(id, b.name).then(function () {
         delete b.nolink;
-        b.sync = { id: id, uid: cloud.cfg().uid, role: 'owner', S: {}, U: {}, last: 0, ix: false };
+        b.sync = { id: id, uid: cloud.cfg().uid, role: 'owner', S: {}, U: {}, D: {}, last: 0, ix: false };
         saveRaw();
       });
     }
@@ -2725,7 +2759,7 @@
         var role = roleOf(data);
         if (!role) return { gone: true };
         info[sy.id] = { meta: data.meta, members: data.members || {} };
-        var r = CS.merge({ local: b.entries, S: sy.S, U: sy.U, remote: data.entries || null, role: role, now: Date.now(), sanitize: L.sanitizeEntry });
+        var r = CS.merge({ local: b.entries, S: sy.S, U: sy.U, D: sy.D, remote: data.entries || null, role: role, now: Date.now(), sanitize: L.sanitizeEntry });
         var chain = cloud.pushEntries(sy.id, r.push);
         var nameOnline = data.meta.name, renamed = false, adopt = '';
         if (role === 'owner') {
@@ -2743,7 +2777,7 @@
         return chain.then(function () {
           if (rev !== startRev) { again = true; return { changed: false }; }   // edited meanwhile: merge again next round
           var changed = r.changed || sy.role !== role;
-          b.entries = r.entries; sy.S = r.S; sy.U = r.U; sy.role = role; sy.uid = cloud.cfg().uid; sy.last = Date.now(); sy.ix = true;
+          b.entries = r.entries; seeEntries(b); sy.S = r.S; sy.U = r.U; sy.D = {}; sy.role = role; sy.uid = cloud.cfg().uid; sy.last = Date.now(); sy.ix = true;
           if (adopt) { b.name = adopt; changed = true; }
           if (openTake !== null) { b.opening = openTake; changed = true; }
           if (bgTake) { b.budgets = bgTake; changed = true; }
@@ -3527,6 +3561,7 @@
   showView(WEB && !window.__signedIn() && state.books.every(function (b) { return !b.entries.length; }) ? 'settings' : 'entries');
   purgeExpiredTrashPhotos();
   renderAll();
+  alertBar();
   showLock();
   if (WEB) {
     /* two tabs would overwrite each other's data: the newest one works, the others wait */

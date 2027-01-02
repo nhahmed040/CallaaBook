@@ -8,6 +8,16 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.19.2: data safety
+
+**Update every phone that shares a large book.** An older version still cuts a book at 5,000 entries and then deletes the rest online.
+
+- Lists are never cut when the data is read (before: 5,000 entries in a book, 50 books, 2,000 contacts, 20 businesses).
+- An entry is deleted online only when it was deleted in the app (`book.sync.D`); one that is missing for another reason is downloaded again. An entry deleted without internet *before* this update may come back once.
+- A red bar when the phone could not save, and when saved data cannot be read (it is kept as `cashbook.damaged.<time>`).
+- A busy server, a Wi-Fi login page or a wrong clock no longer signs out or looks like "removed from the book".
+- Tests: `node --test tests/unit/*.test.js`.
+
 ## 3.19.1: tidier project page
 
 - One **+ Add** button beside the date with a list (worker, work by piece, team); the two wide buttons are gone. Short card, one line for each worker, warnings under the row.
