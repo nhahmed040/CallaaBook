@@ -19,8 +19,8 @@
   /* -> [title, rest]; a long text without an early end of a sentence stays in one piece below */
   function split(text) {
     text = String(text == null ? '' : text).trim();
-    var p = /^([^\n]{2,90}?[?!።.:])(?:\s+)(\S[\s\S]*)$/.exec(text);
-    if (p) return [p[1].replace(/[.።:]$/, ''), p[2]];
+    var p = /^([^\n]{2,90}?[?!።.])(?:\s+)(\S[\s\S]*)$/.exec(text);
+    if (p) return [p[1].replace(/[.።]$/, ''), p[2]];
     return text.length <= 90 && text.indexOf('\n') < 0 ? [text.replace(/[.።]$/, ''), ''] : ['', text];
   }
   function word(k) { var l = document.documentElement.lang; return (W[l] || W.en)[k] || W.en[k]; }
