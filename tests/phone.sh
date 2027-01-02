@@ -88,14 +88,15 @@ adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb sh
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
 fi
 start() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
-home() { adb shell input keyevent HOME; sleep 2; adb shell input keyevent HOME; sleep 2; }
+home() { adb shell input keyevent HOME; sleep 2; adb shell input keyevent HOME; sleep 2; for k in 1 2; do look h; grep -q 'Cash out' shots/h.xml && return; adb shell input swipe $((W*85/100)) $((H*45/100)) $((W*15/100)) $((H*45/100)) 250; sleep 2; done; }      # Android puts a new widget on the second page
 # ----- home screen widget: really put on the home screen, tapped, and the balance read from there -----
 WID=
 if [ "$PART" != finger ]; then
   start; [ "$PART" = widget ] && { press w0 'text="Start"'; sleep 1; }; press w1-tab 'text="Settings"'; sleep 1
   sed 's/Automatic backup/Home screen widget/; s/^open_auto/open_widget/' <(declare -f open_auto) > shots/ow.sh; . shots/ow.sh
   if open_widget w2-row; then
-    photo w3-sheet; press w4-add 'text="Add to home screen"'; sleep 2; shot w5-ask; press w5-ask 'text="(Add automatically|ADD AUTOMATICALLY|Add to home screen|Add|ADD)"'; sleep 3; home; has w6-home 'Cash out' && WID=1; photo w6-home
+    photo w3-sheet; press w4-add 'text="Add to home screen"'; sleep 3; photo w5-ask; look w5; screen w5; press w5 'text="(Add automatically|ADD AUTOMATICALLY|Add to home screen|Add to Home screen|Add|ADD)"'; sleep 4; photo w5-after; home; photo w6-home; look w6; grep -q 'Cash out' shots/w6.xml && { WID=1; echo "ok   the widget is on the home screen"; } || { echo "FAIL no widget on the home screen"; bad=1; screen w6; }
+  fi; if [ -n "$WID" ]; then
     press w7-in 'text="\+ Cash in"'; sleep 3; has w8-entry 'Add entry'; adb shell input keyevent BACK; sleep 1; look w8b; grep -q 'text="Save"' shots/w8b.xml || press w8c 'text="\+ Cash in"'
     home; press w9-in 'text="\+ Cash in"'; sleep 3; look w10; tap w10 'resource-id="amount"|hint="Amount"'; sleep 1; adb shell input text 250; sleep 1; press w11-save 'text="Save"'; sleep 2; home; has w12-home '[27]50\.00'; photo w12-home
     # the icon brings back the same app, not a second one
