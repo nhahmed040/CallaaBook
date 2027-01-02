@@ -2403,7 +2403,7 @@
     fWant = false; $('pin0').value = ''; $('pin0').hidden = !state.settings.pinHash; $('pin1').value = ''; $('pin2').value = ''; $('pinErr').textContent = '';
     openModal('pinModal');
     if (pinWait()) $('pinErr').textContent = pinWaitText();
-    setTimeout(function () { $(state.settings.pinHash ? 'pin0' : 'pin1').focus(); }, 50);
+    setTimeout(function () { if (!/^pin\d$/.test((document.activeElement || {}).id || '')) $(state.settings.pinHash ? 'pin0' : 'pin1').focus(); }, 50);      // not away from a field already in use
   });
   $('cancelPin').addEventListener('click', function () { closeModal('pinModal'); });
   $('pinForm').addEventListener('submit', function (ev) {
