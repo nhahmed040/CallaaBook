@@ -4,6 +4,9 @@
     <!-- Only used for the optional online backup and shared books (Settings). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Backup files go to Google Drive on Wi-Fi only, unless the user allows mobile data. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Reminder notifications (Settings), and setting them again after a restart. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

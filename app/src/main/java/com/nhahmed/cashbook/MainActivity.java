@@ -242,6 +242,13 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK_CONTACT = 9102;
     private static final int REQ_CAMERA = 9103;
     private static final int REQ_BACKUP_FOLDER = 9104;
+    private static final int REQ_DRIVE = 9105;
+    private final java.util.concurrent.ExecutorService driveThread = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ConcurrentHashMap<Integer, String> driveAnswers = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void driveConnected(String how) {
+        if (web != null) web.evaluateJavascript("window.__onDriveConnect && window.__onDriveConnect('" + how + "')", null);
+    }
     private final java.util.concurrent.ExecutorService backupThread = java.util.concurrent.Executors.newSingleThreadExecutor();
     private Uri cameraUri;
 
@@ -288,6 +295,10 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == REQ_DRIVE) {
+            driveConnected(DriveAuth.finish(this, resultCode, data));
+            return;
+        }
         if (requestCode == REQ_BACKUP_FOLDER) {
             boolean picked = resultCode == RESULT_OK && data != null && data.getData() != null;
             String how = !picked ? "cancel" : PhoneBackup.choose(getApplicationContext(), data.getData()) ? "ok" : "folder";
@@ -315,6 +326,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         backupThread.shutdown();      // a file being written is finished
+        driveThread.shutdown();
         if (web != null) {
             web.destroy();
             web = null;
@@ -386,6 +398,72 @@ public class MainActivity extends Activity {
 
     /** Exposed to the page as window.AndroidBridge. */
     private class Bridge {
+        /* ----- backup files in the user's Google Drive (drivebackup.js, DriveAuth.java, DriveHttp.java) ----- */
+        /** The answer comes through window.__onDriveConnect('ok' | 'cancel' | 'auth' | 'net' | 'setup'). */
+        @android.webkit.JavascriptInterface
+        public void driveConnect() {
+            runOnUiThread(() -> {
+                try {
+                    DriveAuth.connect(MainActivity.this, REQ_DRIVE, MainActivity.this::driveConnected);
+                } catch (Throwable e) {                    // a phone without Google services
+                    driveConnected("auth");
+                }
+            });
+        }
+
+        /** The answer: window.__onDrive(id, status), then driveTake(id) gives the text. Status 0 = no connection, 401 = ask the user, -1 = not set up at Google. */
+        @android.webkit.JavascriptInterface
+        public void driveCall(int id, String method, String path, String body) {
+            drive(id, token -> new DriveHttp().call(token, method, path, body == null || body.isEmpty() ? null : body));
+        }
+
+        @android.webkit.JavascriptInterface
+        public void driveUpload(int id, String meta, String text) {
+            drive(id, token -> new DriveHttp().upload(token, meta, text));
+        }
+
+        @android.webkit.JavascriptInterface
+        public String driveTake(int id) {
+            String s = driveAnswers.remove(id);
+            return s == null ? "" : s;
+        }
+
+        /** True on mobile data and other connections that cost money. */
+        @android.webkit.JavascriptInterface
+        public boolean metered() {
+            try {
+                android.net.ConnectivityManager m = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                return m == null || m.isActiveNetworkMetered();
+            } catch (Exception e) {
+                return true;
+            }
+        }
+
+        private void drive(int id, java.util.function.Function<String, DriveHttp.Answer> work) {
+            final Context app = getApplicationContext();
+            driveThread.execute(() -> {
+                DriveHttp.Answer a;
+                try {
+                    String token = DriveAuth.token(app);
+                    a = work.apply(token);
+                    if (a.status == 401) {                 // too old: once more with a new one
+                        DriveAuth.drop(app, token);
+                        a = work.apply(DriveAuth.token(app));
+                    }
+                } catch (DriveAuth.DriveException e) {
+                    String w = e.getMessage();
+                    a = new DriveHttp.Answer("net".equals(w) ? 0 : "setup".equals(w) ? -1 : 401, "");
+                } catch (Throwable e) {                    // out of memory, or no Google services
+                    a = new DriveHttp.Answer(400, "");
+                }
+                final int status = a.status;
+                driveAnswers.put(id, a.text);
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript("window.__onDrive && window.__onDrive(" + id + "," + status + ")", null);
+                });
+            });
+        }
+
         /* ----- automatic backup files in a chosen folder (autobackup.js, PhoneBackup.java) ----- */
         @android.webkit.JavascriptInterface
         public String backupState() { return PhoneBackup.state(getApplicationContext()); }

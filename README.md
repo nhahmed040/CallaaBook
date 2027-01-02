@@ -8,6 +8,16 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.23.0: Google Drive backup
+
+Settings → Backup and safety → Google Drive backup. Android app only, off until switched on. The same rules as the backup on the phone (`autobackup.js`), and restoring from Drive, also on a new phone. `drivebackup.js` asks, `DriveHttp.java` sends (to googleapis.com only), `DriveAuth.java` gets the permission `drive.file`: the app sees only files it made. On Wi-Fi only, unless switched off.
+
+**To be set up once by the owner, or the app says "not set up"** (Google Cloud console, the project of the Firebase project):
+1. APIs & Services → Library → **Google Drive API** → Enable.
+2. Google Auth Platform → Data access → Add scopes → `.../auth/drive.file`. It is not a sensitive scope.
+3. Google Auth Platform → Audience: publishing status **In production**. While it is "Testing", only listed test users can use it and the permission ends after 7 days.
+4. Clients: there must be an Android client for `com.nhahmed.cashbook` with the SHA-1 of `app/cashbook.keystore` (the one of Google sign-in), and one for `com.callaabook.app` with the SHA-1 of the **app signing key** in the Play Console.
+
 ## 3.22.0: automatic backup on the phone
 
 Settings → Backup and safety → Automatic backup on this phone. Off until switched on. `web/autobackup.js` decides when, `PhoneBackup.java` writes into the folder the user chose (Android's folder picker, no storage permission).
