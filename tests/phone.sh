@@ -5,7 +5,7 @@ P=com.nhahmed.cashbook; mkdir -p shots; bad=0
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 front() { adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:" | head -1; }
 is() { if front | grep -q "$P"; then r=in; else r=out; fi; if [ "$r" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: $(front)"; bad=1; fi; }
-has() { for k in 1 2 3 4 5 6 7 8; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; grep -q "$2" "shots/$1.xml" && { echo "ok   $1: $2"; return; }; sleep 3; done; echo "FAIL $1: no '$2'"; screen "$1"; bad=1; }
+has() { for k in 1 2 3 4 5 6 7 8; do adb shell rm -f /sdcard/u.xml; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; grep -q "$2" "shots/$1.xml" && { echo "ok   $1: $2"; return; }; sleep 3; done; echo "FAIL $1: no '$2'"; screen "$1"; bad=1; }
 screen() { echo "--- on the screen ($1):"; grep -oE ' (text|content-desc)="[^"]+"' "shots/$1.xml" | sort -u | head -40 | cut -c1-90; front; echo "---"; }
 tap() { python3 - "shots/$1.xml" "$2" <<'PY' | xargs -r adb shell input tap
 import re,sys
@@ -38,10 +38,10 @@ tap 2-back 'text="[^"]*Main'; sleep 2; shot 3-book; has 3-book "Net balance"
 adb shell input keyevent BACK; sleep 2; is "Back from a book stays in the app" in; shot 4-books; has 4-books Main
 # ----- automatic backup: a real folder, 7 files written one after the other, 5 stay, a strange file is not touched -----
 D=/sdcard/Documents; adb shell "mkdir -p $D; echo old > $D/callaabook-auto-2020-01-01-000000.json"
-look() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; }
+look() { adb shell rm -f /sdcard/u.xml; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; }
 press() { for k in 1 2 3 4 5 6; do look "$1"; grep -qE "$2" "shots/$1.xml" && { tap "$1" "$2"; sleep 2; return 0; }; sleep 2; done; echo "FAIL $1: no button '$2'"; bad=1; screen "$1"; shot "$1"; return 1; }
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
-sleep 2; look b0; grep -q 'text="Start"' shots/b0.xml && press b0 'text="Start"'      # the first-time guide lies over everything
+press b0 'text="Start"'; look b0b; grep -q 'text="Start"' shots/b0b.xml && { tap b0b 'text="Start"'; sleep 2; look b0c; grep -q 'text="Start"' shots/b0c.xml && { echo "FAIL the first-time guide stays"; grep -oE '<node [^>]*text="Start"[^>]*>' shots/b0c.xml; bad=1; }; }      # the guide lies over everything
 press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc="Add entry"' && adb shell input text 500 && sleep 1 && press b3-entry 'text="Save"'
 press b4-tab 'text="Settings"'; sleep 2; size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=${size#*x}
 open_auto() { for k in 1 2 3 4 5 6 7 8 9 10; do look "$1"; python3 - "shots/$1.xml" "$H" > shots/at.txt <<'PY'
@@ -73,7 +73,7 @@ fi
 sed 's/Automatic backup/Google Drive backup/' <(declare -f open_auto) > shots/od.sh; sed -i 's/^open_auto/open_drive/' shots/od.sh; . shots/od.sh
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8; press d1-tab 'text="Settings"'; sleep 2
 if open_drive d2-row; then press d3-list 'text="Restore from Google Drive"'; sleep 8; shot d3-after; echo "after asking Google: $(front)"; adb shell input keyevent BACK; sleep 3
-  adb shell am start -W -n $P/.MainActivity; sleep 2; is "the app is there after asking Google" in; adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "FAIL crash at Google Drive"; bad=1; } || echo "ok   no crash at Google Drive"; fi
+  adb shell am start -W -n $P/.MainActivity; sleep 2; is "the app is there after asking Google" in; adb logcat -d | grep -q "AndroidRuntime: Process: $P" && { echo "FAIL crash at Google Drive"; bad=1; } || echo "ok   no crash at Google Drive"; fi
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
 adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "callaabook://join/sbabcdefgh1234.EABCDEFG/Shop"; sleep 5; is "invite link opens the app" in; shot 5-invite; has 5-invite "Email"
 n=$(adb shell dumpsys activity activities | grep -cE "Hist +#[0-9]+: .*$P/.*MainActivity"); echo "main screens open: $n"; [ "$n" -le 1 ] || { echo "FAIL two main screens"; bad=1; }
@@ -82,5 +82,6 @@ adb shell input text typed123; sleep 1; adb shell cmd uimode night yes; sleep 4;
 adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb shell settings put system font_scale 1.0; adb shell cmd uimode night no; sleep 3
 adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
-adb logcat -d | grep -A12 "FATAL EXCEPTION" | tee shots/crash.txt | head -30; [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }
+adb logcat -d | grep -B1 -A11 "AndroidRuntime: Process: $P" | tee shots/crash.txt | head -30;      # of the app, not of the tool that reads the screen
+ [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }
 exit $bad
