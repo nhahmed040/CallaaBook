@@ -41,6 +41,39 @@ tap 5-invite 'class="android.widget.EditText"'; sleep 4; shot 6-keyboard; has 6-
 adb shell input text typed123; sleep 1; adb shell cmd uimode night yes; sleep 4; shot 6b-dark; has 6b-dark typed123      # dark mode must not restart the screen
 adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb shell settings put system font_scale 1.0; adb shell cmd uimode night no; sleep 3
 adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
+# ----- automatic backup: a real folder, 7 files written one after the other, 5 stay, a strange file is not touched -----
+D=/sdcard/Documents; adb shell "mkdir -p $D; echo old > $D/callaabook-auto-2020-01-01-000000.json"
+look() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; }
+press() { for k in 1 2 3 4 5 6; do look "$1"; grep -qE "$2" "shots/$1.xml" && { tap "$1" "$2"; sleep 2; return 0; }; sleep 2; done; echo "FAIL $1: no button '$2'"; bad=1; shot "$1"; return 1; }
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
+press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc="Add entry"' && adb shell input text 500 && sleep 1 && press b3-entry 'text="Save"'
+press b4-tab 'text="Settings"'; sleep 2; size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=${size#*x}
+open_auto() { for k in 1 2 3 4 5 6 7 8 9 10; do look "$1"; python3 - "shots/$1.xml" "$H" > shots/at.txt <<'PY'
+import re,sys
+H=int(sys.argv[2])
+for n in re.findall(r'<node [^>]*>',open(sys.argv[1]).read()):
+    if 'Automatic backup' in n:
+        a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()))
+        if a[3]-a[1]>20 and a[1]>H*.15 and a[3]<H*.8: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+PY
+  if [ -s shots/at.txt ]; then adb shell input tap $(cat shots/at.txt); sleep 2; return 0; fi; adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*40/100)) 500; sleep 1; done; echo "FAIL $1: row not found"; bad=1; shot "$1"; return 1; }
+files() { adb shell ls $D | tr -d '\r' | grep -c '^callaabook-auto-20[2-9][1-9].*json$'; }
+if open_auto b5-row; then
+  press b6-often 'text="Every day"'; press b7-how 'text="OK"'; sleep 2; shot b8-folder
+  press b8-folder 'text="(USE THIS FOLDER|Use this folder)"'; press b9-allow 'text="(ALLOW|Allow)"'; sleep 5; shot b10-done
+  n=$(files); [ "$n" = 1 ] && echo "ok   first backup file written" || { echo "FAIL backup files: $n"; bad=1; adb shell ls -l $D; }
+  adb pull $D shots/backup >/dev/null 2>&1; python3 - <<'PY' && echo "ok   the file can be read and holds the entry" || { echo "FAIL backup content"; bad=1; }
+import glob,json
+f=[x for x in glob.glob('shots/backup/**/callaabook-auto-*.json',recursive=True) if '2020-01-01' not in x]; d=json.load(open(f[0],encoding='utf-8')); assert any(e['amount']==500 for b in d['books'] for e in b['entries'])
+PY
+  for i in 1 2 3 4 5 6; do open_auto b11-row && press b12-now 'text="Back up now into the folder"'; sleep 2; done
+  n=$(files); [ "$n" = 5 ] && echo "ok   5 of 7 files kept" || { echo "FAIL files kept: $n"; bad=1; adb shell ls -l $D; }
+  [ "$(adb shell cat $D/callaabook-auto-2020-01-01-000000.json | tr -d '\r')" = old ] && echo "ok   the file of another installation stays" || { echo "FAIL strange file touched"; bad=1; }
+  adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8; adb shell dumpsys activity permissions 2>/dev/null | grep -c "$P" >/dev/null
+  press b13-tab 'text="Settings"'; sleep 2; open_auto b14-row && press b15-now 'text="Back up now into the folder"'; sleep 2; n=$(files); [ "$n" = 5 ] && echo "ok   the folder still works after a restart" || { echo "FAIL after restart: $n"; bad=1; }
+  adb shell rm -r $D; open_auto b16-row && press b17-now 'text="Back up now into the folder"'; has b18-gone "folder cannot be used"; shot b18-gone; press b18-gone 'text="OK"'
+fi
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
 adb logcat -d | grep -A12 "FATAL EXCEPTION" | tee shots/crash.txt | head -30; [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }
 exit $bad

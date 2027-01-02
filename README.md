@@ -8,6 +8,14 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.22.0: automatic backup on the phone
+
+Settings → Backup and safety → Automatic backup on this phone. Off until switched on. `web/autobackup.js` decides when, `PhoneBackup.java` writes into the folder the user chose (Android's folder picker, no storage permission).
+
+- When the app is opened, at most once a day or once a week. Android has no part in it while the app is closed. Nothing new since the last file: no new file.
+- The newest 5 files are kept. Only files written by this installation are deleted, and only after the new one was written and its size checked. An empty app writes nothing. When more than half of the data is gone, the files of before are left alone for good.
+- When the folder is gone or the phone is full, the first screen says so.
+
 ## 3.21.0: design
 
 - Dark mode: the "Add New Book" card, the business icon and the dividers follow the theme (`--line` and `--card` never existed).

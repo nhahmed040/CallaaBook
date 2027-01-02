@@ -241,6 +241,8 @@ public class MainActivity extends Activity {
 
     private static final int REQ_PICK_CONTACT = 9102;
     private static final int REQ_CAMERA = 9103;
+    private static final int REQ_BACKUP_FOLDER = 9104;
+    private final java.util.concurrent.ExecutorService backupThread = java.util.concurrent.Executors.newSingleThreadExecutor();
     private Uri cameraUri;
 
     /** Opens the camera app and gives the picture back to the page's file input. */
@@ -286,6 +288,12 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == REQ_BACKUP_FOLDER) {
+            boolean picked = resultCode == RESULT_OK && data != null && data.getData() != null;
+            String how = !picked ? "cancel" : PhoneBackup.choose(getApplicationContext(), data.getData()) ? "ok" : "folder";
+            if (web != null) web.evaluateJavascript("window.__onBackupFolder && window.__onBackupFolder('" + how + "')", null);
+            return;
+        }
         if (requestCode == REQ_CAMERA) {
             if (filePathCallback != null) {
                 filePathCallback.onReceiveValue(resultCode == RESULT_OK && cameraUri != null ? new Uri[]{cameraUri} : null);
@@ -306,8 +314,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        backupThread.shutdown();      // a file being written is finished
         if (web != null) {
             web.destroy();
+            web = null;
         }
         if (printView != null) {
             printView.destroy();
@@ -376,6 +386,38 @@ public class MainActivity extends Activity {
 
     /** Exposed to the page as window.AndroidBridge. */
     private class Bridge {
+        /* ----- automatic backup files in a chosen folder (autobackup.js, PhoneBackup.java) ----- */
+        @android.webkit.JavascriptInterface
+        public String backupState() { return PhoneBackup.state(getApplicationContext()); }
+
+        /** The answer comes through window.__onBackupFolder('ok' | 'cancel' | 'folder'). */
+        @android.webkit.JavascriptInterface
+        public void backupPick() {
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(PhoneBackup.picker(), REQ_BACKUP_FOLDER);
+                } catch (Exception e) {
+                    if (web != null) web.evaluateJavascript("window.__onBackupFolder && window.__onBackupFolder('folder')", null);
+                }
+            });
+        }
+
+        @android.webkit.JavascriptInterface
+        public void backupForget() { PhoneBackup.forget(getApplicationContext()); }
+
+        /** Writes in the background; the answer comes through window.__onAutoBackup('' | 'folder' | 'write'). */
+        @android.webkit.JavascriptInterface
+        public void backupWrite(final String name, final String text, final boolean keepOld) {
+            if (name == null || !name.matches("[A-Za-z0-9-]{1,60}\\.json") || text == null) return;
+            final Context app = getApplicationContext();
+            backupThread.execute(() -> {
+                final String error = PhoneBackup.write(app, name, text, keepOld);
+                runOnUiThread(() -> {
+                    if (web != null) web.evaluateJavascript("window.__onAutoBackup && window.__onAutoBackup('" + error + "')", null);
+                });
+            });
+        }
+
         @android.webkit.JavascriptInterface
         public String takeJoinLink() {
             String s = joinLink;
