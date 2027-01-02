@@ -385,6 +385,7 @@ main { padding-bottom: 170px; }
 .lock { background: var(--grad); }
 .lock .modal { border-radius: 26px; border: 0; }
 .lock .modal::before { display: none; }
+#fingerUnlock { min-height: 44px; display: flex; align-items: center; justify-content: center; } #fingerUnlock[hidden] { display: none; } #fingerUnlock svg { margin: 0 8px 0 0; } #fingerUnlock span { flex: none; margin: 0; }
 
 /* toggles, segments */
 .toggle { background: var(--bg); border-radius: 14px; padding: 4px; gap: 4px; }

@@ -29,21 +29,9 @@ ok=bool(st) and t>=st[3] and b<=low and b>t+300
 print(('ok   ' if ok else 'FAIL ')+sys.argv[2]+' page inside the edges'); sys.exit(not ok)
 PY
 }
-adb install -r CallaaBook.apk && adb logcat -c
-adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
-adb shell am start -W -n $P/.MainActivity; sleep 12; shot 1-start; has 1-start CallaaBook; edges 1-start no; is "starts" in
-adb shell input keyevent BACK; sleep 2                                             # closes the first-time guide, or asks to press again
-adb shell am start -W -n $P/.MainActivity; sleep 2; is "one Back stays in the app" in; shot 2-back; has 2-back Main
-tap 2-back 'text="[^"]*Main'; sleep 2; shot 3-book; has 3-book "Net balance"
-adb shell input keyevent BACK; sleep 2; is "Back from a book stays in the app" in; shot 4-books; has 4-books Main
-# ----- automatic backup: a real folder, 7 files written one after the other, 5 stay, a strange file is not touched -----
-D=/sdcard/Documents; adb shell "mkdir -p $D; echo old > $D/callaabook-auto-2020-01-01-000000.json"
 look() { adb shell rm -f /sdcard/u.xml; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "shots/$1.xml"; }
 press() { for k in 1 2 3 4 5 6; do look "$1"; grep -qE "$2" "shots/$1.xml" && { tap "$1" "$2"; sleep 2; return 0; }; sleep 2; done; echo "FAIL $1: no button '$2'"; bad=1; screen "$1"; shot "$1"; return 1; }
-adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
-press b0 'text="Start"'; look b0b; grep -q 'text="Start"' shots/b0b.xml && { tap b0b 'text="Start"'; sleep 2; look b0c; grep -q 'text="Start"' shots/b0c.xml && { echo "FAIL the first-time guide stays"; grep -oE '<node [^>]*text="Start"[^>]*>' shots/b0c.xml; bad=1; }; }      # the guide lies over everything
-press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc="Add entry"' && adb shell input text 500 && sleep 1 && press b3-entry 'text="Save"'
-press b4-tab 'text="Settings"'; sleep 2; size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=${size#*x}
+size=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${size%x*}; H=${size#*x}
 open_auto() { for k in 1 2 3 4 5 6 7 8 9 10; do look "$1"; python3 - "shots/$1.xml" "$H" > shots/at.txt <<'PY'
 import re,sys
 H=int(sys.argv[2])
@@ -53,6 +41,22 @@ for n in re.findall(r'<node [^>]*>',open(sys.argv[1]).read()):
         if a[3]-a[1]>20 and a[1]>H*.15 and a[3]<H*.8: print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
   if [ -s shots/at.txt ]; then adb shell input tap $(cat shots/at.txt); sleep 2; return 0; fi; adb shell input swipe $((W/2)) $((H*65/100)) $((W/2)) $((H*40/100)) 500; sleep 1; done; echo "FAIL $1: row not found"; bad=1; screen "$1"; shot "$1"; return 1; }
+photo() { shot "$1"; base64 -w 3000 "shots/$1.png" | sed "s/^/IMG $1 /"; }      # into the log, for when the pictures cannot be downloaded
+PART=${1:-all}      # "finger" = only the fingerprint part
+adb install -r CallaaBook.apk && adb logcat -c
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
+if [ "$PART" = all ]; then
+adb shell am start -W -n $P/.MainActivity; sleep 12; shot 1-start; has 1-start CallaaBook; edges 1-start no; is "starts" in
+adb shell input keyevent BACK; sleep 2                                             # closes the first-time guide, or asks to press again
+adb shell am start -W -n $P/.MainActivity; sleep 2; is "one Back stays in the app" in; shot 2-back; has 2-back Main
+tap 2-back 'text="[^"]*Main'; sleep 2; shot 3-book; has 3-book "Net balance"
+adb shell input keyevent BACK; sleep 2; is "Back from a book stays in the app" in; shot 4-books; has 4-books Main
+# ----- automatic backup: a real folder, 7 files written one after the other, 5 stay, a strange file is not touched -----
+D=/sdcard/Documents; adb shell "mkdir -p $D; echo old > $D/callaabook-auto-2020-01-01-000000.json"
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8
+press b0 'text="Start"'; look b0b; grep -q 'text="Start"' shots/b0b.xml && { tap b0b 'text="Start"'; sleep 2; look b0c; grep -q 'text="Start"' shots/b0c.xml && { echo "FAIL the first-time guide stays"; grep -oE '<node [^>]*text="Start"[^>]*>' shots/b0c.xml; bad=1; }; }      # the guide lies over everything
+press b1-home 'text="[^"]*Main' && press b2-book 'text="Add entry"|content-desc="Add entry"' && adb shell input text 500 && sleep 1 && press b3-entry 'text="Save"'
+press b4-tab 'text="Settings"'; sleep 2; :
 files() { adb shell ls $D | tr -d '\r' | grep -c '^callaabook-auto-20[2-9][1-9].*json$'; }
 if open_auto b5-row; then
   press b6-often 'text="Every day"'; press b7-how 'text="OK"'; sleep 2; shot b8-folder
@@ -82,6 +86,35 @@ adb shell input text typed123; sleep 1; adb shell cmd uimode night yes; sleep 4;
 adb shell settings put system font_scale 1.3; sleep 4; has 6c-font typed123; adb shell settings put system font_scale 1.0; adb shell cmd uimode night no; sleep 3
 adb shell input keyevent BACK; sleep 2; is "Back closes the keyboard" in; adb shell input keyevent BACK; sleep 2; shot 7-after
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
+fi
+# ----- fingerprint: a finger is saved in the phone's own settings, then used in place of the PIN -----
+B='text="(MORE|More|I AGREE|I agree|AGREE|Agree|NEXT|Next|START|Start|CONTINUE|Continue|DONE|Done|OK|GOT IT|Got it)"'
+enrol() { # $1 = which finger
+  adb shell am start -W -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1; sleep 3
+  for k in $(seq 1 30); do look e-$1; adb shell input keyevent 0 2>/dev/null
+    if grep -qE 'password="true"|lockPassword|password_entry' shots/e-$1.xml; then adb shell input text 1111; adb shell input keyevent ENTER; sleep 2; continue; fi
+    grep -qE 'text="[^"]*([Ff]ingerprint added|ingerprint is set)' shots/e-$1.xml && { tap e-$1 'text="(DONE|Done)"'; sleep 2; echo "ok   finger $1 saved on the phone"; return 0; }
+    if grep -qE "$B" shots/e-$1.xml && ! grep -qiE 'text="[^"]*(touch the sensor|lift, then touch|keep lifting)' shots/e-$1.xml; then tap e-$1 "$B"; sleep 1; fi
+    for m in 1 2 3; do adb emu finger touch $1 >/dev/null; sleep .4; adb emu finger remove >/dev/null 2>&1; sleep .3; done
+  done; echo "FAIL finger $1 could not be saved on the phone"; bad=1; screen e-$1; shot e-$1; return 1; }
+touchit() { adb emu finger touch $1 >/dev/null; sleep .5; adb emu finger remove >/dev/null 2>&1; sleep 2; }
+start() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
+gone() { look "$1"; grep -qE "$2" "shots/$1.xml" && { echo "FAIL $3"; bad=1; screen "$1"; shot "$1"; } || echo "ok   $3"; }
+awake() { look lk; grep -qE 'Device locked|lock_icon|keyguard' shots/lk.xml || return 0; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 2; adb shell input text 1111; adb shell input keyevent ENTER; sleep 2; }
+adb shell svc power stayon true; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; sleep 1
+adb shell locksettings set-pin 1111
+sleep 2; awake
+if enrol 1; then
+  start; [ "$PART" = finger ] && { press f0 'text="Start"'; sleep 1; }; press f1-tab 'text="Settings"'; sleep 1
+  sed 's/Automatic backup/Fingerprint unlock/; s/^open_auto/open_finger/' <(declare -f open_auto) > shots/of.sh; . shots/of.sh
+  open_finger f2-row || { photo f2-row; exit 1; }; press f3-need 'text="(OK|Ok)"'; sleep 1; look f4-pin
+  tap f4-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent TAB; sleep 1; adb shell input text 2468; sleep 1; adb shell input keyevent ENTER; sleep 2
+  open_finger f5-row; press f6-how 'text="(OK|Ok)"'; sleep 2; shot f7-ask; touchit 1; has f8-on "On. Tap to switch off\|Fingerprint unlock is on"; photo f8-on
+  start; has f9-lock 'Use PIN'; shot f9-lock; touchit 7; has f10-wrong 'Use PIN'; touchit 1; gone f11-open 'text="(Use PIN|Enter PIN)"' "the right finger opens the app, a wrong one does not"
+  start; press f12-pin 'text="Use PIN"'; has f13-pin "Enter PIN"; tap f13-pin 'password="true"'; sleep 1; adb shell input text 2468; adb shell input keyevent ENTER; sleep 2; gone f14-open 'text="Enter PIN"' "the PIN still works"
+  adb shell input keyevent HOME; sleep 2; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2; has f15-back 'Use PIN'; touchit 1; gone f16-open 'text="(Use PIN|Enter PIN)"' "asks again when the app comes back"
+  if enrol 2; then start; has f17-changed "fingerprints on this phone were changed"; photo f17-changed; touchit 2; has f18-still "Enter PIN"; shot f18-still; fi
+fi
 adb logcat -d | grep -B1 -A11 "AndroidRuntime: Process: $P" | tee shots/crash.txt | head -30;      # of the app, not of the tool that reads the screen
  [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }
 exit $bad

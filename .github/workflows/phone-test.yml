@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths: ['app/**', 'build.gradle', 'tests/phone.sh', '.github/workflows/phone-test.yml']
   workflow_dispatch:
+    inputs:
+      part:
+        description: all or finger
+        default: all
+
 
 permissions:
   contents: read
@@ -37,7 +42,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash tests/phone.sh
+          script: bash tests/phone.sh ${{ inputs.part == 'finger' && 'finger' || 'all' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
