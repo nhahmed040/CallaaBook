@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  var BOOK_SIGN = '<svg class="lic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.500A2.500 2.500 0 017.500 3H19v15H7.500A2.500 2.500 0 005 20.500zM5 20.500A2.500 2.500 0 007.500 21H19v-3M9 7.500h6"/></svg>';
   var CALC_SIGN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7.5" y="5.8" width="9" height="3.6" rx=".6"/><path stroke-width="2.6" stroke-linecap="round" d="M8 13h.01M12 13h.01M16 13h.01M8 17.2h.01M12 17.2h.01M16 17.2h.01"/></svg>';   /* the calculator sign */
 
   var L = window.CBLogic;
@@ -869,7 +870,8 @@
         pair.appendChild(bar);
       });
       col.appendChild(pair);
-      col.appendChild(el('small', null, cal().shortLabel(x.month)));
+      col.appendChild(el('small', null, cal().shortLabel(x.month, state.settings.lang)));
+      col.title = cal().monthLabel(x.month, state.settings.lang);
       chart.appendChild(col);
     });
   }
@@ -2219,7 +2221,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.20.0', APP_BUILD = 83;
+  var APP_VERSION = '3.21.0', APP_BUILD = 84;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -3497,12 +3499,12 @@
     rows.forEach(function (r) {
       var li = el('li', 'bookrow' + (r.b.id === state.current ? ' cur' : ''));
       li.tabIndex = 0;
-      li.appendChild(el('span', 'bicon', '📘'));
+      var bi = el('span', 'bicon'); bi.innerHTML = BOOK_SIGN; li.appendChild(bi);
       var mid = el('div', 'bmid');
       mid.appendChild(el('b', 'bname', (window.__bookIcon ? window.__bookIcon(r.b) : '') + r.b.name));
+      mid.appendChild(el('span', 'bbal ' + (r.bal < 0 ? 'neg' : 'pos'), money(r.bal)));
       mid.appendChild(el('small', 'bupd', r.upd ? t('updated_on') + ' ' + fmtDate(r.upd) : t('no_entries_short')));
       li.appendChild(mid);
-      li.appendChild(el('span', 'bbal ' + (r.bal < 0 ? 'neg' : 'pos'), money(r.bal)));
       var mb = btn('⋮', 'bmenu', function (ev) { ev.stopPropagation(); bookMenu(r.b); });
       mb.setAttribute('aria-label', t('books'));
       li.appendChild(mb);

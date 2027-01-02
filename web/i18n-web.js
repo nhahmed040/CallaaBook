@@ -3,6 +3,7 @@
   'use strict';
   var add = {
     en: {
+      about_new_27: 'Clearer screens: one style of icons, larger buttons, readable dark mode, and the amount first when you add an entry',
       pin_wait: 'Too many wrong PINs. Wait {t}.', links_too: 'Open invite links stop working too. Send a new one to people who have not joined yet.', links_off: 'Changed. Open invite links stopped working.', invite_days: 'Whoever opens the link can join, for 7 days. Send it only to people you trust.',
       save_full: 'NOT SAVED: the storage of the app is full. Your last changes are only on this screen. Save a backup file now, before you close the app.', save_retry: 'Try again',
       data_damaged: 'Your saved data could not be read. It was kept and nothing was deleted. Save it as a file, or restore a backup in Settings.', damaged_save: 'Save as a file', damaged_drop: 'Is the file saved? Then the unreadable copy can be removed from the app.',
@@ -18,6 +19,7 @@
       about_new_16: 'Computer version: the same books in a browser, with the same login'
     },
     om: {
+      about_new_27: 'Fuula ifa ta\'e: mallattoolee gosa tokkoo, furtuu gurguddaa, haala dukkanaa dubbifamuu danda\'u, akkasumas yeroo galmee dabaltu hammi maallaqaa dura',
       pin_wait: 'PIN dogoggoraa baay\'ee. {t} eegi.', links_too: 'Geessituun afeerraa banaan jirus hojii dhaaba. Namoota hanga ammaa hin makamneef kan haaraa ergi.', links_off: 'Jijjiirameera. Geessituun afeerraa banaan ture hojii dhaabeera.', invite_days: 'Namni geessituu kana banu guyyoota 7f makamuu danda\'a. Nama amantu qofaaf ergi.',
       save_full: 'HIN KUUFAMNE: iddoon kuusaa appii guuteera. Jijjiiramni kee dhumaa fuula kana irra qofa jira. Osoo appii hin cufin faayila kuusaa amma olkaa\'i.', save_retry: 'Irra deebi\'i yaali',
       data_damaged: 'Ragaan kee kuufame dubbifamuu hin dandeenye. Ni eegame, homtuu hin haqamne. Akka faayilaatti olkaa\'i, yookaan Qindaa\'ina keessatti kuusaa deebisi.', damaged_save: 'Akka faayilaatti olkaa\'i', damaged_drop: 'Faayilli kuufameeraa? Erga kuufamee booda koppiin hin dubbifamne appii keessaa haqamuu danda\'a.',
@@ -33,6 +35,7 @@
       about_new_16: 'Gosa kompiitaraa: kitaabota wal fakkaatan biraawzara keessatti, seensa tokkoon'
     },
     am: {
+      about_new_27: 'ይበልጥ ግልጽ ገጾች፦ አንድ ዓይነት ምልክቶች፣ ትላልቅ ቁልፎች፣ የሚነበብ ጨለማ ገጽታ፣ እና መዝገብ ሲጨምሩ መጠኑ መጀመሪያ',
       pin_wait: 'በጣም ብዙ የተሳሳተ ፒን። {t} ይጠብቁ።', links_too: 'ክፍት የግብዣ ሊንኮችም መሥራት ያቆማሉ። ገና ላልተቀላቀሉ ሰዎች አዲስ ይላኩ።', links_off: 'ተቀይሯል። ክፍት የግብዣ ሊንኮች መሥራት አቁመዋል።', invite_days: 'ሊንኩን የሚከፍት ሰው ለ7 ቀናት መቀላቀል ይችላል። ለሚያምኗቸው ሰዎች ብቻ ይላኩ።',
       save_full: 'አልተቀመጠም፦ የመተግበሪያው ማከማቻ ሞልቷል። የመጨረሻ ለውጦችዎ በዚህ ማያ ገጽ ላይ ብቻ ናቸው። መተግበሪያውን ከመዝጋትዎ በፊት አሁን የምትኬ ፋይል ያስቀምጡ።', save_retry: 'እንደገና ሞክር',
       data_damaged: 'የተቀመጠው መረጃዎ ሊነበብ አልቻለም። ተጠብቋል፣ ምንም አልተሰረዘም። እንደ ፋይል ያስቀምጡት ወይም በቅንብሮች ውስጥ ምትኬ ይመልሱ።', damaged_save: 'እንደ ፋይል አስቀምጥ', damaged_drop: 'ፋይሉ ተቀምጧል? ከሆነ የማይነበበው ቅጂ ከመተግበሪያው ሊወገድ ይችላል።',
