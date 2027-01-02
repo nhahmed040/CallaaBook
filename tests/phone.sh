@@ -73,6 +73,11 @@ PY
   press b13-tab 'text="Settings"'; sleep 2; open_auto b14-row && press b15-now 'text="Back up now into the folder"'; sleep 2; n=$(files); [ "$n" = 5 ] && echo "ok   the folder still works after a restart" || { echo "FAIL after restart: $n"; bad=1; }
   adb shell rm -r $D; open_auto b16-row && press b17-now 'text="Back up now into the folder"'; has b18-gone "folder cannot be used"; shot b18-gone; press b18-gone 'text="OK"'
 fi
+# ----- Google Drive: this phone has no Google account, so it must end with a message or Google's window, never with a crash -----
+sed 's/Automatic backup/Google Drive backup/' <(declare -f open_auto) > shots/od.sh; sed -i 's/^open_auto/open_drive/' shots/od.sh; . shots/od.sh
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 8; press d1-tab 'text="Settings"'; sleep 2
+if open_drive d2-row; then press d3-list 'text="Restore from Google Drive"'; sleep 8; shot d3-after; echo "after asking Google: $(front)"; adb shell input keyevent BACK; sleep 3
+  adb shell am start -W -n $P/.MainActivity; sleep 2; is "the app is there after asking Google" in; adb logcat -d | grep -q "FATAL EXCEPTION" && { echo "FAIL crash at Google Drive"; bad=1; } || echo "ok   no crash at Google Drive"; fi
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6
 for i in 1 2 3; do adb shell input keyevent BACK; sleep 1; done; sleep 1; is "Back again and again leaves the app" out
 adb logcat -d | grep -A12 "FATAL EXCEPTION" | tee shots/crash.txt | head -30; [ -s shots/crash.txt ] && { echo "FAIL crash"; bad=1; }

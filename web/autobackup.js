@@ -5,7 +5,7 @@
   else root.CBAuto = factory();
 })(this, function () {
   'use strict';
-  var KEY = 'cashbook.autobackup.v1';
+  var PHONE = 'cashbook.autobackup.v1';
   function two(n) { return ('0' + n).slice(-2); }
   function dayNo(ms) { var d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }      // days of the calendar here, not 24 hours
   function due(a, now) {
@@ -17,9 +17,10 @@
   function shrunk(before, now) { return before >= 10 && now < before / 2; }
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h + ':' + s.length; }
 
-  /* o = { bridge, store, build() -> Promise of the text, count(), look() -> text that changes with the data, changed(ok), now() } */
+  /* Also used for Google Drive, with another key and a bridge made of drivebackup.js.
+     o = { key, bridge, store, build() -> Promise of the text, count(), look() -> text that changes with the data, changed(ok), now() } */
   function create(o) {
-    var busy = null;
+    var busy = null, KEY = o.key || PHONE;
     function get() { try { return JSON.parse(o.store.getItem(KEY)) || {}; } catch (e) { return {}; } }
     function put(a) { try { o.store.setItem(KEY, JSON.stringify(a)); } catch (e) { /* storage is full; the page warns about that itself */ } }
     function set(v) { var a = get(); Object.keys(v).forEach(function (k) { a[k] = v[k]; }); put(a); return a; }

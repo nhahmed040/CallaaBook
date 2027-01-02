@@ -28,6 +28,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Google Drive requests against a pretended Drive
+        run: |
+          javac -d "$RUNNER_TEMP/dt" app/src/main/java/com/nhahmed/cashbook/DriveHttp.java tests/java/DriveHttpTest.java
+          java -cp "$RUNNER_TEMP/dt" com.nhahmed.cashbook.DriveHttpTest
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

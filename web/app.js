@@ -2221,7 +2221,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.22.0', APP_BUILD = 85;
+  var APP_VERSION = '3.23.0', APP_BUILD = 86;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2466,10 +2466,7 @@
       build: function () { return buildBackup().then(function (r) { autoPhotos = r.photos; return r.text; }); },
       count: function () { var c = dataCount(); return c.entries + c.contacts + c.debts + c.labour; },
       look: function () { return JSON.stringify(state, function (k, v) { return k === 'sync' ? undefined : v; }); },      // a sync alone is no change
-      changed: function (ok) {
-        if (ok) { var i = backupInfo(); i.last = Date.now(); i.entries = dataCount().entries; if (autoPhotos !== null) i.photos = autoPhotos; i.snooze = 0; setBackupInfo(i); }
-        renderBackupState();
-      }
+      changed: backedUp
     });
     window.__onAutoBackup = function (err) { autoBk.written(err); };
     window.__onBackupFolder = function (r) {
@@ -2481,7 +2478,11 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) autoSoon(); });
     autoSoon();
   }
-  function autoSoon() { clearTimeout(autoTimer); autoTimer = setTimeout(function () { autoBk.auto(); }, 4000); }      // after the app has opened
+  function backedUp(ok) {
+    if (ok) { var i = backupInfo(); i.last = Date.now(); i.entries = dataCount().entries; if (autoPhotos !== null) i.photos = autoPhotos; i.snooze = 0; setBackupInfo(i); }
+    renderBackupState();
+  }
+  function autoSoon() { clearTimeout(autoTimer); autoTimer = setTimeout(function () { autoBk.auto().then(driveAuto); }, 4000); }      // after the app has opened
   function autoError(r) { return t(r === 'folder' ? 'ab_err_folder' : 'ab_err_write'); }
   function autoNow() { autoBk.run(true).then(function (r) { if (r === 'saved') toast(t('ab_saved', { f: autoBk.folder().folder })); else if (r === 'empty') toast(t('ab_empty')); else if (r !== 'busy') window.alert(autoError(r)); }); }
   function autoPick() { if (window.confirm(t('ab_how'))) window.AndroidBridge.backupPick(); }
@@ -2497,8 +2498,71 @@
     s.textContent = !on ? t('ab_is_off') : a.err ? autoError(a.err) : t(a.every === 'week' ? 'ab_week' : 'ab_day') + ' · ' + autoBk.folder().folder + (a.last ? ' · ' + fmtDate(localDay(a.last)) : '');
   }
 
+  /* ---------- backup files in the user's Google Drive (drivebackup.js, same rules as above) ---------- */
+  var driveBk = null, drive = null, driveWant = null, driveBusy = false;
+  if (autoBk && typeof window.AndroidBridge.driveCall === 'function') {
+    var phoneName = ''; try { phoneName = window.AndroidBridge.peopleDevice() || ''; } catch (e) { /* ignore */ }
+    drive = window.CBDrive.create({ bridge: window.AndroidBridge, auto: function () { return driveBk; }, device: phoneName });
+    driveBk = window.CBAuto.create({
+      key: 'cashbook.drive.v1', store: Store, now: function () { return Date.now(); },
+      bridge: {
+        backupState: function () { var a = driveBk.get(); return JSON.stringify({ set: !!a.every, ok: true, folder: a.mail || 'Google Drive', last: !!(a.mine || []).length }); },
+        backupWrite: function (n, text, keepOld) { drive.write(n, text, keepOld).then(driveBk.written); }, backupForget: function () { /* the files stay */ }
+      },
+      build: function () { return buildBackup().then(function (r) { autoPhotos = r.photos; return r.text; }); },
+      count: function () { var c = dataCount(); return c.entries + c.contacts + c.debts + c.labour; },
+      look: function () { return JSON.stringify(state, function (k, v) { return k === 'sync' ? undefined : v; }); },
+      changed: backedUp
+    });
+    window.__onDrive = function (id, s) { drive.answer(id, s); };
+    window.__onDriveConnect = function (how) {
+      var w = driveWant; driveWant = null; if (how === 'cancel' || !w) return;
+      if (how !== 'ok') { window.alert(driveError(how)); return; }
+      drive.mail().then(function (m) { var a = driveBk.get(); if (m && a.mail && m !== a.mail) driveBk.set({ mine: [], h: '', last: 0 }); if (m) driveBk.set({ mail: m }); }, function () { /* only the name is missing */ }).then(w);      // another account: its files are others
+    };
+    $('driveBtn').addEventListener('click', driveMenu);
+  }
+  function driveConnect(then) { driveWant = then; window.AndroidBridge.driveConnect(); }
+  function driveError(r) { return t({ auth: 'gd_err_auth', net: 'gd_err_net', full: 'gd_err_full', setup: 'gd_err_setup' }[r] || 'gd_err_write'); }
+  function driveWaits() { return driveBk.get().wifi !== false && window.AndroidBridge.metered(); }
+  function driveAuto() { if (driveBk && !driveWaits()) return driveBk.auto(); }
+  function driveNow() {
+    toast(t('gd_sending')); renderBackupState();
+    driveBk.run(true).then(function (r) {
+      if (r === 'saved') toast(t('gd_saved', { f: driveBk.get().mail || 'Google Drive' })); else if (r === 'empty') toast(t('ab_empty')); else if (r === 'auth') driveConnect(driveNow); else if (r !== 'busy') window.alert(driveError(r));
+    });
+  }
+  function driveMenu() {
+    var a = driveBk.get(), on = driveBk.on();
+    function every(k) { return { label: (on && a.every === k ? '✓ ' : '') + t(k === 'day' ? 'ab_day' : 'ab_week'), run: function () {
+      if (on) { driveBk.set({ every: k }); renderBackupState(); driveAuto(); return; }
+      if (window.confirm(t('gd_how'))) driveConnect(function () { driveBk.set({ every: k, last: 0, h: '', n: 0, err: '' }); driveNow(); });
+    } }; }
+    actionSheet(t('gd_title'), (on ? [{ label: t('gd_now'), run: driveNow }] : []).concat([every('day'), every('week')],
+      on ? [{ label: (a.wifi !== false ? '✓ ' : '') + t('gd_wifi'), run: function () { driveBk.set({ wifi: a.wifi === false }); renderBackupState(); driveAuto(); } }] : [],
+      [{ label: t('gd_restore'), run: function () { driveList(false); } }],
+      on ? [{ label: t('ab_off'), danger: true, run: function () { driveBk.off(); toast(t('gd_off_done')); } }] : []));
+  }
+  /* also on a new phone where the backup was never switched on */
+  function driveList(asked) {
+    if (driveBusy) return; driveBusy = true; toast(t('gd_looking'));
+    drive.list().then(function (l) {
+      driveBusy = false; if (!l.length) { window.alert(t('gd_none')); return; }
+      actionSheet(t('gd_restore'), l.slice(0, 15).map(function (f) { var d = new Date(f.at); return { label: fmtDate(localDay(f.at)) + ', ' + fmtTime(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2)) + (f.dev ? ' · ' + f.dev : '') + ' · ' + (f.size < 1e6 ? Math.max(1, Math.round(f.size / 1000)) + ' KB' : (f.size / 1e6).toFixed(1) + ' MB'), run: function () { driveRead(f); } }; }));
+    }, function (e) { driveBusy = false; if (e.code === 'auth' && !asked) driveConnect(function () { driveList(true); }); else window.alert(driveError(e.code)); });
+  }
+  function driveRead(f) {
+    toast(t('gd_getting'));
+    drive.read(f.id).then(function (text) { var p = null; try { p = JSON.parse(text); } catch (e) { /* not a backup */ } if (!p || !Array.isArray(p.books)) { toast(t('restore_fail')); return; } openRestore(p, p.savedAt || f.at); }, function (e) { window.alert(driveError(e.code)); });
+  }
+  function renderDrive() {
+    if (!driveBk) return;
+    var a = driveBk.get(), on = driveBk.on(), s = $('driveState'), bad = on && a.err && a.err !== 'net'; $('driveBtn').hidden = false; s.className = bad ? 'bkwarn' : '';
+    s.textContent = !on ? t('gd_is_off') : bad ? driveError(a.err) : t(a.every === 'week' ? 'ab_week' : 'ab_day') + (a.mail ? ' · ' + a.mail : '') + (a.last ? ' · ' + fmtDate(localDay(a.last)) : '') + (window.CBAuto.due(a, Date.now()) ? ' · ' + t(a.err === 'net' ? 'gd_wait_net' : driveWaits() ? 'gd_wait_wifi' : 'gd_wait') : '');
+  }
+
   function renderBackupState() {
-    renderAuto();
+    renderAuto(); renderDrive();
     var info = backupInfo(), box = $('backupState');
     if (box) {
       box.hidden = WEB && !info.last;
@@ -2515,9 +2579,16 @@
       var age = info.last ? (Date.now() - info.last) / 86400000 : 99;
       var cl = 0; try { if (window.__cloudReady && window.__cloudReady()) cl = window.__lastCloudBackup() || 0; } catch (e) { /* signed out */ }
       var show = !(WEB && window.__signedIn && window.__signedIn()) && hasData() && age >= 7 && Date.now() - cl > 7 * 86400000 && !(info.snooze && Date.now() < info.snooze);
-      var ae = autoBk && autoBk.on() && autoBk.get().err, quiet = info.snooze && Date.now() < info.snooze;
+      var ae = autoBk && autoBk.on() && autoBk.get().err, de = driveBk && driveBk.on() && driveBk.get().err, quiet = info.snooze && Date.now() < info.snooze; if (de === 'net' || ae) de = '';      // no connection is normal: it tries again
+      if (!ae && de) ae = de;
       ban.hidden = !show && !(ae && !quiet);
-      if (ae && !quiet) {                       // the user counts on it, so it must not fail in silence
+      if (de && !quiet) {
+        ban.textContent = ''; ban.appendChild(el('span', 'bktext', t('gd_title') + ': ' + driveError(de)));
+        var dr = el('span', 'bkbtns');
+        dr.appendChild(btn(t(de === 'auth' ? 'gd_again' : 'save_retry'), 'primary', de === 'auth' ? function () { driveConnect(driveNow); } : driveNow));
+        dr.appendChild(btn(t('bk_later'), '', function () { var i = backupInfo(); i.snooze = Date.now() + 86400000; setBackupInfo(i); renderBackupState(); }));
+        ban.appendChild(dr);
+      } else if (ae && !quiet) {                       // the user counts on it, so it must not fail in silence
         ban.textContent = ''; ban.appendChild(el('span', 'bktext', t('ab_title') + ': ' + autoError(ae)));
         var ar = el('span', 'bkbtns');
         ar.appendChild(btn(t(ae === 'folder' ? 'ab_other' : 'save_retry'), 'primary', ae === 'folder' ? autoPick : autoNow));
