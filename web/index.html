@@ -273,6 +273,7 @@
             <h3 data-i18n="st_data">Backup and safety</h3>
             <div class="setcard">
             <div class="setrow"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"></path></svg></span><span class="stx"><b data-i18n="st_file">Backup file</b><small id="backupState"></small></span><span class="sct"><button type="button" id="backupBtn" class="primary" data-i18n="backup_now">Back up now</button></span></div>
+            <button type="button" id="autoBtn" class="setrow go" hidden><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.500V18a1.500 1.500 0 001.500 1.500h13A1.500 1.500 0 0020 18V9a1.500 1.500 0 00-1.500-1.500H12L10 5H5.500A1.500 1.500 0 004 6.500zM12 11v3l2 1.200"></path></svg></span><span class="stx"><b data-i18n="ab_title">Automatic backup on this phone</b><small id="autoState"></small></span><span class="chev" aria-hidden="true">›</span></button>
             <div id="cloudBackup"></div>
             <button type="button" id="restoreBtn" class="setrow go"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 3M6 3v4h4"></path></svg></span><span class="stx"><b data-i18n="restore">Restore from a backup file</b><small data-i18n="st_restore_sub">Adds copies. Your present books stay</small></span><span class="chev" aria-hidden="true">›</span></button>
             <button type="button" id="prerestoreBtn" class="setrow go" hidden><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"></path></svg></span><span class="stx"><b data-i18n="prerestore">Undo last restore</b></span><span class="chev" aria-hidden="true">›</span></button>
@@ -384,6 +385,7 @@
       <details class="aboutsec" open>
         <summary data-i18n="about_new_title">What’s new</summary>
         <ul>
+          <li data-i18n="about_new_28">Automatic backup: the phone saves a backup file by itself every day or every week, in a folder you choose</li>
           <li data-i18n="about_new_27">Clearer screens: one style of icons, larger buttons, readable dark mode, and the amount first when you add an entry</li>
           <li data-i18n="about_new_26">A new calculator sign.</li>
           <li data-i18n="about_new_25">Category list with starter categories and your own, date and time on top of every entry, and no “More” button</li>
@@ -502,6 +504,7 @@
   <script src="piece.js"></script>
   <script src="tax.js"></script>
   <script src="labour.js"></script>
+  <script src="autobackup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

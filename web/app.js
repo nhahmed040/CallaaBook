@@ -2221,7 +2221,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '3.21.0', APP_BUILD = 84;
+  var APP_VERSION = '3.22.0', APP_BUILD = 85;
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -2458,7 +2458,47 @@
   }
   $('backupBtn').addEventListener('click', function () { doBackup(); });
 
+  /* ---------- automatic backup files in a folder of the phone (autobackup.js) ---------- */
+  var autoBk = null, autoPhotos = null, autoTimer = 0;
+  if (window.AndroidBridge && typeof window.AndroidBridge.backupPick === 'function') {
+    autoBk = window.CBAuto.create({
+      bridge: window.AndroidBridge, store: Store, now: function () { return Date.now(); },
+      build: function () { return buildBackup().then(function (r) { autoPhotos = r.photos; return r.text; }); },
+      count: function () { var c = dataCount(); return c.entries + c.contacts + c.debts + c.labour; },
+      look: function () { return JSON.stringify(state, function (k, v) { return k === 'sync' ? undefined : v; }); },      // a sync alone is no change
+      changed: function (ok) {
+        if (ok) { var i = backupInfo(); i.last = Date.now(); i.entries = dataCount().entries; if (autoPhotos !== null) i.photos = autoPhotos; i.snooze = 0; setBackupInfo(i); }
+        renderBackupState();
+      }
+    });
+    window.__onAutoBackup = function (err) { autoBk.written(err); };
+    window.__onBackupFolder = function (r) {
+      if (r === 'ok') { autoBk.set({ last: 0, h: '', n: 0, err: '' }); autoNow(); }
+      else if (r === 'folder') window.alert(t('ab_err_folder'));
+      renderBackupState();
+    };
+    $('autoBtn').addEventListener('click', autoMenu);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) autoSoon(); });
+    autoSoon();
+  }
+  function autoSoon() { clearTimeout(autoTimer); autoTimer = setTimeout(function () { autoBk.auto(); }, 4000); }      // after the app has opened
+  function autoError(r) { return t(r === 'folder' ? 'ab_err_folder' : 'ab_err_write'); }
+  function autoNow() { autoBk.run(true).then(function (r) { if (r === 'saved') toast(t('ab_saved', { f: autoBk.folder().folder })); else if (r === 'empty') toast(t('ab_empty')); else if (r !== 'busy') window.alert(autoError(r)); }); }
+  function autoPick() { if (window.confirm(t('ab_how'))) window.AndroidBridge.backupPick(); }
+  function autoMenu() {
+    var a = autoBk.get(), on = autoBk.on();
+    function every(k) { return { label: (on && a.every === k ? '✓ ' : '') + t(k === 'day' ? 'ab_day' : 'ab_week'), run: function () { autoBk.set({ every: k }); if (on) { renderBackupState(); autoBk.auto(); } else autoPick(); } }; }
+    actionSheet(t('ab_title'), (on ? [{ label: t('ab_now'), run: autoNow }] : []).concat([every('day'), every('week')], on ? [{ label: t('ab_other'), run: autoPick }, { label: t('ab_off'), danger: true, run: function () { autoBk.off(); toast(t('ab_off_done')); } }] : []));
+  }
+  function renderAuto() {
+    if (!autoBk) return;
+    var a = autoBk.get(), on = autoBk.on(), s = $('autoState'); $('autoBtn').hidden = false;
+    s.className = on && a.err ? 'bkwarn' : '';
+    s.textContent = !on ? t('ab_is_off') : a.err ? autoError(a.err) : t(a.every === 'week' ? 'ab_week' : 'ab_day') + ' · ' + autoBk.folder().folder + (a.last ? ' · ' + fmtDate(localDay(a.last)) : '');
+  }
+
   function renderBackupState() {
+    renderAuto();
     var info = backupInfo(), box = $('backupState');
     if (box) {
       box.hidden = WEB && !info.last;
@@ -2475,8 +2515,15 @@
       var age = info.last ? (Date.now() - info.last) / 86400000 : 99;
       var cl = 0; try { if (window.__cloudReady && window.__cloudReady()) cl = window.__lastCloudBackup() || 0; } catch (e) { /* signed out */ }
       var show = !(WEB && window.__signedIn && window.__signedIn()) && hasData() && age >= 7 && Date.now() - cl > 7 * 86400000 && !(info.snooze && Date.now() < info.snooze);
-      ban.hidden = !show;
-      if (show) {
+      var ae = autoBk && autoBk.on() && autoBk.get().err, quiet = info.snooze && Date.now() < info.snooze;
+      ban.hidden = !show && !(ae && !quiet);
+      if (ae && !quiet) {                       // the user counts on it, so it must not fail in silence
+        ban.textContent = ''; ban.appendChild(el('span', 'bktext', t('ab_title') + ': ' + autoError(ae)));
+        var ar = el('span', 'bkbtns');
+        ar.appendChild(btn(t(ae === 'folder' ? 'ab_other' : 'save_retry'), 'primary', ae === 'folder' ? autoPick : autoNow));
+        ar.appendChild(btn(t('bk_later'), '', function () { var i = backupInfo(); i.snooze = Date.now() + 86400000; setBackupInfo(i); renderBackupState(); }));
+        ban.appendChild(ar);
+      } else if (show) {
         ban.textContent = '';
         ban.appendChild(el('span', 'bktext', info.last ? t('backup_overdue', { n: Math.floor(age) }) : t('backup_never')));
         var row = el('span', 'bkbtns');
