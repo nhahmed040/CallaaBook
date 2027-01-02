@@ -8,6 +8,10 @@ A simple, offline cash book for Android (and the browser). Record cash in and ca
 
 - Swipe a pop-up down to close it (it asks first if something was typed).
 
+## 3.25.1: the PIN protects itself
+
+- Changing or removing the PIN, and switching the fingerprint on or off, asks for the current PIN (`checkPin`), not for the finger: others may have theirs on the phone. Wrong tries count together with the lock screen, and opening with a finger no longer resets them.
+
 ## 3.25.0: own pop-ups, tidier Debts
 
 - `web/ask.js` replaces every `window.confirm` / `window.alert`: a title, a short text and buttons that say what they do. Use `await window.CBAsk.ask(text, { yes, no, danger })` and `window.CBAsk.tell(text)`. A function that now answers later is read with `CBAsk.after`.
